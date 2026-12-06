@@ -73,6 +73,7 @@ class Trade:
     exit_reason: str = ""                   # stop | targets | manual | exchange
     closed_qty: float = 0.0
     realized_usdt: float = 0.0
+    fees_usdt: float = 0.0                  # exchange fees (LIVE), taken off pnl_usdt
     opened_at: Optional[str] = None
     closed_at: Optional[str] = None
     created_at: str = field(default_factory=now_iso)
@@ -144,7 +145,9 @@ class Trade:
             "move_pct": round(move, 3),
             "margin_pct": round(move * self.leverage, 2),
             "r_multiple": round(self.r_multiple(mark), 2),
-            "pnl_usdt": round(self.realized_usdt + (self.unrealized_usdt(mark) if mark else 0.0), 4),
+            "pnl_usdt": round(self.realized_usdt - self.fees_usdt
+                              + (self.unrealized_usdt(mark) if mark else 0.0), 4),
+            "fees_usdt": round(self.fees_usdt, 4),
             "mark": mark,
             "targets_hit": sum(t.hit for t in self.targets),
         }
@@ -300,34 +303,162 @@ def on_candle(t: Trade, high: float, low: float, ts: Optional[str] = None,
         reached = high >= tgt.price if long else low <= tgt.price
         if not reached:
             break
-        if not any(x.hit for x in t.targets):
-            cancelled = [d.label for d in t.entries[1:] if not d.filled and not d.cancelled]
-            for d in t.entries[1:]:
-                if not d.filled:
-                    d.cancelled = True
-            if cancelled:
-                t.log("dca", f"{', '.join(cancelled)} cancelled after first target", ts)
-        tgt.hit, tgt.hit_at = True, ts or now_iso()
         share = tgt.share or 1 / n
         chunk = t.filled_qty * share if i < n - 1 else t.open_qty
-        tgt.qty = _close_slice(t, chunk, tgt.price)
-        msg = (f"{t.symbol} {tgt.label} hit at {fmt(tgt.price)} "
-               f"({target_pct(t.avg_entry, tgt.price, t.direction):+.2f}%) · "
-               + (f"closed 1/{round(1 / share)}" if abs(1 / share - round(1 / share)) < 1e-6
-                  else f"closed {tgt.qty / t.filled_qty:.0%}"))
-        if i == n - 1:
-            _finish(t, tgt.price, "targets", ts)
-            msg += " · all targets hit, trade closed"
-            t.log("tp", msg, ts)
-            out.append(msg)
+        out.append(_target_filled(t, tgt, chunk, tgt.price, ts, last=i == n - 1))
+        if t.status == "closed":
             return out
-        new_stop = trailed_stop(t)
-        if new_stop is not None and _tighter(t, new_stop):
-            msg += f" · stop {fmt(t.stop)} → {fmt(new_stop)}"
-            t.stop = new_stop
-        t.log("tp", msg, ts)
-        out.append(msg)
     return out
+
+
+def _cancel_unfilled_dcas(t: Trade, ts: Optional[str]):
+    cancelled = [d.label for d in t.entries[1:] if not d.filled and not d.cancelled]
+    for d in t.entries[1:]:
+        if not d.filled:
+            d.cancelled = True
+    if cancelled:
+        t.log("dca", f"{', '.join(cancelled)} cancelled after first target", ts)
+
+
+def _target_filled(t: Trade, tgt: Target, qty: float, price: float, ts: Optional[str],
+                   last: bool = False) -> str:
+    """A target closed `qty` at `price`: book it, cancel DCAs after the first, trail the stop.
+    `last` (or nothing left open) closes the trade."""
+    first = not any(x.hit for x in t.targets)
+    if first:
+        _cancel_unfilled_dcas(t, ts)
+    again = tgt.hit
+    tgt.hit, tgt.hit_at = True, tgt.hit_at or ts or now_iso()
+    avg = t.avg_entry
+    got = _close_slice(t, qty, price)
+    tgt.qty += got
+    part = got / t.filled_qty if t.filled_qty else 0
+    share = 1 / part if part else 0
+    msg = (f"{t.symbol} {tgt.label} {'filled more' if again else 'hit'} at {fmt(price)} "
+           f"({target_pct(avg, price, t.direction):+.2f}%) · "
+           + (f"closed 1/{round(share)}" if share and abs(share - round(share)) < 1e-6 else f"closed {part:.0%}"))
+    if last or t.open_qty <= 1e-12:
+        _finish(t, price, "targets", ts)
+        msg += " · all targets hit, trade closed" if last else " · nothing left open, trade closed"
+        t.log("tp", msg, ts)
+        return msg
+    new_stop = trailed_stop(t)
+    if new_stop is not None and _tighter(t, new_stop):
+        msg += f" · stop {fmt(t.stop)} → {fmt(new_stop)}"
+        t.stop = new_stop
+    t.log("tp", msg, ts)
+    return msg
+
+
+# ── LIVE: the exchange is the source of truth ─────────────
+#
+# In LIVE mode the bot does not guess from candles. It reads what actually filled on Toobit
+# (its own orders and anything you did there by hand), the real position size and the real
+# stop order, and books those. Each fill is a dict:
+#   {"id", "order", "open": bool, "qty": base-coin amount, "price", "fee": USDT, "ts": iso}
+
+def apply_fills(t: Trade, fills: list[dict]) -> list[str]:
+    """Book new fills (already-seen ids are skipped). Fills of one order are combined."""
+    seen = t.orders.setdefault("seen", [])
+    new = [f for f in sorted(fills, key=lambda f: (f["ts"], str(f["id"]))) if f["id"] not in seen]
+    groups: list[dict] = []
+    for f in new:
+        seen.append(f["id"])
+        t.fees_usdt += f.get("fee") or 0.0
+        g = groups[-1] if groups else None
+        if g and g["order"] == f["order"] and g["open"] == f["open"]:
+            g["price"] = (g["price"] * g["qty"] + f["price"] * f["qty"]) / (g["qty"] + f["qty"])
+            g["qty"] += f["qty"]
+            g["ts"] = f["ts"]
+        else:
+            groups.append(dict(f))
+    del seen[:-2000]  # keep the list bounded; fills are only fetched since the trade opened
+    out = []
+    for g in groups:
+        msg = _open_fill(t, g) if g["open"] else _close_fill(t, g)
+        if msg:
+            out.append(msg)
+    return out
+
+
+def _level_for(t: Trade, order: str) -> Optional[Level]:
+    if order and order == t.orders.get("entry"):
+        return t.entries[0]
+    label = next((d["label"] for d in t.orders.get("dcas", []) if d["id"] == order), None)
+    return next((e for e in t.entries if e.label == label), None) if label else None
+
+
+def _open_fill(t: Trade, g: dict) -> Optional[str]:
+    if t.status in ("closed", "cancelled"):
+        return None
+    lvl = _level_for(t, g["order"])
+    manual = lvl is None
+    if manual:
+        n = sum(e.label.startswith("ADD") for e in t.entries) + 1
+        lvl = Level(label=f"ADD{n}", price=g["price"])
+        t.entries.append(lvl)
+    synced = t.orders.setdefault("synced", [])
+    if lvl.label not in synced:  # the first real fill replaces the planned size
+        synced.append(lvl.label)
+        lvl.qty, lvl.fill_price = 0.0, None
+    lvl.fill_price = ((lvl.fill_price or 0) * lvl.qty + g["price"] * g["qty"]) / (lvl.qty + g["qty"])
+    lvl.qty += g["qty"]
+    lvl.filled, lvl.cancelled = True, False
+    if t.status == "pending":
+        t.status = "open"
+        t.opened_at = g["ts"]
+    if lvl is t.entries[0]:
+        msg = f"{t.symbol} entry filled at {fmt(lvl.fill_price)}"
+        t.log("fill", msg, g["ts"])
+        return msg
+    msg = (f"{t.symbol} {'you added' if manual else lvl.label + ' filled'} {fmt(g['qty'])} at {fmt(g['price'])}"
+           f"{' on Toobit' if manual else ''} · avg entry now {fmt(t.avg_entry)}")
+    t.log("dca", msg, g["ts"])
+    return msg
+
+
+def _close_fill(t: Trade, g: dict) -> Optional[str]:
+    if t.status != "open" or t.open_qty <= 1e-12:
+        return None
+    ts, price = g["ts"], g["price"]
+    tp = next((d["label"] for d in t.orders.get("tps", []) if d["id"] == g["order"]), None)
+    tgt = next((x for x in t.targets if x.label == tp), None) if tp else None
+    if tgt:
+        return _target_filled(t, tgt, g["qty"], price, ts)
+    avg = t.avg_entry
+    is_stop = g["order"] and g["order"] == t.orders.get("stop")
+    got = _close_slice(t, g["qty"], price)
+    if t.open_qty <= 1e-12:
+        _finish(t, price, "stop" if is_stop else "manual", ts)
+        msg = (f"{t.symbol} {'stopped out' if is_stop else 'closed'} at {fmt(price)} · "
+               f"{t.move_pct():+.2f}% move · {t.move_pct() * t.leverage:+.1f}% on margin · {t.r_multiple():+.2f}R")
+        t.log("stop" if is_stop else "close", msg, ts)
+        return msg
+    left = [x for x in t.targets if not x.hit]  # the targets ahead share what is left
+    for x in left:
+        x.share = t.open_qty / t.filled_qty / len(left)
+    msg = (f"{t.symbol} {'stop filled part' if is_stop else 'closed'} {got / (got + t.open_qty):.0%} of the open position "
+           f"at {fmt(price)} ({target_pct(avg, price, t.direction):+.2f}%) · {t.open_qty / t.filled_qty:.0%} of the trade still open")
+    t.log("tp" if not is_stop else "stop", msg, ts)
+    return msg
+
+
+def adopt_stop(t: Trade, stops: list[dict]) -> tuple[Optional[str], bool]:
+    """Compare the bot's stop with the stop orders really on the exchange
+    (each {"id", "price"}). Returns (message, missing). A stop you moved or replaced on
+    the exchange becomes the trade's stop; `missing` means there is none at all."""
+    if not stops:
+        return None, True
+    ours = next((s for s in stops if s["id"] == t.orders.get("stop")), None)
+    # several stops: keep ours if it is there, otherwise the one closest to the price
+    pick = ours or (max if t.direction == "long" else min)(stops, key=lambda s: s["price"])
+    t.orders["stop"] = pick["id"]
+    if abs(pick["price"] - t.stop) <= 1e-12 * max(1.0, abs(t.stop)):
+        return None, False
+    msg = f"{t.symbol} stop moved on Toobit: {fmt(t.stop)} → {fmt(pick['price'])} · the bot now uses it"
+    t.stop = pick["price"]
+    t.log("update", msg)
+    return msg, False
 
 
 def apply_update(t: Trade, stop: Optional[float] = None, targets: Optional[list[float]] = None,

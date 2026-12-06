@@ -50,8 +50,27 @@ RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `Working
    - `python backtest.py signals.csv --dca 1,1,1` — with the DCAs
    - `python backtest.py signals.csv --follow` — also apply the channel's own stop moves and manual closes
 2. **Paper trade** for a few days (`MODE=PAPER`: real prices, simulated fills). Watch the Bot tab.
-3. **One tiny live trade** (`MODE=LIVE`, `MAX_POSITION_USDT=20`): confirm the stop and every
-   take-profit actually appear on Toobit, and that moving the stop replaces the old order.
+3. **One tiny live trade** (`MODE=LIVE`, `MAX_POSITION_USDT=20`). In the Toobit app check:
+   - the stop shows under **Stop / TP-SL orders** (a conditional order), not as a filled close
+   - one take-profit limit per target under **Open orders**
+   - `be` in Telegram moves that stop (a new one appears, the old one goes)
+   - closing part in the app, then `/status`, shows the right size
+
+## LIVE: Toobit is the source of truth
+Every 30 s the bot reads Toobit itself: the fills (its own orders and yours), the position and
+the stop order. So you can also manage a trade in the Toobit app:
+
+| You do on Toobit | The bot |
+|---|---|
+| Close part | Books it at your real fill price; the targets ahead split what's left; stop resized |
+| Close all | Marks the trade closed at your fill price |
+| Move or replace the stop | Uses your stop from then on (the trail still tightens it after a target) |
+| Delete the stop | Puts it back and tells you — use `/sl` to move a stop, not delete it |
+| Add to the position | Books it as an add; the average entry and the stop size follow |
+
+P&L comes from the real fills and is shown after Toobit's fees, so Aero-Fuse matches your
+account. Don't run a separate trade of your own in a coin the bot is trading: on Toobit it is
+the same position.
 
 ## Telegram
 - photo or pasted card → read, checked, sized, **Confirm / Skip**
@@ -89,12 +108,15 @@ Sizing: a stop-out loses `ACCOUNT_RISK_PCT` of balance even if every DCA filled,
 ## Files
 - `reader.py` — card text → regex reader (free); screenshots → Claude with a fixed JSON schema. Unreadable numbers stay empty, never guessed.
 - `engine.py` — the trade state machine shared by the bot, paper mode and the backtest
-- `risk.py` — checks and sizing · `exchange.py` — Toobit via ccxt · `store.py` — `state.json` + `trades.csv`
+- `risk.py` — checks and sizing · `exchange.py` — Toobit's futures API (via ccxt's raw endpoints) · `live.py` — the LIVE sync · `store.py` — `state.json` + `trades.csv`
 - `journal.py` — posts each trade to `POST /api/bot/ingest` on the backend
 - `bot.py` — Telegram · `backtest.py` — Toobit candles (free, no key)
 - Tests: `python -m pytest tests`
 
 ## Still to verify
-- Toobit's stop / reduce-only params in `exchange.py` are ccxt's standard ones — prove them on a tiny position.
-- Live: if a DCA fills between checks, the take-profits are re-placed for the new size on the next check (≤ 30 s).
+- The order format in `exchange.py` follows Toobit's API docs and the Toobit.Net client
+  (stop = `type=STOP` + `stopPrice`, sizes in contracts) and is tested against a fake Toobit
+  (`tests/test_live_sync.py`), not the real one yet — prove it on a tiny position.
+- Changes are picked up at the next check (≤ 30 s): a fill between checks re-sizes the stop and
+  take-profits then.
 - Toobit keeps about 3 days of 1-minute candles; older signals use 15-minute candles, where a candle that touches both the stop and a target counts as the stop.

@@ -9,9 +9,10 @@
   /help
 The coin can be left out when only one trade is open, and the slash too: "be", "tp 50".
 
-Every 30 s it walks open trades through the latest 1-minute candles: entry and DCA
-fills, each target (closing 1/N), the stop trailing behind, and stop-outs. Each change
-is sent to you and to Aero-Fuse.
+Every 30 s it checks open trades. PAPER walks them through the latest 1-minute candles.
+LIVE reads Toobit itself: real fills (the bot's orders and anything you do in the Toobit
+app), the real position and the real stop order, so P&L matches your account. Each change
+is sent to you and to Aero-Fuse, the stop trailing behind as targets fill.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, Con
 import config
 import engine
 import journal
+import live
 import risk
 from exchange import Exchange
 from reader import Signal, read_signal
@@ -66,6 +68,8 @@ def trade_card(t: engine.Trade, mark: float | None = None) -> str:
              + (f" (from {engine.fmt(t.initial_stop)})" if t.stop != t.initial_stop else "")]
     for x in t.targets:
         lines.append(f"{'✅' if x.hit else '▫️'} {x.label} {engine.fmt(x.price)}")
+    if t.fees_usdt:
+        lines.append(f"Fees {t.fees_usdt:.2f} USDT (taken off the $ P&L)")
     if t.closed_qty and t.status == "open":
         lines.append(f"Closed so far {t.closed_qty / t.filled_qty:.0%} · open {t.open_qty / t.filled_qty:.0%}")
     lines.append(f"P&L {s['move_pct']:+.2f}% move · {s['margin_pct']:+.1f}% on margin at {t.leverage:g}x · "
@@ -122,10 +126,13 @@ def take_profit(t: engine.Trade, pct: float | None = None) -> str:
     if qty >= t.open_qty - 1e-12:
         return close_trade(t.symbol)
     price = ex.price(t.symbol)
-    result, fill = ex.reduce(t, qty)
-    msg = engine.take_profit(t, fill or price, qty)
+    result = ex.reduce(t, qty)
     ex.cancel_dcas(t)
-    ex.place_exits(t)
+    if ex.paper:
+        msg = engine.take_profit(t, price, qty)
+    else:  # book what really filled
+        engine._cancel_unfilled_dcas(t, None)
+        msg = "\n".join(live.sync(ex, t, settle=True)) or "Sent — the fill will show at the next check."
     record(t, "take profit", price)
     return f"{result}\n{msg}\n\n{trade_card(t, price)}"
 
@@ -378,7 +385,15 @@ def open_trade(sig: Signal, plan: dict) -> str:
                            notes=f"signal entry {sig.entry:g}")
     t.initial_stop = sig.stop
     result = ex.open(t)
-    engine.fill_entry(t, t.entries[0].fill_price or price)
+    if ex.paper:
+        engine.fill_entry(t, price)
+    else:  # the real fill price and size come from Toobit; the stop and TPs go on once it fills
+        store.put(t)
+        events = live.sync(ex, t, settle=True)
+        if t.status == "pending":
+            result += "\nThe fill hasn't shown yet: stop and targets go on at the next check."
+        elif events:
+            result += "\n" + events[0]
     last_seen[t.id] = (int(time.time() * 1000) // 60_000 + 1) * 60_000  # from the next full minute
     record(t, "open", price)
     return f"{result}\n\n{trade_card(t, price)}"
@@ -405,7 +420,14 @@ def close_trade(symbol: str) -> str:
         return f"No open {symbol.upper()} trade."
     price = ex.price(t.symbol)
     result = ex.close(t)
-    msg = engine.close_manual(t, price)
+    if ex.paper:
+        msg = engine.close_manual(t, price)
+    else:
+        msg = "\n".join(live.sync(ex, t, settle=True))
+        if t.status == "open" and (ex.position(t) or 0) <= 0:
+            msg += "\n" + engine.close_manual(t, price) + " (fill not reported yet: price estimated)"
+        elif t.status == "open":
+            msg += "\n⚠️ Still open on Toobit — check the app."
     record(t, "close")
     return f"{result}\n{msg}"
 
@@ -414,12 +436,23 @@ def close_trade(symbol: str) -> str:
 
 async def watch(ctx: ContextTypes.DEFAULT_TYPE):
     for t in store.active():
+        if not ex.paper:
+            try:
+                events = live.sync(ex, t)
+                if events:
+                    mark = ex.price(t.symbol) if t.status == "open" else None
+                    record(t, "event", mark)
+                    await ctx.bot.send_message(config.ALLOWED_USER_ID, "\n".join(events) + "\n\n" + trade_card(t, mark),
+                                               reply_markup=manage_buttons(t))
+                elif t.status == "open":
+                    store.put(t)  # keep the seen-fill list
+            except Exception as e:
+                log.warning("sync %s: %s", t.symbol, e)
+            continue
         try:
             since = last_seen.get(t.id) or int(time.time() * 1000) - 5 * 60_000
             candles = ex.candles_since(t.symbol, since)
             events: list[str] = []
-            dcas_before = sum(d.filled for d in t.entries)
-            stop_before, hits_before = t.stop, sum(x.hit for x in t.targets)
             for ts, _o, h, low, _c, _v in candles:
                 if ts < since:
                     continue
@@ -431,17 +464,8 @@ async def watch(ctx: ContextTypes.DEFAULT_TYPE):
             if candles:
                 last_seen[t.id] = candles[-1][0]  # the last candle is still forming: re-read it next time
 
-            if not ex.paper and t.status == "open" and ex.position_size(t) <= 0:
-                events.append(engine.close_manual(t, ex.price(t.symbol), reason="exchange"))
-
             if not events:
                 continue
-            if not ex.paper and t.status == "open":
-                hits = sum(x.hit for x in t.targets)
-                if hits and not hits_before:
-                    ex.cancel_dcas(t)
-                if t.stop != stop_before or sum(d.filled for d in t.entries) != dcas_before:
-                    ex.place_exits(t)
             mark = candles[-1][4] if candles else None
             record(t, "event", mark if t.status == "open" else None)
             await ctx.bot.send_message(config.ALLOWED_USER_ID, "\n".join(events) + "\n\n" + trade_card(t, mark),
