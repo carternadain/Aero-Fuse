@@ -5,7 +5,7 @@ import { Bot, RefreshCw } from "lucide-react";
 import type { SimStats, SimTrade } from "@/lib/types";
 import { api, fmtPrice, timeAgo } from "@/lib/api";
 
-function Metric({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
+export function Metric({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   const color = tone === "up" ? "text-up" : tone === "down" ? "text-down" : "text-txt";
   return (
     <div className="flex flex-col px-3 py-2">

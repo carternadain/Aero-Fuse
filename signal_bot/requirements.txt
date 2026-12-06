@@ -1,0 +1,6 @@
+python-telegram-bot[job-queue]>=21
+anthropic>=0.92
+ccxt>=4.3
+python-dotenv>=1.0
+requests>=2.32
+pytest>=8

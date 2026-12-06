@@ -262,6 +262,16 @@ def migrate():
                         category TEXT NOT NULL,
                         kind TEXT,
                         created_at TEXT)""")
+        # Signal bot (signal_bot/): one row per trade, the bot's latest snapshot in `data`.
+        c.execute("""CREATE TABLE IF NOT EXISTS bot_trades (
+                        id TEXT PRIMARY KEY,               -- the bot's own trade id
+                        symbol TEXT NOT NULL,
+                        direction TEXT NOT NULL,
+                        mode TEXT NOT NULL DEFAULT 'PAPER',
+                        status TEXT NOT NULL,              -- pending | open | closed | cancelled
+                        data TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL)""")
         c.execute("""CREATE TABLE IF NOT EXISTS recurring_overrides (
                         merchant TEXT PRIMARY KEY COLLATE NOCASE,
                         status TEXT NOT NULL CHECK (status IN ('ignored','confirmed')),
@@ -1299,6 +1309,57 @@ def active_months(months: list[str]) -> set[str]:
             f"SELECT DISTINCT {BUDGET_MONTH} AS m FROM transactions "
             f"WHERE {BUDGET_MONTH} IN ({marks})", months).fetchall()
     return {r["m"] for r in rows}
+
+
+# ── Signal bot (signal_bot/) ──────────────────────────────
+
+BOT_STATUSES = ("pending", "open", "closed", "cancelled")
+
+
+def upsert_bot_trade(snap: dict) -> dict:
+    """Store the bot's latest snapshot of one trade. Older snapshots never overwrite newer ones."""
+    tid = str(snap["id"])[:64]
+    updated = str(snap.get("updated_at") or utcnow())
+    with conn() as c:
+        row = c.execute("SELECT updated_at FROM bot_trades WHERE id=?", (tid,)).fetchone()
+        if row and row["updated_at"] > updated:
+            return {"id": tid, "stale": True}
+        c.execute(
+            """INSERT INTO bot_trades (id, symbol, direction, mode, status, data, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET status=excluded.status, mode=excluded.mode,
+                   data=excluded.data, updated_at=excluded.updated_at""",
+            (tid, str(snap["symbol"]).upper()[:20], snap["direction"], str(snap.get("mode") or "PAPER")[:10],
+             snap["status"], json.dumps(snap), str(snap.get("created_at") or updated), updated),
+        )
+    return {"id": tid, "stale": False}
+
+
+def list_bot_trades(limit: int = 100) -> list[dict]:
+    with conn() as c:
+        rows = c.execute("""SELECT data FROM bot_trades
+                            ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+                                     updated_at DESC LIMIT ?""", (limit,)).fetchall()
+    return [json.loads(r["data"]) for r in rows]
+
+
+def bot_trade_stats() -> dict:
+    trades = list_bot_trades(1000)
+    closed = [t for t in trades if t["status"] == "closed"]
+    wins = [t for t in closed if (t.get("pnl_usdt") or 0) > 0]
+    rs = [t.get("r_multiple") or 0 for t in closed]
+    n = len(closed)
+    return {
+        "open": len([t for t in trades if t["status"] in ("open", "pending")]),
+        "closed": n,
+        "wins": len(wins),
+        "losses": n - len(wins),
+        "win_rate": round(len(wins) / n * 100, 1) if n else 0,
+        "total_r": round(sum(rs), 2),
+        "expectancy_r": round(sum(rs) / n, 2) if n else 0,
+        "pnl_usdt": round(sum(t.get("pnl_usdt") or 0 for t in closed), 2),
+        "avg_targets_hit": round(sum(t.get("targets_hit") or 0 for t in closed) / n, 1) if n else 0,
+    }
 
 
 # ── Paper-trade simulator ─────────────────────────────────

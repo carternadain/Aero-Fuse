@@ -488,8 +488,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Routes reachable without a session: the login flow itself. /webhook has its own secret.
-AUTH_OPEN = {"/api/auth/login", "/api/auth/logout", "/api/auth/check",
+# Routes reachable without a session: the login flow itself. /webhook and /api/bot/ingest
+# check WEBHOOK_SECRET themselves.
+AUTH_OPEN = {"/api/bot/ingest", "/api/auth/login", "/api/auth/logout", "/api/auth/check",
              "/api/auth/passkey/status", "/api/auth/passkey/login/options", "/api/auth/passkey/login/verify"}
 
 
@@ -1901,6 +1902,41 @@ def sim_trades():
 @app.get("/api/sim/stats")
 def sim_stats():
     return db.sim_stats()
+
+
+# ── Signal bot (signal_bot/ posts every trade change here) ─
+
+class BotTradeIn(BaseModel):
+    model_config = {"extra": "allow"}
+    id: str
+    symbol: str
+    direction: str
+    status: str
+    mode: str = "PAPER"
+    updated_at: str | None = None
+
+
+@app.post("/api/bot/ingest")
+def bot_ingest(body: BotTradeIn, request: Request):
+    """The signal bot's trade snapshots. Same secret rules as /webhook, sent as X-Bot-Secret."""
+    if auth.webhook_secret():
+        if not auth.webhook_ok(request.headers.get("x-bot-secret")):
+            raise HTTPException(401, "Bad or missing bot secret")
+    elif auth.enabled():
+        raise HTTPException(503, "Set WEBHOOK_SECRET in .env to accept bot trades")
+    if body.direction not in ("long", "short") or body.status not in db.BOT_STATUSES:
+        raise HTTPException(400, "direction must be long|short and status pending|open|closed|cancelled")
+    return db.upsert_bot_trade(body.model_dump())
+
+
+@app.get("/api/bot/trades")
+def bot_trades(limit: int = 100):
+    return db.list_bot_trades(min(max(limit, 1), 500))
+
+
+@app.get("/api/bot/stats")
+def bot_stats():
+    return db.bot_trade_stats()
 
 
 # ── News + sentiment ──────────────────────────────────────

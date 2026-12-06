@@ -37,6 +37,7 @@ import Portfolio from "@/components/Portfolio";
 import RiskDesk from "@/components/RiskDesk";
 import Analytics from "@/components/Analytics";
 import SimBot from "@/components/SimBot";
+import SignalBot from "@/components/SignalBot";
 import CheckTicker from "@/components/CheckTicker";
 import HoldingsRisk from "@/components/HoldingsRisk";
 import ExitPlanner from "@/components/ExitPlanner";
@@ -294,6 +295,9 @@ export default function Dashboard() {
                 { id: "sec-tradelist", label: "Trades", node: <TradeTracker trades={trades} onChanged={refreshCore} /> },
                 { id: "sec-tradecal", label: "Calendar", node: <TradeCalendar trades={trades} /> },
               ]} />
+            </Section>
+            <Section id="sec-signalbot" title="Signal bot" hint="Discord signals traded from Telegram · paper or live">
+              <SignalBot />
             </Section>
             <Section id="sec-signals" title="Signals and levels" hint="TradingView alerts · key levels · positions" pro>
               <Panes grid label="Signals and levels" items={[

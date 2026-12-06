@@ -1,0 +1,73 @@
+# Signal Bot — Discord signal → Telegram → Toobit, reported to Aero-Fuse
+
+Screenshot a signal card (or paste its text) into your own Telegram bot, check the plan it
+replies with, tap **Confirm**, and it trades on Toobit. It manages the trade the way the
+cards are scored and reports every change to the **Bot tab → Signal bot** panel in Aero-Fuse.
+
+## What it does with a card like the ONDO one
+
+| Card | Bot |
+|---|---|
+| Entry / Average Entry | Market entry at the live price, if it is still within `MAX_ENTRY_DRIFT_PCT` of the signal entry |
+| DCA1, DCA2 | Resting limit orders, if `DCA_WEIGHTS` gives them a share (default: ignored) |
+| Stop | Reduce-only stop on the exchange straight away |
+| TP1…TP5 | One reduce-only take-profit per target, an equal slice each (5 targets = 1/5) |
+| First target hit | Unfilled DCAs cancelled |
+| "Current Stop … moved from" | Send the update card → **Apply** moves the stop. `TRAIL=breakeven` also moves it to entry after TP1 by itself |
+| CLOSED card | Send it → **Close it** closes what is left at market |
+| Profit line | Same maths: price move weighted over the slices, × leverage for margin %, ÷ initial risk for R |
+
+The ONDO card's own numbers are a unit test (`tests/test_engine.py`): avg 0.2169, TP1 + TP2
+hit, rest closed at 0.2211 → **+2.02% move, +12.1% on margin at 6x**, risk 5.86%.
+
+## Set up
+1. `cd signal_bot && python -m venv .venv && .venv/bin/pip install -r requirements.txt`
+2. Make a **new** bot with @BotFather. Don't reuse `TELEGRAM_BOT_TOKEN`: the Aero-Fuse backend
+   already polls that one, and two programs polling one bot steal each other's messages.
+3. `cp .env.example .env` and fill in `SIGNAL_BOT_TOKEN`, `ALLOWED_USER_ID` (from @userinfobot),
+   `ANTHROPIC_API_KEY` (for screenshots), and the Toobit keys. Leave `MODE=PAPER`.
+4. For the Bot tab: set `AERO_FUSE_URL` to the backend (`http://localhost:8000` on the same
+   machine) and `WEBHOOK_SECRET` to the same value as the backend's `.env`. If Aero-Fuse is
+   down the bot keeps trading; it only logs that the report failed.
+5. `.venv/bin/python bot.py`, then send it a few old screenshots and check what it reads.
+
+On the server, run it as a second systemd service next to the backend (same pattern as
+RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `WorkingDirectory=…/signal_bot`).
+
+## Before going live
+1. **Backtest.** Fill `signals.csv` from `signals_template.csv` (times in Phoenix time), then
+   - `python backtest.py signals.csv` — perfect reaction
+   - `python backtest.py signals.csv --delay 3` — realistic reaction time
+   - `python backtest.py signals.csv --trail ladder` / `--trail off` — compare stop handling
+   - `python backtest.py signals.csv --dca 1,1,1` — with the DCAs
+   - `python backtest.py signals.csv --follow` — also apply the channel's own stop moves and manual closes
+2. **Paper trade** for a few days (`MODE=PAPER`: real prices, simulated fills). Watch the Bot tab.
+3. **One tiny live trade** (`MODE=LIVE`, `MAX_POSITION_USDT=20`): confirm the stop and every
+   take-profit actually appear on Toobit, and that moving the stop replaces the old order.
+
+## Telegram
+- photo or pasted card → read, checked, sized, **Confirm / Skip**
+- `/status` — mode, balance, open trades with live P&L
+- `/close ONDO` — close now
+- Every 30 s it reads the last 1-minute candles: fills, targets, stop moves and stop-outs come
+  to you as messages and go to Aero-Fuse.
+
+## Safety checks (`risk.py`)
+Won't trade without a stop; rejects numbers in the wrong order (stop/entry/targets/DCAs),
+a stop more than `MAX_STOP_PCT` away, price already past the entry by `MAX_ENTRY_DRIFT_PCT`
+or past the stop / TP1, a second trade on the same coin, or more than `MAX_OPEN_TRADES`.
+Sizing: a stop-out loses `ACCOUNT_RISK_PCT` of balance even if every DCA filled, capped at
+`MAX_POSITION_USDT`. Price is re-checked when you tap Confirm.
+
+## Files
+- `reader.py` — card text → regex reader (free); screenshots → Claude with a fixed JSON schema. Unreadable numbers stay empty, never guessed.
+- `engine.py` — the trade state machine shared by the bot, paper mode and the backtest
+- `risk.py` — checks and sizing · `exchange.py` — Toobit via ccxt · `store.py` — `state.json` + `trades.csv`
+- `journal.py` — posts each trade to `POST /api/bot/ingest` on the backend
+- `bot.py` — Telegram · `backtest.py` — Binance 1-minute candles (free, close to Toobit)
+- Tests: `python -m pytest tests`
+
+## Still to verify
+- Toobit's stop / reduce-only params in `exchange.py` are ccxt's standard ones — prove them on a tiny position.
+- Live: if a DCA fills between checks, the take-profits are re-placed for the new size on the next check (≤ 30 s).
+- Backtest candles are Binance perps, not Toobit's; close but not identical.

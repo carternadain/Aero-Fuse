@@ -47,6 +47,7 @@ const PLACES: [string, string, string | undefined, string | undefined, string][]
   ["Key levels", "trading", undefined, "sec-levels", "support resistance"],
   ["Positions", "trading", undefined, "sec-positions", "holdings"],
   ["Paper bot", "trading", undefined, "sec-simbot", "paper trading"],
+  ["Signal bot", "trading", undefined, "sec-signalbot", "discord telegram toobit"],
   ["Trading stats", "trading", undefined, "sec-analytics", "expectancy"],
   ["Goals", "wealth", undefined, "sec-goals", "target progress"],
   ["Cash", "wealth", undefined, "sec-cash", "cash checking spent paycheck bills move savings invest robinhood weekly"],

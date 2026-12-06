@@ -24,3 +24,10 @@ backend/backups/
 
 # tesseract assets (copied by frontend/scripts/copy-tesseract.mjs)
 frontend/public/tesseract/
+
+# signal bot runtime files
+signal_bot/.env
+signal_bot/state.json
+signal_bot/state.tmp
+signal_bot/trades.csv
+signal_bot/signals.csv

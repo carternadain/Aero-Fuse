@@ -17,7 +17,7 @@ brighter-dark dashboard you can run on your phone.
 | **Invest** | **Check** any stock or crypto for a buy/wait verdict (plus LEAP checker) · **Mine**: holdings risk, sell plans, options plan · **Ideas**: swing ideas, sectors, compare, options watch, tech screener · **Crypto**: screener with long-term score, liquidation heatmap, narratives |
 | **News** | Headline sentiment for what you own · upcoming earnings · macro calendar |
 | **Wealth** | Accounts + auto-invest + risk · Cash (paychecks, bills, what's left) · Budget & spending (statement import, limits, alerts) · Bills · Dividends · Taxes · Goals & savings plan · What-if (crash test, FIRE, money lab) |
-| **Bot** *(optional, off by default — switch on in Settings)* | Trade tracker + calendar · signal log with per-signal AI verdict · key levels · positions · sizing, stats and the paper bot |
+| **Bot** *(optional, off by default — switch on in Settings)* | Trade tracker + calendar · **signal bot** trades (Discord signal → Telegram → Toobit, see [`signal_bot/`](signal_bot/README.md)) · signal log with per-signal AI verdict · key levels · positions · sizing, stats and the paper bot |
 
 The Settings sheet switches between Simple and Pro mode, light and dark, the colour palette,
 Face ID sign-in (a passkey) and backups. Price charts toggle between a line and candles and mark

@@ -156,6 +156,47 @@ export interface SimTrade {
   closed_at: string | null;
 }
 
+export interface BotTrade {
+  id: string;
+  symbol: string;
+  direction: "long" | "short";
+  mode: string;
+  status: "pending" | "open" | "closed" | "cancelled";
+  entries: { label: string; price: number; qty: number; filled: boolean; fill_price: number | null; cancelled: boolean }[];
+  targets: { label: string; price: number; hit: boolean; hit_at: string | null; qty: number }[];
+  stop: number;
+  initial_stop: number | null;
+  leverage: number;
+  avg_entry: number | null;
+  risk_pct: number;
+  move_pct: number;
+  margin_pct: number;
+  r_multiple: number;
+  pnl_usdt: number;
+  targets_hit: number;
+  exit_price: number | null;
+  exit_reason: string;
+  timeframe: string;
+  setup: string;
+  confluence: string;
+  events: { ts: string; kind: string; text: string }[];
+  created_at: string;
+  opened_at: string | null;
+  closed_at: string | null;
+}
+
+export interface BotStats {
+  open: number;
+  closed: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  total_r: number;
+  expectancy_r: number;
+  pnl_usdt: number;
+  avg_targets_hit: number;
+}
+
 export interface SimStats {
   open: number;
   closed: number;
