@@ -124,3 +124,40 @@ def test_round_trip_dict():
     engine.on_candle(t, high=0.2199, low=0.2175)
     t2 = engine.trade_from_dict(engine.trade_to_dict(t))
     assert t2.summary() == t.summary()
+
+
+def test_manual_take_profit_then_targets_share_the_rest():
+    t = engine.build_trade("ONDO", "long", 1.0, 0.9, [1.1, 1.2, 1.3, 1.4], notional_usdt=100,
+                           dcas=[0.95], weights=[1, 1])
+    engine.fill_entry(t, 1.0)
+    q = engine.next_slice(t)
+    assert q == pytest.approx(t.filled_qty / 4)
+    msg = engine.take_profit(t, 1.05, q)
+    assert "25% of the open" in msg and t.open_qty == pytest.approx(t.filled_qty * 0.75)
+    assert all(d.cancelled for d in t.entries[1:])
+    engine.on_candle(t, 1.1, 1.06)                      # 4 targets left share the 75%: 18.75% each
+    assert t.open_qty == pytest.approx(t.filled_qty * 0.5625)
+    engine.on_candle(t, 1.4, 1.2)                       # the rest at TP2..TP4
+    assert t.status == "closed" and t.open_qty == pytest.approx(0)
+
+
+def test_take_profit_of_everything_is_a_close():
+    t = engine.build_trade("BTC", "short", 100, 110, [90, 80], notional_usdt=1000)
+    engine.fill_entry(t, 100)
+    engine.take_profit(t, 95, t.open_qty)
+    assert t.status == "closed" and t.exit_reason == "manual" and t.exit_price == 95
+
+
+def test_move_stop_by_hand_and_checks():
+    t = engine.build_trade("BTC", "long", 100, 90, [110, 120, 130], notional_usdt=1000, trail="ladder")
+    engine.fill_entry(t, 100)
+    assert engine.stop_problem(t, 105, 104)            # above the price: would close at once
+    assert engine.stop_problem(t, 100, 104) is None
+    assert "breakeven" in engine.move_stop(t, 100)
+    assert "locks +3.00%" in engine.move_stop(t, 103)
+    engine.on_candle(t, 110, 104)                       # TP1: ladder wants entry, stop stays tighter
+    assert t.stop == 103
+    engine.on_candle(t, 120, 111)                       # TP2: ladder moves it to TP1
+    assert t.stop == 110
+    s = engine.trade_from_dict(engine.trade_to_dict(t))
+    assert s.stop == 110 and s.events[-1]["kind"] == "tp"

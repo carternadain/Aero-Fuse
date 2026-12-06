@@ -96,7 +96,7 @@ class Exchange:
         left = [x for x in t.targets if not x.hit]
         tps, remaining = [], qty
         for i, x in enumerate(left):
-            q = remaining if i == len(left) - 1 else self.qty(t.symbol, t.filled_qty / len(t.targets))
+            q = remaining if i == len(left) - 1 else self.qty(t.symbol, t.filled_qty * (x.share or 1 / len(t.targets)))
             q = min(q, remaining)
             if q <= 0:
                 break
@@ -104,6 +104,18 @@ class Exchange:
             tps.append(o["id"])
             remaining -= q
         t.orders["tps"] = tps
+
+    def reduce(self, t: Trade, qty: float) -> tuple[str, float | None]:
+        """Market-close part of the position. Returns (message, fill price or None)."""
+        if self.paper:
+            return "PAPER: filled at the live price", None
+        sym = market_symbol(t.symbol)
+        q = self.qty(t.symbol, qty)
+        if q <= 0:
+            raise ValueError("That is smaller than the exchange's minimum order size")
+        o = self.ex.create_order(sym, "market", self._exit_side(t), q, None, {"reduceOnly": True})
+        avg = o.get("average")
+        return f"LIVE: order {o.get('id')} closed {q:g}", float(avg) if avg else None
 
     def cancel_dcas(self, t: Trade):
         if self.paper:

@@ -58,8 +58,22 @@ RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `Working
 - **A card longer than the screen:** select both screenshots and send them together (top and
   bottom), or send the second within 3 minutes of the first. The bot won't trade a card it can
   only partly see: it asks for the rest instead.
-- `/status` — mode, balance, open trades with live P&L
-- `/close ONDO` — close now
+- `/status` — mode, balance, and each open trade as a card with buttons
+- **Managing a trade yourself** (each works as a command, a plain word, or a card button; card
+  buttons ask once more before doing anything). Leave the coin out when only one trade is open.
+
+  | Say | Does |
+  |---|---|
+  | `/tp ONDO` or `tp` | Take one target's slice now at market |
+  | `/tp ONDO 50` or `tp 50` | Take 50% of what's open now |
+  | `/be ONDO` or `be` | Stop to breakeven (your average entry) |
+  | `/sl ONDO 0.2210` or `sl 0.2210` | Stop to a price, e.g. into profit |
+  | `/sl ONDO tp1` | Stop to TP1's price |
+  | `/close ONDO` or `close` | Close everything now |
+
+  After a manual take-profit, the targets still ahead split what's left equally and unfilled
+  DCAs are cancelled. A stop the price has already passed is refused. The auto-trail keeps
+  running after you move the stop, but it only ever tightens it.
 - Every 30 s it reads the last 1-minute candles: fills, targets, stop moves and stop-outs come
   to you as messages and go to Aero-Fuse.
 

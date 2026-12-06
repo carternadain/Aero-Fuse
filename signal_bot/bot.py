@@ -1,9 +1,13 @@
 """Telegram bot: send a signal screenshot (or paste its text), confirm, and it trades.
 
   photo / text  - new trade → size + Confirm button; update → Apply button; close → Close button
-  /status       - mode, balance, open trades with live P&L
-  /close ONDO   - close a trade now
+  /status       - mode, balance, open trades with live P&L (with buttons)
+  /tp ONDO      - take one target's slice now · /tp ONDO 50 = half of what's open
+  /be ONDO      - move the stop to breakeven (your average entry)
+  /sl ONDO 0.2210 - move the stop to a price · /sl ONDO tp1 = to TP1's price
+  /close ONDO   - close the whole trade now
   /help
+The coin can be left out when only one trade is open, and the slash too: "be", "tp 50".
 
 Every 30 s it walks open trades through the latest 1-minute candles: entry and DCA
 fills, each target (closing 1/N), the stop trailing behind, and stop-outs. Each change
@@ -14,7 +18,9 @@ from __future__ import annotations
 import logging
 import time
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+import re
+
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, ContextTypes,
                           MessageHandler, filters)
 
@@ -60,9 +66,135 @@ def trade_card(t: engine.Trade, mark: float | None = None) -> str:
              + (f" (from {engine.fmt(t.initial_stop)})" if t.stop != t.initial_stop else "")]
     for x in t.targets:
         lines.append(f"{'✅' if x.hit else '▫️'} {x.label} {engine.fmt(x.price)}")
+    if t.closed_qty and t.status == "open":
+        lines.append(f"Closed so far {t.closed_qty / t.filled_qty:.0%} · open {t.open_qty / t.filled_qty:.0%}")
     lines.append(f"P&L {s['move_pct']:+.2f}% move · {s['margin_pct']:+.1f}% on margin at {t.leverage:g}x · "
                  f"{s['r_multiple']:+.2f}R")
     return "\n".join(lines)
+
+
+def slice_pct(t: engine.Trade) -> float:
+    """One target's slice as a share of what is open now."""
+    return engine.next_slice(t) / t.open_qty if t.open_qty else 0
+
+
+def manage_buttons(t: engine.Trade) -> InlineKeyboardMarkup | None:
+    """Buttons under a trade card: take a slice, tighten the stop, close."""
+    if t.status != "open":
+        return None
+    avg = t.avg_entry or t.entries[0].price
+    hit = [x for x in t.targets if x.hit and (x.price - t.stop) * t.sign > 1e-12]
+    if (t.stop - avg) * t.sign < -1e-12:
+        stop_btn = InlineKeyboardButton("🛡 Stop → breakeven", callback_data=f"m|be|{t.id}")
+    elif hit:
+        stop_btn = InlineKeyboardButton(f"🛡 Stop → {hit[-1].label}", callback_data=f"m|{hit[-1].label.lower()}|{t.id}")
+    else:
+        stop_btn = None
+    row = [InlineKeyboardButton(f"💰 Take {slice_pct(t):.0%}", callback_data=f"m|tp|{t.id}")]
+    if stop_btn:
+        row.append(stop_btn)
+    return InlineKeyboardMarkup([row, [InlineKeyboardButton(f"✖️ Close {t.symbol}", callback_data=f"m|close|{t.id}")]])
+
+
+# ── managing an open trade by hand ────────────────────────
+
+NOT_COINS = {"be", "breakeven", "entry"}
+
+
+def pick(args: list[str]) -> tuple[engine.Trade | None, list[str], str]:
+    """The trade a command is about: the coin named first, or the only open trade."""
+    open_ = [t for t in store.active() if t.status == "open"]
+    if args and args[0].isalpha() and args[0].lower() not in NOT_COINS:
+        t = next((t for t in open_ if t.symbol == args[0].upper()), None)
+        return t, args[1:], "" if t else f"No open {args[0].upper()} trade."
+    if len(open_) == 1:
+        return open_[0], args, ""
+    if not open_:
+        return None, args, "No open trades."
+    return None, args, "Which coin? Open: " + ", ".join(t.symbol for t in open_)
+
+
+def take_profit(t: engine.Trade, pct: float | None = None) -> str:
+    """Close one target's slice (or `pct`% of what is open) at market."""
+    if pct is not None and not 0 < pct <= 100:
+        return "Give a percent between 1 and 100, e.g. /tp 50"
+    qty = engine.next_slice(t) if pct is None else t.open_qty * pct / 100
+    if qty >= t.open_qty - 1e-12:
+        return close_trade(t.symbol)
+    price = ex.price(t.symbol)
+    result, fill = ex.reduce(t, qty)
+    msg = engine.take_profit(t, fill or price, qty)
+    ex.cancel_dcas(t)
+    ex.place_exits(t)
+    record(t, "take profit", price)
+    return f"{result}\n{msg}\n\n{trade_card(t, price)}"
+
+
+def stop_price(t: engine.Trade, what: str) -> tuple[float | None, str]:
+    """'be' → average entry, 'tp2' → TP2's price, or a number."""
+    w = what.lower()
+    if w in NOT_COINS:
+        return t.avg_entry, "breakeven"
+    m = re.fullmatch(r"(tp|sw)(\d+)", w)
+    if m:
+        x = next((x for x in t.targets if x.label.lower() == w), None)
+        return (x.price, x.label) if x else (None, f"This trade has no {w.upper()}")
+    try:
+        return float(w.replace(",", "")), ""
+    except ValueError:
+        return None, f"Couldn't read a price from '{what}'"
+
+
+def set_stop(t: engine.Trade, what: str) -> str:
+    stop, why = stop_price(t, what)
+    if stop is None:
+        return why
+    price = ex.price(t.symbol)
+    problem = engine.stop_problem(t, stop, price)
+    if problem:
+        return f"⚠️ {problem}. Stop left at {engine.fmt(t.stop)}."
+    if abs(stop - t.stop) < 1e-12:
+        return f"The stop is already at {engine.fmt(stop)}."
+    msg = engine.move_stop(t, stop, why)
+    ex.place_exits(t)
+    record(t, "move stop", price)
+    return f"{msg}\n\n{trade_card(t, price)}"
+
+
+async def reply(update: Update, text: str, t: engine.Trade | None = None):
+    await update.effective_message.reply_text(text, reply_markup=manage_buttons(t) if t else None)
+
+
+async def tp_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not allowed(update):
+        return
+    t, rest, err = pick(ctx.args or [])
+    if not t:
+        return await reply(update, err)
+    try:
+        pct = float(rest[0].rstrip("%")) if rest else None
+    except ValueError:
+        return await reply(update, "Give a percent, e.g. /tp 50 — or nothing for one target's slice.")
+    await reply(update, take_profit(t, pct), t)
+
+
+async def be_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not allowed(update):
+        return
+    t, _rest, err = pick(ctx.args or [])
+    await reply(update, set_stop(t, "be") if t else err, t)
+
+
+async def sl_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if not allowed(update):
+        return
+    t, rest, err = pick(ctx.args or [])
+    if not t:
+        return await reply(update, err)
+    if not rest:
+        return await reply(update, f"Stop is {engine.fmt(t.stop)}. Where to? e.g. /sl {t.symbol} "
+                                   f"{engine.fmt(t.avg_entry)} · /sl {t.symbol} be · /sl {t.symbol} tp1", t)
+    await reply(update, set_stop(t, rest[0]), t)
 
 
 # ── incoming signals ──────────────────────────────────────
@@ -107,9 +239,17 @@ async def read_and_handle(update: Update, imgs: list[bytes], caption: str | None
     await handle(update, sig)
 
 
+SHORTCUTS = {"tp": "tp", "be": "be", "sl": "sl", "stop": "sl", "close": "close"}
+
+
 async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not allowed(update):
         return
+    words = update.message.text.split()
+    if words and len(words) <= 3 and words[0].lower().lstrip("/") in SHORTCUTS:
+        ctx.args = words[1:]  # "be ondo", "tp 50", "sl 0.221" work like the commands
+        cmd = SHORTCUTS[words[0].lower().lstrip("/")]
+        return await {"tp": tp_cmd, "be": be_cmd, "sl": sl_cmd, "close": close_cmd}[cmd](update, ctx)
     await handle(update, read_signal(text=update.message.text))
 
 
@@ -162,6 +302,8 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await q.answer()
     if not allowed(update):
         return
+    if q.data[:2] in ("m|", "y|", "x|"):
+        return await on_manage(q)
     item = pending.pop(q.message.message_id, None)
     if not item:
         await q.edit_message_text(q.message.text + "\n\n(expired)")
@@ -181,7 +323,45 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception as e:  # report, don't crash the bot
         log.exception("button")
         result = f"❌ Error: {e}"
-    await q.edit_message_text(q.message.text + f"\n\n{result}")
+    t = store.find(sig.symbol) if action in ("open", "update") and q.data != "no" else None
+    await q.edit_message_text(q.message.text + f"\n\n{result}", reply_markup=manage_buttons(t) if t else None)
+
+
+async def on_manage(q):
+    """Card buttons: the first tap asks to confirm, the second does it."""
+    step, action, tid = q.data.split("|")
+    t = store.trades.get(tid)
+    if not t or t.status != "open":
+        await q.edit_message_reply_markup(None)
+        await q.message.reply_text("That trade is no longer open.")
+        return
+    if step == "x":
+        await q.edit_message_reply_markup(manage_buttons(t))
+        return
+    if step == "m":
+        if action == "tp":
+            what = f"take {slice_pct(t):.0%} of {t.symbol} at market"
+        elif action == "close":
+            what = f"close all of {t.symbol} at market"
+        else:
+            stop, why = stop_price(t, action)
+            what = f"move {t.symbol} stop to {engine.fmt(stop)} ({why})"
+        await q.edit_message_reply_markup(InlineKeyboardMarkup([[
+            InlineKeyboardButton(f"✅ Yes, {what}", callback_data=f"y|{action}|{tid}")],
+            [InlineKeyboardButton("↩️ Cancel", callback_data=f"x|{action}|{tid}")]]))
+        return
+    try:
+        if action == "tp":
+            result = take_profit(t)
+        elif action == "close":
+            result = close_trade(t.symbol)
+        else:
+            result = set_stop(t, action)
+    except Exception as e:  # report, don't crash the bot
+        log.exception("manage")
+        result = f"❌ Error: {e}"
+    await q.edit_message_reply_markup(None)
+    await q.message.reply_text(result, reply_markup=manage_buttons(t))
 
 
 def open_trade(sig: Signal, plan: dict) -> str:
@@ -264,7 +444,8 @@ async def watch(ctx: ContextTypes.DEFAULT_TYPE):
                     ex.place_exits(t)
             mark = candles[-1][4] if candles else None
             record(t, "event", mark if t.status == "open" else None)
-            await ctx.bot.send_message(config.ALLOWED_USER_ID, "\n".join(events) + "\n\n" + trade_card(t, mark))
+            await ctx.bot.send_message(config.ALLOWED_USER_ID, "\n".join(events) + "\n\n" + trade_card(t, mark),
+                                       reply_markup=manage_buttons(t))
         except Exception as e:
             log.warning("watch %s: %s", t.symbol, e)
 
@@ -274,20 +455,17 @@ async def watch(ctx: ContextTypes.DEFAULT_TYPE):
 async def status(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not allowed(update):
         return
-    lines = [f"Mode {config.MODE} · balance {ex.balance(store.realized()):.2f} USDT"]
-    for t in store.active():
-        lines.append("\n" + trade_card(t, ex.price(t.symbol)))
-    if len(lines) == 1:
-        lines.append("No open trades.")
-    await update.message.reply_text("\n".join(lines))
+    trades = store.active()
+    await update.message.reply_text(f"Mode {config.MODE} · balance {ex.balance(store.realized()):.2f} USDT"
+                                    + ("" if trades else "\nNo open trades."))
+    for t in trades:  # one message each, so each card has its own buttons
+        await reply(update, trade_card(t, ex.price(t.symbol)), t)
 
 
 async def close_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if allowed(update):
-        if not ctx.args:
-            await update.message.reply_text("Which coin? e.g. /close ONDO")
-            return
-        await update.message.reply_text(close_trade(ctx.args[0]))
+        t, _rest, err = pick(ctx.args or [])
+        await reply(update, close_trade(t.symbol) if t else err)
 
 
 async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -298,12 +476,25 @@ async def help_cmd(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 def main():
     if not config.TELEGRAM_TOKEN or not config.ALLOWED_USER_ID:
         raise SystemExit("Set SIGNAL_BOT_TOKEN and ALLOWED_USER_ID in signal_bot/.env")
-    app = Application.builder().token(config.TELEGRAM_TOKEN).build()
+    async def menu(app: Application):  # the commands Telegram lists when you type /
+        await app.bot.set_my_commands([
+            BotCommand("status", "Open trades with buttons"),
+            BotCommand("tp", "Take profit now: /tp ONDO or /tp ONDO 50"),
+            BotCommand("be", "Stop to breakeven: /be ONDO"),
+            BotCommand("sl", "Move stop: /sl ONDO 0.221 or /sl ONDO tp1"),
+            BotCommand("close", "Close a trade: /close ONDO"),
+            BotCommand("help", "How to use the bot"),
+        ])
+
+    app = Application.builder().token(config.TELEGRAM_TOKEN).post_init(menu).build()
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(CommandHandler("status", status))
     app.add_handler(CommandHandler("close", close_cmd))
+    app.add_handler(CommandHandler("tp", tp_cmd))
+    app.add_handler(CommandHandler("be", be_cmd))
+    app.add_handler(CommandHandler("sl", sl_cmd))
     app.add_handler(CommandHandler(["help", "start"], help_cmd))
     app.job_queue.run_repeating(watch, interval=config.WATCH_SECONDS, first=5)
     log.info("signal bot running in %s mode", config.MODE)

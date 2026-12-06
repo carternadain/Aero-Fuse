@@ -312,7 +312,9 @@ def on_candle(t: Trade, high: float, low: float, ts: Optional[str] = None,
         chunk = t.filled_qty * share if i < n - 1 else t.open_qty
         tgt.qty = _close_slice(t, chunk, tgt.price)
         msg = (f"{t.symbol} {tgt.label} hit at {fmt(tgt.price)} "
-               f"({target_pct(t.avg_entry, tgt.price, t.direction):+.2f}%) · closed 1/{round(1 / share)}")
+               f"({target_pct(t.avg_entry, tgt.price, t.direction):+.2f}%) · "
+               + (f"closed 1/{round(1 / share)}" if abs(1 / share - round(1 / share)) < 1e-6
+                  else f"closed {tgt.qty / t.filled_qty:.0%}"))
         if i == n - 1:
             _finish(t, tgt.price, "targets", ts)
             msg += " · all targets hit, trade closed"
@@ -352,6 +354,59 @@ def apply_update(t: Trade, stop: Optional[float] = None, targets: Optional[list[
     if out:
         t.log("update", f"{t.symbol} update: " + "; ".join(out), ts)
     return out
+
+
+def next_slice(t: Trade) -> float:
+    """Size of one target slice (what the next target would close), capped at what is open."""
+    nxt = next((x for x in t.targets if not x.hit), None)
+    share = (nxt.share if nxt and nxt.share else 1 / max(1, len(t.targets)))
+    return min(t.filled_qty * share, t.open_qty)
+
+
+def take_profit(t: Trade, price: float, qty: float, ts: Optional[str] = None) -> str:
+    """Close part of the position by hand. Unfilled DCAs are cancelled (as after a target),
+    and the targets still ahead share what is left equally. Closing everything is a close."""
+    if t.status != "open":
+        return f"{t.symbol} is {t.status}, nothing to take"
+    if qty >= t.open_qty - 1e-12:
+        return close_manual(t, price, ts)
+    avg = t.avg_entry
+    qty = _close_slice(t, qty, price)
+    for d in t.entries[1:]:
+        if not d.filled:
+            d.cancelled = True
+    left = [x for x in t.targets if not x.hit]
+    for x in left:
+        x.share = t.open_qty / t.filled_qty / len(left)
+    msg = (f"{t.symbol} took {qty / (qty + t.open_qty):.0%} of the open position at {fmt(price)} "
+           f"({target_pct(avg, price, t.direction):+.2f}%) · {t.open_qty / t.filled_qty:.0%} of the trade still open")
+    t.log("tp", msg, ts)
+    return msg
+
+
+def stop_problem(t: Trade, stop: float, price: float) -> Optional[str]:
+    """Why a stop can't go there (it would be hit at once), or None."""
+    if stop <= 0:
+        return "The stop has to be above 0"
+    if t.direction == "long" and stop >= price:
+        return f"A long's stop must be below the price ({fmt(price)}) or it would close right away"
+    if t.direction == "short" and stop <= price:
+        return f"A short's stop must be above the price ({fmt(price)}) or it would close right away"
+    return None
+
+
+def move_stop(t: Trade, stop: float, why: str = "", ts: Optional[str] = None) -> str:
+    """Move the stop by hand. The trail keeps working from here and only ever tightens it."""
+    old = t.stop
+    t.stop = stop
+    avg = t.avg_entry or t.entries[0].price
+    locked = (stop - avg) * t.sign
+    where = ("breakeven" if abs(locked) < 1e-12 else
+             f"locks {target_pct(avg, stop, t.direction):+.2f}%" if locked > 0 else
+             f"risks {target_pct(avg, stop, t.direction):+.2f}%")
+    msg = f"{t.symbol} stop {fmt(old)} → {fmt(stop)}{' (' + why + ')' if why and why != where else ''} · {where}"
+    t.log("update", msg, ts)
+    return msg
 
 
 def close_manual(t: Trade, price: float, ts: Optional[str] = None, reason: str = "manual") -> str:
