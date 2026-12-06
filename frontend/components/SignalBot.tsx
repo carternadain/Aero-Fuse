@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Check, Circle, RefreshCw, Send, X } from "lucide-react";
 import type { BotTrade, BotStats } from "@/lib/types";
 import { api, fmtPrice, timeAgo } from "@/lib/api";
@@ -108,6 +109,100 @@ function TradeCard({ t }: { t: BotTrade }) {
   );
 }
 
+type Unit = "usd" | "r";
+interface Point { ts: number; total: number; trade: number; label: string }
+
+const fmtVal = (n: number, unit: Unit) =>
+  unit === "usd" ? `${n < 0 ? "−" : n > 0 ? "+" : ""}$${Math.abs(n).toFixed(2)}` : `${sign(n)}${n.toFixed(2)}R`;
+
+const fmtDay = (ts: number) => new Date(ts).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function PnlTip({ active, payload, unit }: { active?: boolean; payload?: { payload: Point }[]; unit: Unit }) {
+  const p = payload?.[0]?.payload;
+  if (!active || !p) return null;
+  return (
+    <div className="rounded-lg border border-edge2 bg-panel2 px-2.5 py-1.5 text-[11px] shadow-lg">
+      <p className="font-bold tabular-nums text-txt">{fmtVal(p.total, unit)} <span className="font-normal text-dim">total</span></p>
+      {p.label && (
+        <p className="tabular-nums text-dim">
+          {p.label} <span className={p.trade >= 0 ? "text-up" : "text-down"}>{fmtVal(p.trade, unit)}</span>
+        </p>
+      )}
+      <p className="text-faint">{new Date(p.ts).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+    </div>
+  );
+}
+
+/** Running total of closed trades, one step per trade, in $ or R. */
+function PnlChart({ trades }: { trades: BotTrade[] }) {
+  const [unit, setUnit] = useState<Unit>("usd");
+  const points = useMemo(() => {
+    const closed = trades
+      .filter((t) => t.status === "closed" && t.closed_at)
+      .sort((a, b) => a.closed_at!.localeCompare(b.closed_at!));
+    if (!closed.length) return [];
+    const first = closed[0];
+    const out: Point[] = [{ ts: new Date(first.opened_at || first.created_at).getTime(), total: 0, trade: 0, label: "" }];
+    let total = 0;
+    for (const t of closed) {
+      const v = unit === "usd" ? t.pnl_usdt ?? 0 : t.r_multiple ?? 0;
+      total += v;
+      out.push({ ts: new Date(t.closed_at!).getTime(), total: Math.round(total * 100) / 100, trade: v,
+                 label: `${t.symbol} ${t.direction}` });
+    }
+    return out;
+  }, [trades, unit]);
+
+  if (points.length < 2) return null;
+  const last = points[points.length - 1].total;
+  const n = points.length - 1;
+
+  return (
+    <div className="border-b border-edge px-3 pt-3 pb-2">
+      <div className="flex items-center gap-2">
+        <div>
+          <p className="text-[10px] uppercase tracking-wide text-faint">P&amp;L over time · closed trades</p>
+          <p className={`text-lg font-bold tabular-nums ${last >= 0 ? "text-up" : "text-down"}`}>{fmtVal(last, unit)}</p>
+        </div>
+        <div role="group" aria-label="Show P&L in" className="ml-auto flex rounded-lg border border-edge p-0.5">
+          {(["usd", "r"] as Unit[]).map((u) => (
+            <button key={u} onClick={() => setUnit(u)} aria-pressed={unit === u}
+                    className={`min-h-10 min-w-10 rounded-md px-3 text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-cyan ${
+                      unit === u ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+              {u === "usd" ? "$" : "R"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="h-[170px] w-full" role="img"
+           aria-label={`Running P&L over ${n} closed trade${n === 1 ? "" : "s"}, now ${fmtVal(last, unit)}. Each trade is listed below.`}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--color-edge)" strokeOpacity={0.6} />
+            <XAxis dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]}
+                   tickFormatter={fmtDay} minTickGap={40} tickLine={false} axisLine={false}
+                   tick={{ fontSize: 10, fill: "var(--color-faint)" }} />
+            <YAxis width={unit === "usd" ? 48 : 36} tickLine={false} axisLine={false}
+                   tick={{ fontSize: 10, fill: "var(--color-faint)" }}
+                   tickFormatter={(v: number) => (unit === "usd" ? `$${v}` : `${v}R`)} />
+            <ReferenceLine y={0} stroke="var(--color-edge2)" strokeWidth={1.5} />
+            <Tooltip content={<PnlTip unit={unit} />}
+                     cursor={{ stroke: "var(--color-dim)", strokeWidth: 1, strokeDasharray: "3 3" }} />
+            <Line type="stepAfter" dataKey="total" stroke="var(--color-cyan)" strokeWidth={2} isAnimationActive={false}
+                  dot={(props: { cx?: number; cy?: number; index?: number; payload?: Point }) => {
+                    const { cx, cy, index, payload } = props;
+                    if (!index || cx == null || cy == null || !payload) return <g key={`d${index}`} />;
+                    return <circle key={`d${index}`} cx={cx} cy={cy} r={4} strokeWidth={2}
+                                   stroke="var(--color-panel)" fill={payload.trade >= 0 ? "var(--color-up)" : "var(--color-down)"} />;
+                  }}
+                  activeDot={{ r: 6, stroke: "var(--color-panel)", strokeWidth: 2, fill: "var(--color-cyan)" }} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 export default function SignalBot() {
   const [stats, setStats] = useState<BotStats | null>(null);
   const [trades, setTrades] = useState<BotTrade[]>([]);
@@ -150,6 +245,8 @@ export default function SignalBot() {
           <Metric label="Open" value={String(stats.open)} />
         </div>
       )}
+
+      <PnlChart trades={trades} />
 
       {error && trades.length === 0 ? (
         <p className="px-3 py-6 text-center text-[12px] text-dim">Couldn&apos;t load the bot&apos;s trades. Check the backend is running, then refresh.</p>
