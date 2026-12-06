@@ -16,7 +16,7 @@ cards are scored and reports every change to the **Bot tab → Signal bot** pane
 | ACTIVE card | Treated as a new trade. Skipped if price is already 35% of the way to TP1 (`MAX_TP1_PROGRESS`) |
 | STOPPED OUT / IN PROFIT / AT BREAKEVEN | Same as CLOSED: closes whatever is still open |
 | First target hit | Unfilled DCAs cancelled |
-| "Current Stop … moved from" | Send the update card → **Apply** moves the stop. `TRAIL=breakeven` also moves it to entry after TP1 by itself |
+| "Current Stop … moved from" | Send the update card → **Apply** moves the stop. `TRAIL=ladder` (default) also moves it by itself: to entry after TP1, then to the previous target after each new one |
 | CLOSED card | Send it → **Close it** closes what is left at market |
 | Profit line | Same maths: price move weighted over the slices, × leverage for margin %, ÷ initial risk for R |
 
@@ -44,9 +44,9 @@ RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `Working
 
 ## Before going live
 1. **Backtest.** Fill `signals.csv` from `signals_template.csv` (times in Phoenix time), then
-   - `python backtest.py signals.csv` — perfect reaction
-   - `python backtest.py signals.csv --delay 3` — realistic reaction time
-   - `python backtest.py signals.csv --trail ladder` / `--trail off` — compare stop handling
+   - `python backtest.py signals.csv` — enters at market 2 minutes after the post, with the same checks as the bot (it skips a card when the price already ran)
+   - `python backtest.py signals.csv --delay 5` — a slower reaction
+   - `python backtest.py signals.csv --trail breakeven` / `--trail off` — compare stop handling
    - `python backtest.py signals.csv --dca 1,1,1` — with the DCAs
    - `python backtest.py signals.csv --follow` — also apply the channel's own stop moves and manual closes
 2. **Paper trade** for a few days (`MODE=PAPER`: real prices, simulated fills). Watch the Bot tab.
@@ -77,10 +77,10 @@ Sizing: a stop-out loses `ACCOUNT_RISK_PCT` of balance even if every DCA filled,
 - `engine.py` — the trade state machine shared by the bot, paper mode and the backtest
 - `risk.py` — checks and sizing · `exchange.py` — Toobit via ccxt · `store.py` — `state.json` + `trades.csv`
 - `journal.py` — posts each trade to `POST /api/bot/ingest` on the backend
-- `bot.py` — Telegram · `backtest.py` — Binance 1-minute candles (free, close to Toobit)
+- `bot.py` — Telegram · `backtest.py` — Toobit candles (free, no key)
 - Tests: `python -m pytest tests`
 
 ## Still to verify
 - Toobit's stop / reduce-only params in `exchange.py` are ccxt's standard ones — prove them on a tiny position.
 - Live: if a DCA fills between checks, the take-profits are re-placed for the new size on the next check (≤ 30 s).
-- Backtest candles are Binance perps, not Toobit's; close but not identical.
+- Toobit keeps about 3 days of 1-minute candles; older signals use 15-minute candles, where a candle that touches both the stop and a target counts as the stop.

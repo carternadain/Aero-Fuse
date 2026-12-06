@@ -48,7 +48,7 @@ PAPER_BALANCE = _f("PAPER_BALANCE", "1000")
 # "1,1,1" = thirds. Sizing always assumes every listed level fills, so a full DCA
 # stop-out still loses only ACCOUNT_RISK_PCT.
 DCA_WEIGHTS = [float(x) for x in os.getenv("DCA_WEIGHTS", "1").split(",") if x.strip()]
-TRAIL = os.getenv("TRAIL", "breakeven").lower()          # off | breakeven | ladder
+TRAIL = os.getenv("TRAIL", "ladder").lower()             # off | breakeven | ladder
 # Keep one equal slice back for the swing target(s) when a card lists them (5 TPs = 1/6 each + runner).
 SWING_RUNNER = os.getenv("SWING_RUNNER", "0").lower() in ("1", "true", "yes", "on")
 WATCH_SECONDS = int(os.getenv("WATCH_SECONDS", "30"))
