@@ -4,6 +4,8 @@ all run trades through here, so the numbers they report are worked out the same 
 How a trade is managed (matches how the signal cards are scored):
   - The entry fills first; DCA levels are resting limits that may fill later.
   - Each take-profit closes an equal slice of the position (5 targets = 1/5 each).
+    With a swing runner, one extra slice is kept back for the swing target(s):
+    5 scalp targets = 1/6 each, and the last 1/6 rides to the swing target or the stop.
   - The first target hit cancels any DCA that has not filled yet.
   - After a target hits, the stop trails (see TRAIL_MODES).
   - Whatever is left closes at the stop, at a manual close, or at the last target.
@@ -46,6 +48,7 @@ class Target:
     hit: bool = False
     hit_at: Optional[str] = None
     qty: float = 0.0        # quantity closed here
+    share: float = 0.0      # fraction of the filled size closed here (0 = an equal slice)
 
 
 @dataclass
@@ -160,9 +163,11 @@ def target_pct(entry: float, price: float, direction: str) -> float:
 
 def build_trade(symbol: str, direction: str, entry: float, stop: float, targets: list[float],
                 dcas: list[float] | None = None, weights: list[float] | None = None,
-                notional_usdt: float = 0.0, leverage: float = 1.0, **meta) -> Trade:
+                notional_usdt: float = 0.0, leverage: float = 1.0,
+                swing: list[float] | None = None, runner: bool = False, **meta) -> Trade:
     """Lay out the orders. `notional_usdt` is the full size if every level fills;
-    `weights` splits it across entry + DCAs (default: entry only)."""
+    `weights` splits it across entry + DCAs (default: entry only). With `runner` and
+    swing targets, one equal slice is kept for the swing target(s)."""
     prices = [entry] + list(dcas or [])
     w = list(weights or [1.0] + [0.0] * len(dcas or []))
     w = (w + [0.0] * len(prices))[:len(prices)]
@@ -172,6 +177,11 @@ def build_trade(symbol: str, direction: str, entry: float, stop: float, targets:
                      cancelled=w[i] == 0 and i > 0)
                for i, p in enumerate(prices)]
     tps = [Target(label=f"TP{i + 1}", price=p) for i, p in enumerate(targets)]
+    if runner and swing:
+        part = 1 / (len(targets) + 1)
+        for x in tps:
+            x.share = part
+        tps += [Target(label=f"SW{i + 1}", price=p, share=part / len(swing)) for i, p in enumerate(swing)]
     return Trade(symbol=symbol.upper(), direction=direction, entries=entries, stop=stop,
                  targets=tps, leverage=leverage, **meta)
 
@@ -293,10 +303,11 @@ def on_candle(t: Trade, high: float, low: float, ts: Optional[str] = None,
             if cancelled:
                 t.log("dca", f"{', '.join(cancelled)} cancelled after first target", ts)
         tgt.hit, tgt.hit_at = True, ts or now_iso()
-        chunk = t.filled_qty / n if i < n - 1 else t.open_qty
+        share = tgt.share or 1 / n
+        chunk = t.filled_qty * share if i < n - 1 else t.open_qty
         tgt.qty = _close_slice(t, chunk, tgt.price)
         msg = (f"{t.symbol} {tgt.label} hit at {fmt(tgt.price)} "
-               f"({target_pct(t.avg_entry, tgt.price, t.direction):+.2f}%) · closed 1/{n}")
+               f"({target_pct(t.avg_entry, tgt.price, t.direction):+.2f}%) · closed 1/{round(1 / share)}")
         if i == n - 1:
             _finish(t, tgt.price, "targets", ts)
             msg += " · all targets hit, trade closed"
@@ -339,6 +350,8 @@ def apply_update(t: Trade, stop: Optional[float] = None, targets: Optional[list[
 
 
 def close_manual(t: Trade, price: float, ts: Optional[str] = None, reason: str = "manual") -> str:
+    if t.status in ("closed", "cancelled"):
+        return f"{t.symbol} was already {t.status}"
     if t.status == "pending":
         t.status = "cancelled"
         t.closed_at = ts or now_iso()

@@ -19,7 +19,7 @@ def test_clean_signal_passes():
 def test_misread_numbers_rejected():
     assert risk.validate(ondo(stop=0.2242), 0.2170)
     assert risk.validate(ondo(targets=[0.2233, 0.2198]), 0.2170)
-    assert risk.validate(ondo(dcas=[0.2000]), 0.2170)
+    assert risk.validate(ondo(dcas=[0.2000]), 0.2170) == []  # a stray DCA is dropped at sizing, not fatal
 
 
 def test_late_and_duplicate_rejected():

@@ -27,7 +27,8 @@ class Signal:
     entry: Optional[float] = None
     dcas: list[float] = field(default_factory=list)
     stop: Optional[float] = None
-    targets: list[float] = field(default_factory=list)
+    targets: list[float] = field(default_factory=list)          # scalp targets
+    swing_targets: list[float] = field(default_factory=list)    # longer targets listed after them
     targets_hit: list[int] = field(default_factory=list)   # 1-based, from an update card
     dcas_cancelled: bool = False
     leverage: Optional[float] = None         # low end of "6x-8x"
@@ -48,6 +49,8 @@ class Signal:
         if self.targets:
             lines.append("Targets " + ", ".join(
                 num(t) + (" ✓" if i + 1 in self.targets_hit else "") for i, t in enumerate(self.targets)))
+        if self.swing_targets:
+            lines.append("Swing " + ", ".join(num(t) for t in self.swing_targets))
         if self.leverage:
             lines.append(f"Leverage {self.leverage:g}x")
         if self.timeframe:
@@ -91,6 +94,10 @@ def _after(label: str, text: str) -> Optional[float]:
 
 def parse_text(text: str) -> Signal:
     t = text.replace("\r", "")
+    # Swing targets come in their own block after the scalp targets. Split them off so
+    # their numbers can never be read as TP1..TP5.
+    parts = re.split(r"Swing Targets", t, maxsplit=1, flags=re.I)
+    t, swing_block = parts[0], (parts[1] if len(parts) > 1 else "")
     head = re.search(r"([A-Z0-9]{2,20}(?:USDT|USDC|USD)?(?:\.P)?)\s+(LONG|SHORT)\b", t, re.I)
     kind = "new"
     if re.search(r"\bCLOSED\b|\bclose (it|now|all)\b|\bexit(ed)?\b", t, re.I):
@@ -121,8 +128,13 @@ def parse_text(text: str) -> Signal:
         if m.group(1) or re.search(r"\bhit\b|✅", m.group(4), re.I):
             sig.targets_hit.append(i)
     sig.targets = [tps[k] for k in sorted(tps)]
+    for line in swing_block.splitlines():
+        m = re.search(r"[A-Za-z]{1,6}\s*\d\s*[:\-]?\s+" + _NUM, line)
+        if m:
+            sig.swing_targets.append(_f(m.group(1)))
 
-    lev = re.search(r"(\d+(?:\.\d+)?)\s*x(?:\s*[-–]\s*\d+\s*x)?", t, re.I)
+    lev = (re.search(r"Leverage\s*\n?\s*(\d+(?:\.\d+)?)\s*x", t, re.I)
+           or re.search(r"(\d+(?:\.\d+)?)\s*x\s*[-–]\s*\d+\s*x", t, re.I))
     if lev:
         sig.leverage = float(lev.group(1))
     tf = re.search(r"Timeframe\s*\n?\s*([^\n]+)", t, re.I)
@@ -148,13 +160,16 @@ def parse_text(text: str) -> Signal:
 PROMPT = """This is a crypto perpetual-futures trade signal from a Discord channel (a screenshot or its copied text).
 Read it into the JSON schema.
 
-kind: "new" = a fresh trade to open. "update" = changes to a trade already running (a target hit,
-the stop moved, DCAs cancelled). "close" = the trade is closed or should be exited now. "unclear" = not a signal.
+kind: "new" = a fresh trade to open (an ACTIVE card with no targets hit yet). "update" = changes to a trade
+already running (a target hit, the stop moved, DCAs cancelled). "close" = the trade is over: CLOSED,
+STOPPED OUT, STOPPED IN PROFIT, STOPPED AT BREAKEVEN, or "exit now". "unclear" = not a signal.
 symbol: the base coin only, e.g. ONDOUSDT.P -> ONDO.
 entry: the entry price (if it says Average Entry, use that number). If a range, the midpoint.
 dcas: DCA / re-entry limit prices in listed order. dcas_cancelled: true if they are crossed out or marked cancelled.
 stop: the CURRENT stop loss. If it says "moved from X", use the new value, not X.
-targets: every take-profit price in order, nearest first. targets_hit: 1-based numbers of targets marked hit.
+targets: the SCALP take-profit prices (TP1, TP2 ...) in order, nearest first. targets_hit: 1-based numbers of
+those marked hit. swing_targets: prices listed under a separate Swing Targets heading, if any; never put
+them in targets. Ignore the percentage and R columns.
 leverage: the lowest number of a range like 6x-8x.
 exit_price: the exit price on a closed card.
 
@@ -173,6 +188,7 @@ SCHEMA = {
         "dcas_cancelled": {"type": "boolean"},
         "stop": _NUM_OR_NULL,
         "targets": {"type": "array", "items": {"type": "number"}},
+        "swing_targets": {"type": "array", "items": {"type": "number"}},
         "targets_hit": {"type": "array", "items": {"type": "integer"}},
         "leverage": _NUM_OR_NULL,
         "timeframe": {"type": "string"},
@@ -182,7 +198,7 @@ SCHEMA = {
         "notes": {"type": "string"},
     },
     "required": ["kind", "symbol", "direction", "entry", "dcas", "dcas_cancelled", "stop", "targets",
-                 "targets_hit", "leverage", "timeframe", "setup", "confluence", "exit_price", "notes"],
+                 "swing_targets", "targets_hit", "leverage", "timeframe", "setup", "confluence", "exit_price", "notes"],
     "additionalProperties": False,
 }
 
@@ -206,6 +222,7 @@ def signal_from_dict(d: dict) -> Signal:
         dcas_cancelled=bool(d.get("dcas_cancelled")),
         stop=d.get("stop"),
         targets=[float(x) for x in d.get("targets") or []],
+        swing_targets=[float(x) for x in d.get("swing_targets") or []],
         targets_hit=[int(x) for x in d.get("targets_hit") or []],
         leverage=d.get("leverage"),
         timeframe=d.get("timeframe") or "",

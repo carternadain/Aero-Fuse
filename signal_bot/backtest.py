@@ -9,7 +9,7 @@ Usage:
   python backtest.py signals.csv --follow           # also apply the channel's updates and manual closes
 
 signals.csv columns (times in --tz, default America/Phoenix). Leave unused columns blank:
-  time,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,tp5,dca1,dca2,leverage,
+  time,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,tp5,dca1,dca2,dca3,sw1,sw2,leverage,
   updated_stop,update_time,closed_price,close_time
 """
 from __future__ import annotations
@@ -55,11 +55,13 @@ def iso(ms: int) -> str:
 def simulate(row: dict, candles: list[list], a, tz) -> engine.Trade | None:
     t0 = to_ms(row["time"], tz) + a.delay * 60_000
     tps = [num(row.get(f"tp{i}")) for i in range(1, 6)]
-    dcas = [d for d in (num(row.get("dca1")), num(row.get("dca2"))) if d]
+    dcas = [d for d in (num(row.get(f"dca{i}")) for i in (1, 2, 3)) if d]
+    swing = [x for x in (num(row.get("sw1")), num(row.get("sw2"))) if x]
     weights = a.dca[: 1 + len(dcas)]
     t = engine.build_trade(row["symbol"], row["direction"].lower(), num(row["entry"]), num(row["stop"]),
                            [x for x in tps if x], dcas=dcas[: len(weights) - 1], weights=weights,
                            notional_usdt=1000.0, leverage=num(row.get("leverage")) or 1, trail=a.trail,
+                           swing=swing, runner=a.runner,
                            mode="BACKTEST")
     upd_t, upd_stop = to_ms(row.get("update_time", ""), tz), num(row.get("updated_stop"))
     close_t, close_px = to_ms(row.get("close_time", ""), tz), num(row.get("closed_price"))
@@ -91,6 +93,7 @@ def main():
     ap.add_argument("--hours", type=int, default=48, help="how long to follow each trade")
     ap.add_argument("--trail", default="breakeven", choices=engine.TRAIL_MODES)
     ap.add_argument("--dca", default="1", help="weights for entry,DCA1,DCA2 e.g. 1,1,1")
+    ap.add_argument("--runner", action="store_true", help="keep one slice for the swing target(s)")
     ap.add_argument("--follow", action="store_true", help="apply the channel's stop updates and manual closes")
     ap.add_argument("--risk", type=float, default=1.0, help="%% of balance risked per trade")
     ap.add_argument("--balance", type=float, default=1000)

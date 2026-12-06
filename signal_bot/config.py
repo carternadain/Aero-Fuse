@@ -35,6 +35,8 @@ MAX_POSITION_USDT = _f("MAX_POSITION_USDT", "500")      # hard cap on notional s
 MAX_ENTRY_DRIFT_PCT = _f("MAX_ENTRY_DRIFT_PCT", "1.0")  # skip if price moved this far from entry
 MAX_STOP_PCT = _f("MAX_STOP_PCT", "15")                 # a stop farther than this is probably misread
 MAX_OPEN_TRADES = int(os.getenv("MAX_OPEN_TRADES", "3"))
+# Skip if price has already covered this share of the way from entry to TP1 (late entry).
+MAX_TP1_PROGRESS = _f("MAX_TP1_PROGRESS", "0.35")
 PAPER_BALANCE = _f("PAPER_BALANCE", "1000")
 
 # Trade management
@@ -43,6 +45,8 @@ PAPER_BALANCE = _f("PAPER_BALANCE", "1000")
 # stop-out still loses only ACCOUNT_RISK_PCT.
 DCA_WEIGHTS = [float(x) for x in os.getenv("DCA_WEIGHTS", "1").split(",") if x.strip()]
 TRAIL = os.getenv("TRAIL", "breakeven").lower()          # off | breakeven | ladder
+# Keep one equal slice back for the swing target(s) when a card lists them (5 TPs = 1/6 each + runner).
+SWING_RUNNER = os.getenv("SWING_RUNNER", "0").lower() in ("1", "true", "yes", "on")
 WATCH_SECONDS = int(os.getenv("WATCH_SECONDS", "30"))
 
 # Reporting to Aero-Fuse (the Bot tab). Leave AERO_FUSE_URL blank to skip.

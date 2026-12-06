@@ -107,10 +107,17 @@ async def handle(update: Update, sig: Signal):
     plan = risk.size_position(sig, ex.balance(store.realized()), price)
     dca_note = (f"\nDCAs {', '.join(f'{d:g}' for d in plan['dcas'])} · split {plan['weights']}"
                 if plan["dcas"] else "\nDCAs ignored (DCA_WEIGHTS=1)" if sig.dcas else "")
+    if plan["dropped_dcas"]:
+        dca_note += (f"\n⚠️ Skipping DCA {', '.join(f'{d:g}' for d in plan['dropped_dcas'])}: "
+                     "not between the fill price and the stop")
+    if sig.swing_targets:
+        dca_note += (f"\nSwing {', '.join(f'{x:g}' for x in sig.swing_targets)}: "
+                     + ("runner slice kept for it" if config.SWING_RUNNER else "not traded (SWING_RUNNER off)"))
     text = (f"[{config.MODE}] {sig.summary()}\nLive price {price:g}\n\n"
             f"Size ${plan['notional_usdt']} at {plan['leverage']}x (margin ${plan['margin_usdt']}){dca_note}\n"
             f"Risk if stopped ${plan['risk_usdt']} ({plan['risk_pct_price']}% move)\n"
-            f"R:R 1:{plan['rr_first']} → 1:{plan['rr_last']} · {len(sig.targets)} targets, 1/{len(sig.targets)} each\n"
+            f"R:R 1:{plan['rr_first']} → 1:{plan['rr_last']} · {len(sig.targets)} targets, "
+            f"1/{len(sig.targets) + (1 if config.SWING_RUNNER and sig.swing_targets else 0)} each\n"
             f"Stop trail: {config.TRAIL}")
     msg = await update.message.reply_text(text, reply_markup=buttons("Confirm", "open"))
     pending[msg.message_id] = ("open", sig, plan)
@@ -150,6 +157,7 @@ def open_trade(sig: Signal, plan: dict) -> str:
         return "⚠️ Price moved, not trading:\n- " + "\n- ".join(problems)
     t = engine.build_trade(sig.symbol, sig.direction, price, sig.stop, sig.targets,
                            dcas=plan["dcas"], weights=plan["weights"],
+                           swing=sig.swing_targets, runner=config.SWING_RUNNER,
                            notional_usdt=plan["notional_usdt"], leverage=plan["leverage"],
                            mode=config.MODE, trail=config.TRAIL, timeframe=sig.timeframe,
                            setup=sig.setup, confluence=sig.confluence,

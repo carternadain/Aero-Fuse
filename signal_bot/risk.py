@@ -30,9 +30,6 @@ def validate(sig: Signal, live_price: float, open_symbols: set[str] | None = Non
         errs.append("A short needs TP1 < entry < stop — numbers look misread")
     if tps != sorted(tps, reverse=not long):
         errs.append("Targets are out of order — numbers look misread")
-    for d in sig.dcas:
-        if (long and not sl < d < e) or (not long and not e < d < sl):
-            errs.append(f"DCA {d:g} is not between entry and stop — misread?")
 
     stop_dist = abs(e - sl) / e * 100
     if stop_dist > config.MAX_STOP_PCT:
@@ -41,6 +38,9 @@ def validate(sig: Signal, live_price: float, open_symbols: set[str] | None = Non
     drift = abs(live_price - e) / e * 100
     if drift > config.MAX_ENTRY_DRIFT_PCT:
         errs.append(f"Price {live_price:g} is {drift:.2f}% from entry {e:g} — the move already happened")
+    progress = (live_price - e) / (tps[0] - e)
+    if 0 < progress < 1 and progress > config.MAX_TP1_PROGRESS:
+        errs.append(f"Price is already {progress:.0%} of the way to TP1 — too late, the reward left is small")
     if long and (live_price <= sl or live_price >= tps[0]):
         errs.append("Price is already past the stop or TP1")
     if not long and (live_price >= sl or live_price <= tps[0]):
@@ -54,11 +54,19 @@ def validate(sig: Signal, live_price: float, open_symbols: set[str] | None = Non
     return errs
 
 
+def usable_dcas(sig: Signal, price: float) -> tuple[list[float], list[float]]:
+    """DCAs that sit between the fill price and the stop; the rest are dropped, not traded."""
+    long = sig.direction == "long"
+    ok = [d for d in sig.dcas if (sig.stop < d < price if long else price < d < sig.stop)]
+    return ok, [d for d in sig.dcas if d not in ok]
+
+
 def size_position(sig: Signal, balance: float, price: float) -> dict:
     """Full notional (every level filled) so a stop-out loses ACCOUNT_RISK_PCT of balance.
     The entry fills at the live price; DCAs at their own prices."""
-    weights = config.DCA_WEIGHTS[: 1 + len(sig.dcas)] or [1.0]
-    dcas = sig.dcas[: len(weights) - 1]
+    ok, dropped = usable_dcas(sig, price)
+    weights = config.DCA_WEIGHTS[: 1 + len(ok)] or [1.0]
+    dcas = ok[: len(weights) - 1]
     avg = worst_case_avg(price, dcas, weights)
     risk_usdt = balance * config.ACCOUNT_RISK_PCT / 100
     stop_frac = abs(avg - sig.stop) / avg
@@ -74,6 +82,7 @@ def size_position(sig: Signal, balance: float, price: float) -> dict:
         "leverage": leverage,
         "weights": weights,
         "dcas": dcas,
+        "dropped_dcas": dropped if len(weights) > 1 else [],
         "avg_if_all_fill": avg,
         "risk_usdt": round(notional * stop_frac, 2),
         "risk_pct_price": round(stop_frac * 100, 2),
