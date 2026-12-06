@@ -12,13 +12,21 @@ cards are scored and reports every change to the **Bot tab → Signal bot** pane
 | DCA1, DCA2 | Resting limit orders, if `DCA_WEIGHTS` gives them a share (default: ignored) |
 | Stop | Reduce-only stop on the exchange straight away |
 | TP1…TP5 | One reduce-only take-profit per target, an equal slice each (5 targets = 1/5) |
+| Swing Targets | Kept apart from TP1…TP5. Ignored by default; `SWING_RUNNER=1` keeps one slice back for them (1/6 each + a runner) |
+| ACTIVE card | Treated as a new trade. Skipped if price is already 35% of the way to TP1 (`MAX_TP1_PROGRESS`) |
+| STOPPED OUT / IN PROFIT / AT BREAKEVEN | Same as CLOSED: closes whatever is still open |
 | First target hit | Unfilled DCAs cancelled |
 | "Current Stop … moved from" | Send the update card → **Apply** moves the stop. `TRAIL=breakeven` also moves it to entry after TP1 by itself |
 | CLOSED card | Send it → **Close it** closes what is left at market |
 | Profit line | Same maths: price move weighted over the slices, × leverage for margin %, ÷ initial risk for R |
 
 The ONDO card's own numbers are a unit test (`tests/test_engine.py`): avg 0.2169, TP1 + TP2
-hit, rest closed at 0.2211 → **+2.02% move, +12.1% on margin at 6x**, risk 5.86%.
+hit, rest closed at 0.2211 → **+2.02% move, +12.1% on margin at 6x**, risk 5.86%. Five more real cards (BTC x2, ZEC x2,
+ETH) are in `tests/cards.py`, each checked against its own Profit line.
+
+Cards that say *"equal parts at each target hit and at the exit"* score the trade as if it were
+split into (targets hit + 1) parts. Nobody knows that split in advance, so no bot can trade it
+exactly; with 5 targets the bot's result matches when 4 targets hit, or all 5 with `SWING_RUNNER=1`.
 
 ## Set up
 1. `cd signal_bot && python -m venv .venv && .venv/bin/pip install -r requirements.txt`
@@ -53,9 +61,11 @@ RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `Working
   to you as messages and go to Aero-Fuse.
 
 ## Safety checks (`risk.py`)
-Won't trade without a stop; rejects numbers in the wrong order (stop/entry/targets/DCAs),
+Won't trade without a stop; rejects numbers in the wrong order (stop/entry/targets),
+price already 35% of the way to TP1,
 a stop more than `MAX_STOP_PCT` away, price already past the entry by `MAX_ENTRY_DRIFT_PCT`
 or past the stop / TP1, a second trade on the same coin, or more than `MAX_OPEN_TRADES`.
+A DCA on the wrong side of the fill price is dropped (and you're told), not fatal.
 Sizing: a stop-out loses `ACCOUNT_RISK_PCT` of balance even if every DCA filled, capped at
 `MAX_POSITION_USDT`. Price is re-checked when you tap Confirm.
 
