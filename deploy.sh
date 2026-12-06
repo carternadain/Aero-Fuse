@@ -23,9 +23,14 @@ echo "→ installing + building on the server"
 "${SSH[@]}" 'set -e
   cd ~/Aero-Fuse
   .venv/bin/pip install -q -r backend/requirements.txt
+  [ -d signal_bot/.venv ] || python3 -m venv signal_bot/.venv
+  signal_bot/.venv/bin/pip install -q -r signal_bot/requirements.txt
   cd frontend && npm ci --no-audit --no-fund --silent && NEXT_TELEMETRY_DISABLED=1 npm run build >/dev/null
   sudo systemctl restart terminal-api terminal-web
   sleep 5
-  systemctl is-active terminal-api terminal-web'
+  systemctl is-active terminal-api terminal-web
+  if systemctl is-enabled --quiet signal-bot 2>/dev/null; then
+    sudo systemctl restart signal-bot && sleep 3 && systemctl is-active signal-bot
+  fi'
 
 echo "✓ deployed"

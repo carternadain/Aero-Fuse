@@ -3,11 +3,15 @@ so ANTHROPIC_API_KEY and WEBHOOK_SECRET can be shared with the Aero-Fuse backend
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
 HERE = Path(__file__).parent
-load_dotenv(HERE / ".env")
-load_dotenv(HERE.parent / ".env")  # repo-root .env; values above win
+# signal_bot/.env first, then the repo-root .env for anything left blank there, so a blank
+# ANTHROPIC_API_KEY= or WEBHOOK_SECRET= line here doesn't hide the backend's value.
+_root = {k: v for k, v in dotenv_values(HERE.parent / ".env").items() if v}
+_local = {k: v for k, v in dotenv_values(HERE / ".env").items() if v}
+for _k, _v in {**_root, **_local}.items():
+    os.environ.setdefault(_k, _v)
 
 
 def _f(name, default):
