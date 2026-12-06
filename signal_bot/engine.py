@@ -177,6 +177,11 @@ def build_trade(symbol: str, direction: str, entry: float, stop: float, targets:
                      cancelled=w[i] == 0 and i > 0)
                for i, p in enumerate(prices)]
     tps = [Target(label=f"TP{i + 1}", price=p) for i, p in enumerate(targets)]
+    # A runner only makes sense for swing targets beyond the last scalp target; the swing
+    # ladder overlaps the scalp one, so the nearer swing prices are dropped.
+    if swing and targets:
+        last = targets[-1]
+        swing = [p for p in swing if (p > last if direction == "long" else p < last)]
     if runner and swing:
         part = 1 / (len(targets) + 1)
         for x in tps:

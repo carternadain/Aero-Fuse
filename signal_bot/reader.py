@@ -37,6 +37,7 @@ class Signal:
     confluence: str = ""                     # e.g. "5/6"
     exit_price: Optional[float] = None       # on a close card
     notes: str = ""
+    complete: bool = True                    # False when the screenshot cuts off part of the card
 
     def summary(self) -> str:
         lines = [f"{self.kind.upper()} · {self.symbol or '?'} {(self.direction or '?').upper()}"]
@@ -129,7 +130,7 @@ def parse_text(text: str) -> Signal:
             sig.targets_hit.append(i)
     sig.targets = [tps[k] for k in sorted(tps)]
     for line in swing_block.splitlines():
-        m = re.search(r"[A-Za-z]{1,6}\s*\d\s*[:\-]?\s+" + _NUM, line)
+        m = re.search(r"\b(?:TP|SW|S)\s*\d\s*[:\-]?\s+" + _NUM, line, re.I)
         if m:
             sig.swing_targets.append(_f(m.group(1)))
 
@@ -167,9 +168,14 @@ symbol: the base coin only, e.g. ONDOUSDT.P -> ONDO.
 entry: the entry price (if it says Average Entry, use that number). If a range, the midpoint.
 dcas: DCA / re-entry limit prices in listed order. dcas_cancelled: true if they are crossed out or marked cancelled.
 stop: the CURRENT stop loss. If it says "moved from X", use the new value, not X.
-targets: the SCALP take-profit prices (TP1, TP2 ...) in order, nearest first. targets_hit: 1-based numbers of
-those marked hit. swing_targets: prices listed under a separate Swing Targets heading, if any; never put
+targets: the take-profit prices under "Scalp Targets" (TP1, TP2 ...) in order, nearest first. targets_hit:
+1-based numbers of those marked hit. swing_targets: the prices under the separate "Swing Targets" heading,
+which is a second ladder that also uses the labels TP1..TP5 and can overlap the scalp prices; never put
 them in targets. Ignore the percentage and R columns.
+There may be several screenshots of the same card, scrolled to different parts: combine them into one card.
+complete: false if any part the trade needs is not visible in the screenshots: the header (coin and
+direction), the entry, the stop, or any scalp target row (including a last row hidden behind the app's
+bottom bar). Say in notes what is missing.
 leverage: the lowest number of a range like 6x-8x.
 exit_price: the exit price on a closed card.
 
@@ -196,9 +202,10 @@ SCHEMA = {
         "confluence": {"type": "string"},
         "exit_price": _NUM_OR_NULL,
         "notes": {"type": "string"},
+        "complete": {"type": "boolean"},
     },
     "required": ["kind", "symbol", "direction", "entry", "dcas", "dcas_cancelled", "stop", "targets",
-                 "swing_targets", "targets_hit", "leverage", "timeframe", "setup", "confluence", "exit_price", "notes"],
+                 "swing_targets", "targets_hit", "leverage", "timeframe", "setup", "confluence", "exit_price", "notes", "complete"],
     "additionalProperties": False,
 }
 
@@ -230,15 +237,16 @@ def signal_from_dict(d: dict) -> Signal:
         confluence=d.get("confluence") or "",
         exit_price=d.get("exit_price"),
         notes=d.get("notes") or "",
+        complete=d.get("complete", True) is not False,
     )
 
 
-def parse_with_claude(img: bytes | None = None, text: str | None = None) -> Signal:
+def parse_with_claude(imgs: list[bytes] | None = None, text: str | None = None) -> Signal:
     import anthropic
 
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY or None)
     content: list[dict] = []
-    if img:
+    for img in imgs or []:
         content.append({"type": "image", "source": {"type": "base64", "media_type": _media_type(img),
                                                     "data": base64.standard_b64encode(img).decode()}})
     if text:
@@ -259,10 +267,11 @@ def parse_with_claude(img: bytes | None = None, text: str | None = None) -> Sign
         return Signal(kind="unclear", notes=f"Could not read the reply: {out[:200]}")
 
 
-def read_signal(img: bytes | None = None, text: str | None = None) -> Signal:
-    """Text first (free, exact). Claude for screenshots, or text the regex can't place."""
-    if text and not img:
+def read_signal(imgs: list[bytes] | None = None, text: str | None = None) -> Signal:
+    """Text first (free, exact). Claude for screenshots (one card, any number of
+    screenshots), or text the regex can't place."""
+    if text and not imgs:
         sig = parse_text(text)
         if sig.kind != "unclear" or not config.ANTHROPIC_API_KEY:
             return sig
-    return parse_with_claude(img=img, text=text)
+    return parse_with_claude(imgs=imgs, text=text)

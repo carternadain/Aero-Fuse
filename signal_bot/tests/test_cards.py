@@ -93,3 +93,28 @@ def test_dca_on_the_wrong_side_is_dropped_not_fatal(monkeypatch):
     plan = risk.size_position(s, 1000, 46700)
     assert plan["dcas"] == [47288.9, 47662.6]
     assert plan["dropped_dcas"] == [46684.0]
+
+
+def test_swing_ladder_uses_tp_labels_and_stays_separate():
+    from tests.cards import BTC_SWING
+    s = reader.parse_text(BTC_SWING)
+    assert s.targets == [42204.0, 41715.2, 41176.2, 40769.6, 40303.6]
+    assert s.swing_targets == [41375.4, 40391.5, 39306.4, 38488.0, 37550.1]
+    assert s.timeframe == "10m Scalp"
+
+
+def test_runner_only_rides_to_swing_targets_beyond_tp5():
+    from tests.cards import BTC_SWING
+    s = reader.parse_text(BTC_SWING)
+    t = engine.build_trade("BTC", "short", 43721.0, 46728.9, s.targets, swing=s.swing_targets,
+                           runner=True, notional_usdt=1000)
+    assert [x.label for x in t.targets] == ["TP1", "TP2", "TP3", "TP4", "TP5", "SW1", "SW2", "SW3"]
+    assert [x.price for x in t.targets[5:]] == [39306.4, 38488.0, 37550.1]
+    assert sum(x.share for x in t.targets) == pytest.approx(1)
+
+
+def test_claude_reply_with_part_of_the_card_is_incomplete():
+    s = reader.signal_from_dict({"kind": "new", "symbol": None, "complete": False,
+                                 "notes": "header and stop are above the screenshot"})
+    assert s.complete is False
+    assert reader.signal_from_dict({"kind": "new"}).complete is True

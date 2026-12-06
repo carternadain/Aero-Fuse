@@ -152,3 +152,33 @@ Scalp Targets
 ❌ TP4   1236.91    +9.12%   3.4R
 ❌ TP5   1220.63   +10.31%   3.8R
 """
+
+# Bottom half of a BTC short card (IMG_7009) with the real Swing Targets block; the header is
+# off-screen in that screenshot, so the top here is filled in from its percentages.
+BTC_SWING = """🔵 ACTIVE · BTCUSDT.P SHORT
+Entry
+✅ Average Entry ~43721.0
+Current Stop
+46728.9
+Leverage
+5x-8x
+Swing → 1 : 2.1
+DCAs
+❌ DCA1   44463.9 (cancelled)
+❌ DCA2   45396.6 (cancelled)
+Timeframe
+10m Scalp
+Scalp Targets
+❌ TP1   42204.0   +3.47%   0.5R
+❌ TP2   41715.2   +4.59%   0.7R
+❌ TP3   41176.2   +5.82%   0.8R
+❌ TP4   40769.6   +6.75%   1.0R
+❌ TP5   40303.6   +7.82%   1.1R
+Swing Targets
+❌ TP1   41375.4    +5.36%   0.8R
+❌ TP2   40391.5    +7.61%   1.1R
+❌ TP3   39306.4   +10.10%   1.5R
+❌ TP4   38488.0   +11.97%   1.7R
+❌ TP5   37550.1   +14.11%   2.1R
+RuFiO-0119 · Educational trade idea, not financial advice | Yesterday at 6:25 PM
+"""

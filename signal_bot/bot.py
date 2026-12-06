@@ -32,6 +32,9 @@ log = logging.getLogger("bot")
 ex = Exchange()
 store = Store()
 pending: dict[int, tuple[str, Signal, dict | None]] = {}  # message id -> (action, signal, plan)
+albums: dict[str, dict] = {}         # Telegram album id -> screenshots arriving together
+partial: dict = {}                   # the last screenshot that showed only part of a card
+PARTIAL_SECONDS = 180
 last_seen: dict[str, int] = {}                             # trade id -> last candle ms
 
 
@@ -69,8 +72,39 @@ async def on_photo(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         return
     photo = await update.message.photo[-1].get_file()
     img = bytes(await photo.download_as_bytearray())
-    await update.message.reply_text("Reading…")
-    await handle(update, read_signal(img=img, text=update.message.caption))
+    gid = update.message.media_group_id
+    if gid:  # several screenshots sent together: read them as one card
+        a = albums.setdefault(gid, {"update": update, "imgs": [], "caption": None})
+        a["imgs"].append((update.message.message_id, img))
+        a["caption"] = a["caption"] or update.message.caption
+        if len(a["imgs"]) == 1:
+            ctx.job_queue.run_once(finish_album, 2.0, data=gid)
+        return
+    await read_and_handle(update, [img], update.message.caption)
+
+
+async def finish_album(ctx: ContextTypes.DEFAULT_TYPE):
+    a = albums.pop(ctx.job.data, None)
+    if a:
+        await read_and_handle(a["update"], [img for _, img in sorted(a["imgs"])], a["caption"])
+
+
+async def read_and_handle(update: Update, imgs: list[bytes], caption: str | None):
+    # A screenshot that arrives soon after one that showed only part of a card is read
+    # together with it, so the card can be sent in two goes.
+    prev = partial.pop("imgs", None) if time.time() - partial.get("at", 0) < PARTIAL_SECONDS else None
+    if prev:
+        imgs = prev + imgs
+    await update.message.reply_text("Reading…" if len(imgs) == 1 else f"Reading {len(imgs)} screenshots as one card…")
+    sig = read_signal(imgs=imgs, text=caption)
+    if not sig.complete and sig.kind in ("new", "update"):
+        partial.update(imgs=imgs, at=time.time())
+        await update.message.reply_text(
+            f"I can only see part of this card{': ' + sig.notes if sig.notes else ''}.\n\n"
+            "Send a screenshot of the rest within 3 minutes and I'll read them together "
+            "(or send both screenshots at once next time).")
+        return
+    await handle(update, sig)
 
 
 async def on_text(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

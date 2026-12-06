@@ -12,7 +12,7 @@ cards are scored and reports every change to the **Bot tab → Signal bot** pane
 | DCA1, DCA2 | Resting limit orders, if `DCA_WEIGHTS` gives them a share (default: ignored) |
 | Stop | Reduce-only stop on the exchange straight away |
 | TP1…TP5 | One reduce-only take-profit per target, an equal slice each (5 targets = 1/5) |
-| Swing Targets | Kept apart from TP1…TP5. Ignored by default; `SWING_RUNNER=1` keeps one slice back for them (1/6 each + a runner) |
+| Swing Targets | A second ladder, also labelled TP1…TP5, overlapping the scalp one. Kept apart and ignored by default; `SWING_RUNNER=1` keeps one slice back for the swing targets beyond scalp TP5 (1/6 each + a runner) |
 | ACTIVE card | Treated as a new trade. Skipped if price is already 35% of the way to TP1 (`MAX_TP1_PROGRESS`) |
 | STOPPED OUT / IN PROFIT / AT BREAKEVEN | Same as CLOSED: closes whatever is still open |
 | First target hit | Unfilled DCAs cancelled |
@@ -55,6 +55,9 @@ RUNBOOK §7.6, `ExecStart=/path/to/signal_bot/.venv/bin/python bot.py`, `Working
 
 ## Telegram
 - photo or pasted card → read, checked, sized, **Confirm / Skip**
+- **A card longer than the screen:** select both screenshots and send them together (top and
+  bottom), or send the second within 3 minutes of the first. The bot won't trade a card it can
+  only partly see: it asks for the rest instead.
 - `/status` — mode, balance, open trades with live P&L
 - `/close ONDO` — close now
 - Every 30 s it reads the last 1-minute candles: fills, targets, stop moves and stop-outs come
