@@ -173,6 +173,14 @@ targets: the take-profit prices under "Scalp Targets" (TP1, TP2 ...) in order, n
 which is a second ladder that also uses the labels TP1..TP5 and can overlap the scalp prices; never put
 them in targets. Ignore the percentage and R columns.
 There may be several screenshots of the same card, scrolled to different parts: combine them into one card.
+Chart cards: some cards are a price chart with labelled boxes on the right (TP5 ... TP1, Entry, Add, Stop)
+under a title like "RuFiO-0141 · TAO Long · Scalp". Read the prices from the boxes. "Add" rows are DCAs:
+in "Add 1.236 144.56" the 1.236 is a Fibonacci level, not a price; the price is 144.56. Tags under the chart
+are status: "Stop at BE" means the stop has been moved to the entry (stop = entry, kind = "update");
+"TP1 hit" etc. mark targets hit (kind = "update"). If tags are collapsed ("+2"), say in notes that some tags
+are hidden.
+Several different cards in one screenshot (e.g. a channel's list of posts): read only the topmost card that
+is fully visible, ignore the others, and say in notes which card you read.
 complete: false if any part the trade needs is not visible in the screenshots: the header (coin and
 direction), the entry, the stop, or any scalp target row (including a last row hidden behind the app's
 bottom bar). Say in notes what is missing.
