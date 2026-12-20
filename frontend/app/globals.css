@@ -590,147 +590,105 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 }
 
 /* ── Sign-in screen (app/login/page.tsx) ────────────────── */
-/* Every color below is a theme token, so the palette picker and light mode carry through. */
-
-/* Ambient color: three blurred fields that drift a few percent over ~20s. */
-.login-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.login-aurora span {
-  position: absolute;
-  width: 62vmax; height: 62vmax;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.22;
-  will-change: transform;
+/* Every color below is a theme token (or a mix of them), so the palette picker and light mode carry through.
+   The intro: the mark draws itself on the hero color, slides to the top left, the waves rise and the
+   sheet comes up from the bottom. About 1.3s, and none of it with reduced motion. */
+.login {
+  --hero: color-mix(in srgb, var(--color-up) 42%, var(--color-on-up));
+  --on-hero: var(--color-txt);
+  --login-x: 20px;
+  --login-top: calc(env(safe-area-inset-top) + 18px);
+  --login-d2: 0.95s; --login-d3: 1.08s; --login-d4: 1.16s;
+  color: var(--on-hero);
+  background:
+    radial-gradient(70vmax 50vmax at 92% -8%, color-mix(in srgb, var(--color-amber) 16%, transparent), transparent 62%),
+    radial-gradient(60vmax 40vmax at 0% 30%, color-mix(in srgb, var(--color-cyan) 12%, transparent), transparent 65%),
+    var(--hero);
 }
-.login-aurora span:nth-child(1) { background: var(--color-up); top: -30vmax; left: -22vmax; animation: login-drift-a 22s ease-in-out infinite alternate; }
-.login-aurora span:nth-child(2) { background: var(--color-amber); bottom: -36vmax; right: -24vmax; opacity: 0.14; animation: login-drift-b 26s ease-in-out infinite alternate; }
-.login-aurora span:nth-child(3) { background: var(--color-cyan); top: 30%; left: 55%; width: 40vmax; height: 40vmax; opacity: 0.11; animation: login-drift-a 30s ease-in-out infinite alternate-reverse; }
-:root[data-theme="light"] .login-aurora span { opacity: 0.16; }
-:root[data-theme="light"] .login-aurora span:nth-child(2) { opacity: 0.12; }
-:root[data-theme="light"] .login-aurora span:nth-child(3) { opacity: 0.10; }
-@keyframes login-drift-a { to { transform: translate3d(6vmax, 4vmax, 0) scale(1.08); } }
-@keyframes login-drift-b { to { transform: translate3d(-5vmax, -6vmax, 0) scale(1.1); } }
+:root[data-theme="light"] .login { --hero: var(--color-up); --on-hero: var(--color-on-up); }
+@media (min-width: 1024px) { .login { --login-x: 40px; } }
+.login-soft { color: color-mix(in srgb, var(--on-hero) 84%, var(--hero)); }
+.login-col { position: relative; width: 100%; max-width: 420px; margin-inline: auto; padding-inline: 22px; }
+.login > section.login-col { margin-bottom: 64px; } /* room for the sheet's rising edge */
 
-/* A dot grid that fades out toward the edges */
-.login-grid {
-  position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(color-mix(in srgb, var(--color-txt) 14%, transparent) 1px, transparent 1.4px);
-  background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 10%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 10%, transparent 75%);
-  opacity: 0.6;
+/* Waves: four flowing layers of a stacked area chart, fading into the hero color toward the greeting */
+.login-waves {
+  position: absolute; left: 0; right: 0; top: 0; height: 64dvh; pointer-events: none; overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 96%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 96%);
 }
+.login-wave { position: absolute; top: 0; bottom: 0; left: 0; width: 400%; /* phones: one swell per two screens */ animation: login-flow 30s linear infinite; will-change: transform; }
+.login-wave svg { display: block; width: 100%; height: 100%; animation: login-wave-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.72s backwards; }
+.login-wave-1 { --w: color-mix(in srgb, var(--color-cyan) 72%, var(--on-hero)); --wo: 0.5; animation-duration: 38s; }
+.login-wave-2 { --w: color-mix(in srgb, var(--color-cat-5) 75%, var(--on-hero)); --wo: 0.55; animation-duration: 29s; animation-direction: reverse; }
+.login-wave-3 { --w: color-mix(in srgb, var(--color-cat-4) 75%, var(--on-hero)); --wo: 0.45; animation-duration: 23s; }
+.login-wave-4 { --w: color-mix(in srgb, var(--color-up) 55%, var(--on-hero)); --wo: 0.55; animation-duration: 18s; animation-direction: reverse; }
+.login-wave-2 svg { animation-delay: 0.78s; }
+.login-wave-3 svg { animation-delay: 0.84s; }
+.login-wave-4 svg { animation-delay: 0.9s; }
+.login-wave-top { stop-color: var(--w); stop-opacity: var(--wo); }
+.login-wave-bottom { stop-color: var(--w); stop-opacity: 0; }
+.login-wave-line { fill: none; stroke: var(--w); stroke-width: 1.5; stroke-opacity: 0.9; vector-effect: non-scaling-stroke; }
+@media (min-width: 640px) { .login-wave { width: 200%; } }
+@keyframes login-flow { to { transform: translateX(-50%); } }
+@keyframes login-wave-in { from { opacity: 0; transform: translateY(35%); } }
 
-/* Rising lines (page bottom and the desktop preview), drawn once on load */
-.login-line { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 12vh; pointer-events: none; opacity: 0.4; }
-@media (min-width: 1024px) { .login-line { height: 22vh; opacity: 0.55; } }
-.login-stop-a { stop-color: var(--color-up); stop-opacity: 0.28; }
-.login-stop-b { stop-color: var(--color-up); stop-opacity: 0; }
-.login-area { opacity: 0; animation: login-fade 1.4s ease 0.9s forwards; }
-.login-stroke {
-  fill: none;
-  stroke: var(--color-up);
-  stroke-width: 2;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 2000;
-  stroke-dashoffset: 2000;
-  animation: login-draw 2.4s cubic-bezier(0.3, 0.6, 0.2, 1) 0.25s forwards;
+/* Brand: a splash in the middle of the screen that settles into the top left corner */
+.login-brand {
+  position: absolute; z-index: 2; top: var(--login-top); left: var(--login-x);
+  width: 100px; height: 40px;
+  display: flex; align-items: center; gap: 10px;
+  animation: login-brand 1.35s backwards;
 }
-.login-stroke-short { stroke-width: 2.5; animation-delay: 0.45s; }
-.login-dot { fill: var(--color-up); opacity: 0; animation: login-fade 0.3s ease 2s forwards, login-ping 2.4s ease-out 2.3s infinite; }
+.login-mark { width: 40px; height: 40px; flex: none; box-shadow: 0 10px 30px var(--color-shade-float); }
+@keyframes login-brand {
+  0% { transform: translate(calc(50vw - var(--login-x) - 50px), calc(50dvh - var(--login-top) - 20px)) scale(1.9); opacity: 0; animation-timing-function: ease-out; }
+  12% { transform: translate(calc(50vw - var(--login-x) - 50px), calc(50dvh - var(--login-top) - 20px)) scale(1.9); opacity: 1; }
+  52% { transform: translate(calc(50vw - var(--login-x) - 50px), calc(50dvh - var(--login-top) - 20px)) scale(1.9); animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1); }
+  100% { transform: none; opacity: 1; }
+}
+.aero-draw-path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: login-draw 0.55s cubic-bezier(0.5, 0, 0.3, 1) 0.12s forwards; }
+.aero-draw-dot { transform-box: fill-box; transform-origin: center; animation: login-pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.6) 0.6s backwards; }
 @keyframes login-draw { to { stroke-dashoffset: 0; } }
-@keyframes login-fade { to { opacity: 1; } }
-@keyframes login-ping {
-  0% { filter: drop-shadow(0 0 0 var(--color-up)); }
-  50% { filter: drop-shadow(0 0 6px var(--color-up)); }
-  100% { filter: drop-shadow(0 0 0 var(--color-up)); }
-}
 
-/* Greeting: the text warms into the accent color toward the end */
-.login-hello {
-  background: linear-gradient(100deg, var(--color-txt) 35%, color-mix(in srgb, var(--color-up) 70%, var(--color-txt)) 100%);
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent;
-  padding-bottom: 0.06em; /* keep descenders inside the clipped box */
+/* Sheet: the app's own background coming up from below, its top edge a rising chart line */
+.login-sheet {
+  position: relative; z-index: 1;
+  background: var(--color-bg); color: var(--color-txt);
+  padding: 22px 0 calc(28px + env(safe-area-inset-bottom));
+  animation: login-sheet 0.75s cubic-bezier(0.2, 0.85, 0.2, 1) 0.78s backwards;
 }
-.login-mark { box-shadow: 0 14px 40px var(--color-shade-float), 0 0 0 6px color-mix(in srgb, var(--color-up) 8%, transparent); }
-.login-live {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--color-up);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-up) 55%, transparent);
-  animation: login-live 2.4s ease-out infinite;
+@media (min-width: 640px) { .login-sheet { padding-top: 30px; padding-bottom: calc(48px + env(safe-area-inset-bottom)); } }
+@keyframes login-sheet { from { transform: translateY(100%); } }
+.login-edge, .login-edge-stroke { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 56px; overflow: visible; pointer-events: none; }
+/* the line draws itself left to right (a clip, since dashes and non-scaling strokes don't mix) */
+.login-edge-stroke { --edge-ink: color-mix(in srgb, var(--color-up) 80%, var(--on-hero)); animation: login-wipe 1.1s cubic-bezier(0.3, 0.6, 0.2, 1) 1.25s backwards; }
+:root[data-theme="light"] .login-edge-stroke, :root[data-theme="light"] .login-edge-dot { --edge-ink: color-mix(in srgb, var(--color-up) 25%, var(--on-hero)); }
+@keyframes login-wipe { from { clip-path: inset(-20px 100% -20px 0); } to { clip-path: inset(-20px 0 -20px 0); } }
+.login-edge-fill { fill: var(--color-bg); }
+.login-edge-line { fill: none; stroke: var(--edge-ink); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.login-edge-dot {
+  --edge-ink: color-mix(in srgb, var(--color-up) 80%, var(--on-hero));
+  position: absolute; right: 5%; bottom: calc(100% + 46px - 1px); /* the line ends 10 of 56 units from the top */
+  width: 10px; height: 10px; margin: 0 -5px -5px 0; border-radius: 50%;
+  background: var(--edge-ink);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-up) 60%, transparent);
+  animation: login-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.6) 2.2s backwards, login-live 2.4s ease-out 2.5s infinite;
 }
-@keyframes login-live { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@keyframes login-live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-up) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
 
-/* Desktop preview: two stacked glass cards with no data on them */
-.login-preview { position: relative; animation: login-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
-.login-preview-back {
-  position: absolute; inset: 18px -18px -18px 18px;
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--color-edge2) 50%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 40%, transparent);
-  transform: rotate(3deg);
-}
-.login-preview-card {
-  position: relative;
-  border-radius: 24px;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--color-edge2) 70%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 70%, transparent);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 24px 60px var(--color-shade-float);
-  transform: rotate(-2deg);
-}
-.login-chip { background: color-mix(in srgb, var(--color-up) 22%, transparent); }
-
-/* Sign-in card: a slowly turning gradient edge, glass inside, light under the pointer */
-@property --login-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.login-card {
-  --mx: 50%; --my: 0%;
-  position: relative;
-  border-radius: 28px;
-  padding: 1px;
-  background: conic-gradient(from var(--login-angle),
-    color-mix(in srgb, var(--color-edge2) 70%, transparent),
-    color-mix(in srgb, var(--color-up) 75%, transparent) 12%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 30%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 55%,
-    color-mix(in srgb, var(--color-cyan) 60%, transparent) 67%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 80%);
-  box-shadow: 0 28px 70px var(--color-shade-float), 0 0 60px color-mix(in srgb, var(--color-up) 7%, transparent);
-  animation: login-spin 9s linear infinite;
-}
-.login-card.login-rise { animation: login-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, login-spin 9s linear infinite; }
-.login-card.login-shake { animation: login-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97), login-spin 9s linear infinite; }
-.login-card.login-shake-b { animation: login-shake-b 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97), login-spin 9s linear infinite; }
-@keyframes login-spin { to { --login-angle: 360deg; } }
-.login-card-inner {
-  position: relative;
-  border-radius: 27px;
-  background: color-mix(in srgb, var(--color-panel) 88%, transparent);
-  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-  overflow: hidden;
-}
-.login-card-inner::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(320px circle at var(--mx) var(--my), color-mix(in srgb, var(--color-up) 9%, transparent), transparent 70%);
-}
-.login-card-inner > * { position: relative; }
-
-/* Password field */
-.login-field {
-  border-radius: 16px;
-  border: 1px solid var(--color-edge2);
-  background: var(--color-bg);
-  transition: border-color 0.15s ease, box-shadow 0.2s ease;
+/* Password field: an underline that fills with the accent from the left on focus */
+.login-field { border-bottom: 1px solid var(--color-edge2); transition: border-color 0.15s ease; }
+.login-field::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px;
+  background: var(--color-up); transform: scaleX(0); transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.15s ease;
 }
 .login-field:hover { border-color: color-mix(in srgb, var(--color-edge2) 50%, var(--color-dim)); }
-.login-field:focus-within {
-  border-color: var(--color-up);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-up) 22%, transparent);
-}
-.login-field:has(input[aria-invalid="true"]) { border-color: var(--color-down); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-down) 18%, transparent); }
+.login-field:focus-within::after { transform: scaleX(1); }
+.login-field-icon { color: var(--color-faint); transition: color 0.15s ease; }
+.login-field:focus-within .login-field-icon { color: var(--color-up); }
+.login-field:has(input[aria-invalid="true"])::after { background: var(--color-down); transform: scaleX(1); }
 .login-field input { background: transparent; border: 0; box-shadow: none; }
 .login-field input:-webkit-autofill { -webkit-text-fill-color: var(--color-txt); -webkit-box-shadow: 0 0 0 100px var(--color-bg) inset; caret-color: var(--color-txt); }
 
@@ -768,12 +726,10 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 .login-btn:hover:not(:disabled) .login-arrow { transform: translateX(3px); }
 
 /* Staggered entrance; `backwards` so nothing keeps a transform afterwards */
-.login-rise { animation: login-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-@keyframes login-rise { from { opacity: 0; transform: translateY(12px); } }
-.login-mark { animation: login-mark 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
-@keyframes login-mark { from { opacity: 0; transform: scale(0.82); } }
+.login-rise { animation: login-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes login-rise { from { opacity: 0; transform: translateY(14px); } }
 
-/* Wrong password: a short side-to-side nudge of the card */
+/* Wrong password: a short side-to-side nudge of the form */
 .login-shake { animation: login-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 @keyframes login-shake {
   20%, 60% { transform: translateX(-6px); }
@@ -787,23 +743,22 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 .login-pop { animation: login-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
 @keyframes login-pop { from { opacity: 0; transform: scale(0.4); } }
 
-/* Signed in: fade to the app background with the mark in the middle */
+/* Signed in: the app's background rises from the bottom over everything, with the mark in the middle */
 .login-exit {
   position: fixed; inset: 0; z-index: 50;
   display: grid; place-items: center;
   background: var(--color-bg);
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity 0.35s ease 0.2s, visibility 0s linear 0.55s;
+  clip-path: inset(100% 0 0 0); pointer-events: none;
+  transition: clip-path 0.5s cubic-bezier(0.7, 0, 0.2, 1) 0.15s;
 }
-.login-exit.is-on { opacity: 1; visibility: visible; transition: opacity 0.35s ease 0.2s, visibility 0s; }
-.login-exit-mark { transform: scale(0.85); opacity: 0; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.25s, opacity 0.3s ease 0.25s; box-shadow: 0 14px 40px var(--color-shade-float); }
+.login-exit.is-on { clip-path: inset(0 0 0 0); }
+.login-exit-mark { transform: scale(0.85); opacity: 0; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.4s, opacity 0.3s ease 0.4s; box-shadow: 0 14px 40px var(--color-shade-float); }
 .login-exit.is-on .login-exit-mark { transform: none; opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-aurora span, .login-rise, .login-mark, .login-shake, .login-shake-b, .login-pop,
-  .login-card, .login-card.login-rise, .login-card.login-shake, .login-card.login-shake-b,
-  .login-preview, .login-live, .login-dot, .login-area { animation: none !important; }
-  .login-stroke { animation: none; stroke-dashoffset: 0; }
-  .login-area, .login-dot { opacity: 1; }
-  .login-btn, .login-arrow, .login-exit, .login-exit-mark, .login-btn-primary::after { transition: none !important; }
+  .login-wave, .login-wave svg, .login-brand, .aero-draw-dot, .login-sheet, .login-edge-dot,
+  .login-rise, .login-shake, .login-shake-b, .login-pop { animation: none !important; }
+  .login-edge-stroke { animation: none !important; }
+  .aero-draw-path { animation: none !important; stroke-dashoffset: 0; }
+  .login-btn, .login-arrow, .login-exit, .login-exit-mark, .login-btn-primary::after, .login-field::after { transition: none !important; }
 }
