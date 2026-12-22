@@ -26,6 +26,22 @@ BUCKET_LABELS = {
     "other": "Other assets",
 }
 SPECULATIVE = {"options", "leveraged", "crypto_alt"}
+# How hard each group can swing: 1 steady, 2 moves with the market, 3 can lose most of its value.
+TIER = {"cash": 1, "retirement": 1, "broad": 1, "other": 1, "stocks": 2, "crypto_major": 2,
+        "crypto_alt": 3, "options": 3, "leveraged": 3}
+_COIN_NAMES = {"BTC": "Bitcoin", "IBIT": "Bitcoin fund", "FBTC": "Bitcoin fund", "BITB": "Bitcoin fund",
+               "ETH": "Ethereum", "ETHA": "Ethereum fund", "FETH": "Ethereum fund"}
+
+
+def _label(bucket: str, symbols: list[str]) -> str:
+    """Name a group after what is in it, so it never lists a coin you don't hold."""
+    if bucket == "crypto_major" and symbols:
+        names = list(dict.fromkeys(_COIN_NAMES[s] for s in symbols))
+        return " & ".join(names) if len(names) < 3 else "Bitcoin & Ethereum"
+    if bucket == "cash":
+        coins = [s for s in dict.fromkeys(symbols) if s in STABLES]
+        return "Cash" if not coins else f"Cash & {coins[0]}" if len(coins) == 1 else "Cash & stablecoins"
+    return BUCKET_LABELS[bucket]
 
 
 def _bucket_holding(h: dict) -> str:
@@ -53,10 +69,16 @@ def _bucket_account(a: dict) -> str:
 def rate(holdings: list[dict], accounts: list[dict], monthly_expenses: float | None) -> dict:
     buckets = {k: 0.0 for k in BUCKET_LABELS}
     positions: list[tuple[str, float]] = []
+    inside: dict[str, dict[str, float]] = {k: {} for k in BUCKET_LABELS}
+    symbols: dict[str, list[str]] = {k: [] for k in BUCKET_LABELS}
     for h in holdings:
         if h.get("value"):
             b = _bucket_holding(h)
             buckets[b] += h["value"]
+            name = h.get("display") or h["symbol"]
+            inside[b][name] = inside[b].get(name, 0) + h["value"]
+            if h["value"] >= 1:  # leftover dust doesn't name a group
+                symbols[b].append(h["symbol"].upper())
             if b not in ("broad", "cash"):  # an S&P 500 fund isn't single-name concentration
                 positions.append((h.get("display") or h["symbol"], h["value"]))
     liabilities = 0.0
@@ -64,7 +86,11 @@ def rate(holdings: list[dict], accounts: list[dict], monthly_expenses: float | N
         if a["kind"] == "liability":
             liabilities += a["balance"]
         else:
-            buckets[_bucket_account(a)] += a["balance"]
+            b = _bucket_account(a)
+            buckets[b] += a["balance"]
+            if a["balance"] > 0:
+                name = a.get("name") or "Account"
+                inside[b][name] = inside[b].get(name, 0) + a["balance"]
 
     assets = sum(buckets.values())
     if assets <= 0:
@@ -148,8 +174,9 @@ def rate(holdings: list[dict], accounts: list[dict], monthly_expenses: float | N
         "debt_ratio": round(debt_ratio, 1),
         "months_cash": round(months_cash, 1) if months_cash is not None else None,
         "buckets": [
-            {"key": k, "label": BUCKET_LABELS[k], "value": round(v, 2), "pct": round(pct[k], 1),
-             "speculative": k in SPECULATIVE}
+            {"key": k, "label": _label(k, symbols[k]), "value": round(v, 2), "pct": round(pct[k], 1),
+             "speculative": k in SPECULATIVE, "tier": TIER[k],
+             "items": [{"name": n, "value": round(x, 2)} for n, x in sorted(inside[k].items(), key=lambda kv: -kv[1])]}
             for k, v in sorted(buckets.items(), key=lambda kv: -kv[1]) if v > 0
         ],
         "findings": f,

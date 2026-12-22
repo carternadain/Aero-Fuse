@@ -26,6 +26,18 @@ function daysUntil(d: string | null): string {
   return `in ${diff} days`;
 }
 
+/** A little calendar page: month on top, day below. */
+export function DateTile({ date }: { date: string | null }) {
+  const d = date ? new Date(date + "T00:00:00") : null;
+  const ok = d && !isNaN(d.getTime());
+  return (
+    <span aria-hidden className="shrink-0 w-12 h-12 rounded-lg bg-panel2 flex flex-col items-center justify-center leading-none">
+      <span className="text-caption font-semibold text-amber">{ok ? d.toLocaleDateString("en-US", { month: "short" }) : "Date"}</span>
+      <span className="mt-1 text-head font-bold tabular-nums text-txt">{ok ? d.getDate() : "?"}</span>
+    </span>
+  );
+}
+
 export default function EarningsCalendar() {
   const [rows, setRows] = useState<EarningsRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +73,7 @@ export default function EarningsCalendar() {
           return (
             <button key={r.symbol} onClick={() => openTicker({ symbol: r.symbol, kind: "stock" })}
                     className="w-full min-h-[60px] flex items-center gap-3 px-4 py-2.5 text-left border-b border-edge last:border-b-0 hover:bg-panel2/60 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+              <DateTile date={r.next_earnings} />
               <span className="min-w-0 flex-1">
                 <span className="block text-head font-semibold text-txt">{r.symbol}</span>
                 <span className="block text-note text-dim tabular-nums">{[fmtDate(r.next_earnings), daysUntil(r.next_earnings)].filter(Boolean).join(" · ")}</span>

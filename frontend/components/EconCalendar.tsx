@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { EconEvent } from "@/lib/types";
 import { api } from "@/lib/api";
+import { DateTile } from "./EarningsCalendar";
 import { SkeletonRows } from "./Skeleton";
 
 function fmtDate(d: string) {
@@ -43,6 +44,7 @@ export default function EconCalendar() {
         )}
         {events.map((e, i) => (
           <div key={`${e.date}-${i}`} className="flex items-center gap-3 px-4 py-3 min-h-[60px]">
+            <DateTile date={e.date} />
             <div className="min-w-0 flex-1">
               <div className="text-head font-semibold text-txt">
                 {e.event} {e.approx && <span className="text-caption text-faint font-normal">about this date</span>}

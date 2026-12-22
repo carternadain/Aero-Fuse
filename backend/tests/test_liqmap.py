@@ -95,3 +95,47 @@ def test_all_sources_down_returns_error(monkeypatch):
     _with_sources(monkeypatch, ("Binance BTCUSDT perpetual", down), ("OKX BTC-USDT perpetual", down))
     out = liqmap.heatmap("24h")
     assert out["error"] and out["matrix"] == []
+
+
+def test_every_range_works_and_both_models_share_one_fetch(monkeypatch):
+    calls = []
+
+    def fetch(bar, step, n):
+        calls.append(bar)
+        return _fake()
+    _with_sources(monkeypatch, ("Binance BTCUSDT perpetual", fetch))
+    for rng in ("12h", "24h", "3d", "1w", "2w"):
+        for model in (1, 2):
+            out = liqmap.heatmap(rng, model)
+            assert out["range"] == rng and out["model"] == model and out["matrix"]
+    assert calls == ["5m", "5m", "15m", "30m", "1h"]
+
+
+def test_models_split_leverage_the_way_they_say():
+    assert [lev for lev, _ in liqmap.MODELS[1]] == [10, 25, 50, 100]
+    assert {3, 5, 20} < {lev for lev, _ in liqmap.MODELS[2]}
+    assert all(abs(sum(w for _, w in m) - 1) < 1e-9 for m in liqmap.MODELS.values())
+
+
+def test_a_source_that_refuses_us_is_left_alone(monkeypatch):
+    calls = []
+
+    class Refused(Exception):
+        response = type("R", (), {"status_code": 451})()
+
+    def blocked(*_):
+        calls.append(1)
+        raise Refused()
+    monkeypatch.setattr(liqmap, "_rest_until", {})
+    _with_sources(monkeypatch, ("Binance", blocked), ("OKX", lambda *_: _fake()))
+    assert liqmap.heatmap("24h")["source"] == "OKX"
+    assert liqmap.heatmap("3d")["source"] == "OKX"
+    assert len(calls) == 1
+
+
+def test_a_page_gets_the_last_map_while_a_new_one_builds(monkeypatch):
+    _with_sources(monkeypatch, ("OKX", lambda *_: _fake()))
+    liqmap.heatmap("24h")
+    for k, (t, v) in list(market_data._cache.items()):
+        market_data._cache[k] = (t - 600, v)
+    assert liqmap.heatmap("24h")["updating"] is True

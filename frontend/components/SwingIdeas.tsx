@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import type { SwingIdea } from "@/lib/types";
-import { api, fmtPct } from "@/lib/api";
+import { fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
-import { useStars } from "@/lib/stars";
+import { refreshDiscover, useDiscover, useTopIdeas } from "@/lib/discover";
+import { bandColor } from "./ScoreMeter";
 import StarButton from "./StarButton";
 import Skeleton from "./Skeleton";
 import { Empty, MoreButton, RefreshButton, Seg } from "./ui";
@@ -18,15 +19,7 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "off_high", label: "Off high" },
 ];
 
-const TOP = 5;
-
-function bandColor(score: number): string {
-  if (score >= 75) return "var(--color-up)";
-  if (score >= 60) return "var(--color-cyan)";
-  if (score >= 40) return "var(--color-amber)";
-  if (score >= 25) return "var(--color-warn)";
-  return "var(--color-down)";
-}
+const TOP = 8;
 
 function Pct({ v }: { v: number | null }) {
   if (v == null) return <span className="text-faint">—</span>;
@@ -62,37 +55,15 @@ function Row({ s, col }: { s: SwingIdea; col: SortKey }) {
 }
 
 /**
- * Buy ideas from ~115 optionable names. Shows the top few you haven't starred yet;
+ * Buy ideas from ~115 optionable names. Shows the next few after the `skipTop` cards above it, leaving out what you starred;
  * "Show all" opens the full list with sector filters and sorting.
  */
-export default function SwingIdeas() {
-  const [stocks, setStocks] = useState<SwingIdea[] | null>(null);
-  const [sectors, setSectors] = useState<string[]>([]);
+export default function SwingIdeas({ skipTop = 0 }: { skipTop?: number }) {
+  const { stocks, sectors, loading } = useDiscover();
+  const top = useTopIdeas(skipTop + TOP).slice(skipTop);
   const [sector, setSector] = useState("All");
   const [sort, setSort] = useState<SortKey>("score");
   const [all, setAll] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const { items: stars, loaded: starsLoaded } = useStars();
-  // Starred names already sit in the Starred list below. Snapshot them once so starring a top
-  // idea doesn't make it jump out from under your finger.
-  const [skip, setSkip] = useState<Set<string> | null>(null);
-  useEffect(() => {
-    if (starsLoaded && !skip) setSkip(new Set(stars.filter((x) => x.kind === "stock").map((x) => x.symbol)));
-  }, [starsLoaded, stars, skip]);
-
-  const load = () => {
-    setLoading(true);
-    api.get<{ sectors: string[]; stocks: SwingIdea[] }>("/api/markets/discover")
-      .then((r) => { setStocks(r.stocks); setSectors(r.sectors); })
-      .catch(() => setStocks((s) => s ?? []))
-      .finally(() => setLoading(false));
-  };
-  useEffect(load, []);
-
-  const top = useMemo(() => (stocks ?? [])
-    .filter((s) => s.score != null && !skip?.has(s.symbol))
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    .slice(0, TOP), [stocks, skip]);
 
   const shown = useMemo(() => {
     const rows = (stocks ?? []).filter((s) => sector === "All" || s.sector === sector);
@@ -107,12 +78,12 @@ export default function SwingIdeas() {
   return (
     <section className="panel overflow-hidden">
       <div className="panel-head">
-        <span className="panel-title"><Lightbulb size={14} />{all ? "All ideas" : "Top ideas"}</span>
+        <span className="panel-title"><Lightbulb size={14} />{all ? "All ideas" : "More to look at"}</span>
         {!all && <span className="text-note text-dim">1-month move and score</span>}
         {all && (
           <div className="flex items-center gap-2">
             <Seg compact label="Sort by" value={sort} onChange={setSort} options={SORTS.map((x) => [x.key, x.label] as const)} />
-            <RefreshButton what="ideas" busy={loading} onClick={load} />
+            <RefreshButton what="ideas" busy={loading} onClick={refreshDiscover} />
           </div>
         )}
       </div>
@@ -137,7 +108,7 @@ export default function SwingIdeas() {
         )}
       </div>
 
-      {n > TOP && <MoreButton open={all} more={`Show all ${n}`} less="Show top ideas" onClick={() => setAll(!all)} />}
+      {n > TOP && <MoreButton open={all} more={`Show all ${n}`} less="Show fewer" onClick={() => setAll(!all)} />}
     </section>
   );
 }

@@ -449,13 +449,13 @@ def price_save_loop():
 WARM_AFTER = {"markets": 20, "brief": 20, "liqmap": 30, "screeners": 45}
 
 LIQMAP_WATCHED = 30 * 60
-_liqmap_asked: dict[str, float] = {}
+_liqmap_asked: dict[tuple[str, int], float] = {}
 
 
 def warm_liqmap():
-    for rng, t in list(_liqmap_asked.items()):
+    for (rng, model), t in list(_liqmap_asked.items()):
         if time.time() - t < LIQMAP_WATCHED:
-            liqmap.heatmap(rng)
+            liqmap.heatmap(rng, model)
 
 
 def cache_warmer_loop(label: str, every: int, factor: float, jobs: list):
@@ -2414,11 +2414,13 @@ def post_cash_import(body: CashPlanIn):
 # ── Income, ticker insight, compare ───────────────────────
 
 @app.get("/api/liqmap")
-def get_liqmap(range: str = "24h"):
+def get_liqmap(range: str = "24h", model: int = liqmap.DEFAULT_MODEL):
     if range not in liqmap.RANGES:
         raise HTTPException(400, f"range one of {list(liqmap.RANGES)}")
-    _liqmap_asked[range] = time.time()
-    return liqmap.heatmap(range)
+    if model not in liqmap.MODELS:
+        raise HTTPException(400, f"model one of {list(liqmap.MODELS)}")
+    _liqmap_asked[(range, model)] = time.time()
+    return liqmap.heatmap(range, model)
 
 
 class ExitRuleIn(BaseModel):

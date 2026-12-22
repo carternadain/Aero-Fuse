@@ -22,7 +22,6 @@ import CommandPalette from "@/components/CommandPalette";
 import TickerHost from "@/components/TickerSheet";
 import { ToastHost } from "@/components/AlertsCenter";
 import MonthlyReportHost from "@/components/MonthlyReport";
-import StarredList from "@/components/StarredList";
 import TradeCalendar from "@/components/TradeCalendar";
 import LiqHeatmap from "@/components/LiqHeatmap";
 import Panes from "@/components/Panes";
@@ -43,7 +42,7 @@ import CheckTicker from "@/components/CheckTicker";
 import HoldingsRisk from "@/components/HoldingsRisk";
 import ExitPlanner from "@/components/ExitPlanner";
 import OptionsPlan from "@/components/OptionsPlan";
-import SwingIdeas from "@/components/SwingIdeas";
+import IdeasPage from "@/components/IdeasPage";
 import Overview from "@/components/Overview";
 import DialogHost from "@/components/DialogHost";
 import HoldingsEditor from "@/components/HoldingsEditor";
@@ -54,7 +53,6 @@ import CryptoScreener from "@/components/CryptoScreener";
 import CryptoContext from "@/components/CryptoContext";
 import EconCalendar from "@/components/EconCalendar";
 import Narratives from "@/components/Narratives";
-import IdeaTools from "@/components/IdeaTools";
 import EarningsCalendar from "@/components/EarningsCalendar";
 import WealthPages, { WEALTH_ANCHOR, type WealthPage } from "@/components/WealthPages";
 
@@ -339,14 +337,7 @@ export default function Dashboard() {
               </div>
             )}
             {sub === "ideas" && (
-              <>
-                {/* top buy ideas first, then your starred list, then the rarely used tools behind one list */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-                  <div id="sec-ideas" className="scroll-mt-28 min-w-0"><div id="sec-swing" className="scroll-mt-28"><SwingIdeas /></div></div>
-                  <div id="sec-starred" className="scroll-mt-28 min-w-0"><StarredList /></div>
-                </div>
-                <IdeaTools />
-              </>
+              <IdeasPage />
             )}
             {sub === "crypto" && (
               <>
@@ -367,10 +358,10 @@ export default function Dashboard() {
         {tab === "news" && (
           <>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-              <div id="sec-news" className="scroll-mt-28 min-w-0 lg:col-span-7">
+              <div id="sec-news" className="scroll-mt-28 min-w-0 lg:col-span-6">
                 <NewsFeed news={news} loading={newsLoading} onRefresh={() => refreshNews(true)} />
               </div>
-              <div id="sec-calendar" className="scroll-mt-28 min-w-0 lg:col-span-5">
+              <div id="sec-calendar" className="scroll-mt-28 min-w-0 lg:col-span-6">
                 <Panes label="Coming up" items={[
                   { id: "sec-earnings", label: "Earnings", node: <EarningsCalendar /> },
                   { id: "sec-econ", label: "Economy", pro: true, node: <EconCalendar /> },

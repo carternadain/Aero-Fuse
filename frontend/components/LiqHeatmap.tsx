@@ -8,7 +8,7 @@ import Skeleton from "./Skeleton";
 import { RefreshButton, Seg } from "./ui";
 
 interface Liq {
-  range: string; source: string; fallback?: boolean; step: number; error?: string;
+  range: string; model?: number; updating?: boolean; source: string; fallback?: boolean; step: number; error?: string;
   times: number[]; candles: [number, number, number, number][];
   price_lo: number; price_hi: number; bins: number; peak_usd: number; matrix: number[][];
   liq_long: number[]; liq_short: number[];
@@ -16,7 +16,13 @@ interface Liq {
 }
 interface Cluster { price: number; usd: number; dist_pct: number }
 
-const RANGES = [["24h", "24 hour"], ["3d", "3 day"], ["1w", "1 week"]] as const;
+const RANGES = [["12h", "12h"], ["24h", "24h"], ["3d", "3d"], ["1w", "1w"], ["2w", "2w"]] as const;
+const MODELS = [[1, "Model 1"], [2, "Model 2"]] as const;
+type M = (typeof MODELS)[number][0];
+const MODEL_NOTE: Record<M, string> = {
+  1: "High leverage only (10x to 100x). Best for the next hours or days.",
+  2: "All leverage (3x to 100x). Best for the bigger picture.",
+};
 type R = (typeof RANGES)[number][0];
 
 // colormaps: low -> high
@@ -48,6 +54,8 @@ const AXIS_W = 58, TIME_H = 20;
  */
 export default function LiqHeatmap() {
   const [range, setRange] = useState<R>("24h");
+  const [model, setModel] = useState<M>(2);
+  const want = useRef("");  // the map on screen should be the last one asked for
   const [d, setD] = useState<Liq | null>(null);
   const [loading, setLoading] = useState(false);
   const [map, setMap] = useState("viridis");
@@ -57,11 +65,17 @@ export default function LiqHeatmap() {
   const cv = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
-  const load = (r: R) => {
+  const load = (r: R, m: M) => {
+    const ask = (want.current = `${r}:${m}`);
     setLoading(true);
-    api.get<Liq>(`/api/liqmap?range=${r}`).then(setD)
-      .catch(() => setD((cur) => cur ?? ({ error: "Couldn't load the heatmap, retrying shortly" } as Liq)))
-      .finally(() => setLoading(false));
+    api.get<Liq>(`/api/liqmap?range=${r}&model=${m}`)
+      .then((x) => {
+        if (want.current !== ask) return;
+        setD(x);
+        if (x.updating) setTimeout(() => { if (want.current === ask) load(r, m); }, 6_000); // a fresher map is being built
+      })
+      .catch(() => { if (want.current === ask) setD((cur) => cur ?? ({ error: "Couldn't load the heatmap, retrying shortly" } as Liq)); })
+      .finally(() => { if (want.current === ask) setLoading(false); });
   };
   const [themeTick, setThemeTick] = useState(0); // the canvas reads theme tokens, so redraw when the theme flips
   useEffect(() => {
@@ -70,14 +84,18 @@ export default function LiqHeatmap() {
     return () => window.removeEventListener("themechange", on);
   }, []);
   useEffect(() => {
-    try { const m = localStorage.getItem("liq-map"); if (m && MAPS[m]) setMap(m); const t = localStorage.getItem("liq-thr"); if (t) setThr(+t); } catch { /* */ }
+    try { const m = localStorage.getItem("liq-map"); if (m && MAPS[m]) setMap(m); const t = localStorage.getItem("liq-thr"); if (t) setThr(+t); if (localStorage.getItem("liq-model") === "1") setModel(1); } catch { /* */ }
   }, []);
   useEffect(() => {
     setD(null);
-    load(range);
-    const t = setInterval(() => load(range), range === "24h" ? 120_000 : 300_000);
-    return () => clearInterval(t);
-  }, [range]);
+    load(range, model);
+    const t = setInterval(() => load(range, model), range === "12h" || range === "24h" ? 120_000 : 300_000);
+    return () => { want.current = ""; clearInterval(t); };
+  }, [range, model]);
+  const pickModel = (m: M) => {
+    setModel(m);
+    try { localStorage.setItem("liq-model", String(m)); } catch { /* */ }
+  };
   useEffect(() => { try { localStorage.setItem("liq-map", map); localStorage.setItem("liq-thr", String(thr)); } catch { /* */ } }, [map, thr]);
 
   useEffect(() => {
@@ -171,7 +189,7 @@ export default function LiqHeatmap() {
     for (let k = 0; k < labels; k++) {
       const i = Math.round((k / (labels - 1)) * (cols - 1));
       const t = new Date(d.times[i] * 1000);
-      const s = range === "24h" ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      const s = range === "12h" || range === "24h" ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
         : t.toLocaleDateString([], { month: "short", day: "numeric" }) + (range === "3d" ? ` ${t.getHours()}h` : "");
       const w = ctx.measureText(s).width;
       ctx.fillText(s, Math.min(W - w, Math.max(0, i * cw + cw / 2 - w / 2)), H + 5);
@@ -203,14 +221,16 @@ export default function LiqHeatmap() {
           <Flame size={14} /> BTC liquidation heatmap
           <span className="panel-sub text-note text-dim font-normal ml-1 inline-flex items-center gap-1">Where borrowed bets get wiped out
           <InfoTip topic="the liquidation heatmap" title="How this is estimated">
-            <p>{d ? `Estimated from ${d.source} open interest, candles and taker buy/sell volume` : "Estimated from open interest, candles and taker buy/sell volume"}: new positions are spread over 5–100× leverage and removed once price trades through their liquidation price. Like every public heatmap it&apos;s a model of one exchange, not actual orders.</p>
+            <p>{d ? `Estimated from ${d.source} open interest, candles and taker buy/sell volume` : "Estimated from open interest, candles and taker buy/sell volume"}: new positions are spread over the model&apos;s leverage levels and removed once price trades through their liquidation price. Like every public heatmap it&apos;s a model of one exchange, not actual orders.</p>
+            <p>Model 1 counts only high leverage: 10x, 25x, 50x and 100x. Model 2 counts all leverage, so it also shows levels further from the price. CoinGlass splits its Model 1 and 2 the same way, but keeps its exact math private and reads more data, so the two maps won&apos;t match line for line.</p>
             {d && <p>Updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>}
           </InfoTip>
           </span>
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Seg compact label="Model" value={model} onChange={pickModel} options={MODELS} />
           <Seg compact label="Time range" value={range} onChange={setRange} options={RANGES} />
-          <RefreshButton what="the heatmap" busy={loading} onClick={() => load(range)} />
+          <RefreshButton what="the heatmap" busy={loading} onClick={() => load(range, model)} />
         </div>
       </div>
 
@@ -271,7 +291,7 @@ export default function LiqHeatmap() {
             <p className="sm:col-span-2 text-note text-dim">Binance data isn&apos;t reachable right now, so this map uses OKX instead.</p>
           )}
           <p className="sm:col-span-2 text-note text-faint">
-            Model of {d.source}, updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+            {MODEL_NOTE[model]} Built from {d.source}, updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
           </p>
         </div>
       )}
