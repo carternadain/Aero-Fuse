@@ -164,6 +164,8 @@ export default function CommandPalette() {
           if (botTools && window.location.hash.startsWith("#trading")) navigate({ tab: "home" });
         } },
       { id: "x:holdings", group: "Actions", label: "Update holdings", icon: Wallet, keywords: "edit shares quantity bought sold buy sell paste import claude robinhood positions brokerage cost basis", run: () => openHoldings() },
+      { id: "x:plaid-sync", group: "Actions", label: "Sync from Plaid", icon: Wallet, keywords: "plaid sync linked bank brokerage robinhood sofi balances refresh", run: () => openHoldings("sync") },
+      { id: "x:plaid-linked", group: "Actions", label: "Linked accounts", icon: Wallet, keywords: "plaid link connect bank brokerage card", run: () => openSettings("linked") },
       { id: "x:settings", group: "Actions", label: "Settings", icon: Gear, keywords: "preferences options colors palette theme holiday view simple pro log out sign out logout",
         run: () => openSettings() },
       { id: "x:home", group: "Actions", label: "Edit Home", icon: LayoutGrid, keywords: "home screen cards customize show hide layout settings",

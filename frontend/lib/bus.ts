@@ -26,7 +26,7 @@ export const toast = (msg: string, action?: ToastAction) =>
 export const openSearch = () => emit("app:search", null);
 export const openAlerts = (prefill?: { symbol: string; kind?: Kind; price?: number }) => emit("app:alerts", prefill ?? null);
 /** Open Settings, optionally straight on one of its pages. */
-export type SettingsPage = "root" | "home" | "panels" | "backup";
+export type SettingsPage = "root" | "home" | "panels" | "backup" | "linked";
 export const openSettings = (page: SettingsPage = "root") => emit("app:settings", page);
 export const openReport = (month?: string) => emit("app:report", month ?? null);
 
@@ -38,7 +38,7 @@ export const onBudgetChanged = (fn: () => void) => on<null>("app:budget", fn);
 export const accountsChanged = () => emit("app:accounts", null);
 export const onAccountsChanged = (fn: () => void) => on<null>("app:accounts", fn);
 /** Open the sheet for updating every holding at once. */
-export const openHoldings = () => emit("app:holdings", null);
+export const openHoldings = (tab?: "sync") => emit("app:holdings", tab ?? null);
 
 /** Light tap on Android (iOS Safari doesn't expose vibration). */
 export function haptic(ms = 8) {

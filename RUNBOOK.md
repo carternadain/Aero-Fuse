@@ -71,6 +71,14 @@ CRYPTOPANIC_API_KEY=
 # ── Optional: Binance BTCUSDT data for the liquidation heatmap from a US server (free key at coinalyze.net) ──
 COINALYZE_API_KEY=
 
+# ── Optional: Plaid, to sync holdings and balances (Settings › Linked accounts) ──
+# Plaid dashboard → Developers → Keys. The free Trial plan uses the production secret
+# and allows 10 linked logins in total (removing one doesn't give it back).
+PLAID_CLIENT_ID=
+PLAID_SECRET=
+# PLAID_ENV=sandbox      # only to try it with Plaid's test logins (user_good / pass_good)
+# PLAID_REDIRECT_URI=    # only if a bank insists on a redirect; must also be added in Plaid's dashboard
+
 # ── Login + webhook lock — REQUIRED before the app is reachable from the internet ──
 # Generate both with:  cd backend ; ..\.venv\Scripts\python auth.py hash-password
 APP_PASSWORD_HASH=scrypt$32768$8$1$...

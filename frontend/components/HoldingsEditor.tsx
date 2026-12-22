@@ -12,6 +12,7 @@ import { CRYPTO, costAfterBuy } from "@/lib/holdingsPaste";
 import { askConfirm } from "./DialogHost";
 import { fmtUsd } from "./NetWorth";
 import HoldingsImport from "./HoldingsImport";
+import PlaidSync from "./PlaidSync";
 import { Seg } from "./ui";
 
 interface Holding {
@@ -27,7 +28,8 @@ const unit = (h: Holding) => (h.kind === "option" ? "Contracts" : h.kind === "cr
 
 export default function HoldingsEditor() {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"edit" | "paste">("edit");
+  const [tab, setTab] = useState<"edit" | "paste" | "sync">("edit");
+  const startTab = useRef<"edit" | "sync">("edit");
   const [rows, setRows] = useState<Holding[] | null>(null);
   const [draft, setDraft] = useState<Record<number, Draft>>({});
   const [trade, setTrade] = useState<Trade | null>(null);
@@ -41,11 +43,13 @@ export default function HoldingsEditor() {
   const closeBtn = useRef<HTMLButtonElement>(null);
   const escape = useRef<() => void>(() => {});
 
-  useEffect(() => on<null>("app:holdings", () => { opener.current = document.activeElement; setOpen(true); }), []);
+  useEffect(() => on<"sync" | null>("app:holdings", (t) => {
+    opener.current = document.activeElement; startTab.current = t ?? "edit"; setTab(startTab.current); setOpen(true);
+  }), []);
 
   useEffect(() => {
     if (!open) return;
-    setRows(null); setDraft({}); setTrade(null); setAdd(null); setPasteCount(0); setErr(null); setTab("edit");
+    setRows(null); setDraft({}); setTrade(null); setAdd(null); setPasteCount(0); setErr(null); setTab(startTab.current);
     api.get<{ holdings: Holding[] }>("/api/holdings").then((r) => setRows(r.holdings)).catch(() => setErr("Couldn't load your holdings. Close this and try again."));
     document.body.style.overflow = "hidden";
     const t = setTimeout(() => closeBtn.current?.focus(), 40);
@@ -139,13 +143,17 @@ export default function HoldingsEditor() {
           </button>
         </div>
 
-        <Seg className="m-4 mb-0" label="How to update" value={tab} onChange={(id) => { setTab(id); setErr(null); setPasteCount(0); }} options={[["edit", "Edit each one"], ["paste", "Import"]]} />
+        <Seg className="m-4 mb-0" label="How to update" value={tab} onChange={(id) => { setTab(id); setErr(null); setPasteCount(0); }} options={[["edit", "Edit each one"], ["paste", "Import"], ["sync", "Sync"]]} />
 
         {tab === "paste" && rows != null && (
           <HoldingsImport rows={rows} onPending={setPasteCount} onSaving={setSaving}
                           onDone={(msg) => { accountsChanged(); refreshLive(); toast(msg); setOpen(false); }} />
         )}
-        {(tab === "edit" || rows == null) && <>
+        {tab === "sync" && (
+          <PlaidSync onPending={setPasteCount} onSaving={setSaving} onLeave={() => setOpen(false)}
+                     onDone={(msg) => { accountsChanged(); refreshLive(); toast(msg); setOpen(false); }} />
+        )}
+        {(tab === "edit" || (tab === "paste" && rows == null)) && <>
         <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">
           {err && <p role="alert" className="text-body text-down px-1">{err}</p>}
           {rows == null && !err && <div className="space-y-2" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20" />)}</div>}
