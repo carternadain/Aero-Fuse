@@ -68,7 +68,10 @@ function useHoliday(): string | null {
 
 export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => void }) {
   const holiday = useHoliday();
-  const hi = greeting(), hello = hi.slice(0, -1); // the punctuation is drawn in amber
+  // The page is built ahead of time, so the clock is read after it loads in your own time zone.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const hi = now ? greeting(now.getHours()) : "Welcome back.", hello = hi.slice(0, -1); // the punctuation is drawn in amber
   const [risk, setRisk] = useState<RiskReport | null>(null);
   const [plan, setPlan] = useState<{ monthly_you: number; monthly_match: number } | null>(null);
   const [only, setOnly] = useState<Section | null>(null);
@@ -170,7 +173,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
             : <>{hello.split(" ")[0]} <span className="greet-accent">{hello.split(" ").slice(1).join(" ")}</span></>}<em className="text-amber">{hi.slice(-1)}</em>
         </h2>
         <p className="text-xs text-dim mt-1.5">
-          {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · here&apos;s where things stand.
+          {now ? `${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · here` : "Here"}&apos;s where things stand.
         </p>
         <SinceLastVisit />
       </div>
