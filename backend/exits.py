@@ -95,10 +95,19 @@ def _sig(name: str, value: str, heat: float | None, note: str) -> dict:
     return {"name": name, "value": value, "heat": round(heat, 1) if heat is not None else None, "note": note}
 
 
+def _spread(xs: list[float]) -> tuple[float, float]:
+    """Mean and population standard deviation. The statistics module works in exact fractions, which is
+    far too slow for the risk history: it calls this for every day of six years."""
+    m = math.fsum(xs) / len(xs)
+    sd = math.sqrt(math.fsum([(x - m) ** 2 for x in xs]) / len(xs))
+    return m, (sd if sd > abs(m) * 1e-12 else 0.0)  # a flat price has no spread; don't let rounding give it one
+
+
 def _vol(closes: list[float]) -> float:
     """Daily stdev of the last 60 returns, floored."""
-    rets = [closes[i] / closes[i - 1] - 1 for i in range(1, len(closes)) if closes[i - 1]]
-    vol = statistics.pstdev(rets[-60:]) if len(rets) > 10 else 0.03
+    last = closes[-61:]
+    rets = [b / a - 1 for a, b in zip(last, last[1:]) if a]
+    vol = _spread(rets)[1] if len(rets) > 10 else 0.03
     return max(vol, 0.004)
 
 
@@ -110,50 +119,54 @@ def _z_vs(closes: list[float], price: float, vol: float, n: int):
     return dev, dev / (vol * math.sqrt(n))
 
 
-def horizon_signals(kind: str, closes: list[float], price: float) -> dict:
-    """Pure short / mid signal math. `closes` must already end with `price`. No I/O, no funding."""
+def horizon_signals(kind: str, closes: list[float], price: float, text: bool = True) -> dict:
+    """Pure short / mid signal math. `closes` must already end with `price`. No I/O, no funding.
+    `text=False` skips the wording and gives only the heats, for replaying history."""
     vol = _vol(closes)
     short, mid = [], []
+
+    def add(out: list, name: str, value, heat: float, note: str):
+        out.append(_sig(name, value(), heat, note) if text else {"heat": round(heat, 1)})
 
     def z_vs(n: int):
         return _z_vs(closes, price, vol, n)
 
     r = scoring.rsi(closes, 14)
     if r is not None:
-        short.append(_sig("RSI (14-day)", f"{r:.0f}", clamp((r - 30) / 50 * 100),
-                          "Above 70 is the classic overbought line; under 30 oversold."))
+        add(short, "RSI (14-day)", lambda: f"{r:.0f}", clamp((r - 30) / 50 * 100),
+            "Above 70 is the classic overbought line; under 30 oversold.")
     dev, z = z_vs(20)
     if z is not None:
-        short.append(_sig("vs 20-day average", f"{dev * 100:+.1f}% ({z:+.1f}σ)", clamp(50 + z * 28),
-                          "How far price has run from its 1-month average, in units of its own volatility."))
+        add(short, "vs 20-day average", lambda: f"{dev * 100:+.1f}% ({z:+.1f}σ)", clamp(50 + z * 28),
+            "How far price has run from its 1-month average, in units of its own volatility.")
     if len(closes) >= 20:
         win = closes[-20:]
-        m, sd = statistics.mean(win), statistics.pstdev(win)
+        m, sd = _spread(win)
         if sd:
             pb = (price - (m - 2 * sd)) / (4 * sd)
-            short.append(_sig("Bollinger %B", f"{pb * 100:.0f}%", clamp(pb * 100),
-                              "100% = at the upper band (2σ above the 20-day mean), 0% = lower band."))
+            add(short, "Bollinger %B", lambda: f"{pb * 100:.0f}%", clamp(pb * 100),
+                "100% = at the upper band (2σ above the 20-day mean), 0% = lower band.")
     if len(closes) > 8:
         c7 = price / closes[-8] - 1
         z7 = c7 / (vol * math.sqrt(7))
-        short.append(_sig("7-day move", f"{c7 * 100:+.1f}% ({z7:+.1f}σ)", clamp(50 + z7 * 22),
-                          "A move several σ above normal for one week tends to cool off or consolidate."))
+        add(short, "7-day move", lambda: f"{c7 * 100:+.1f}% ({z7:+.1f}σ)", clamp(50 + z7 * 22),
+            "A move several σ above normal for one week tends to cool off or consolidate.")
 
     dev, z = z_vs(50)
     if z is not None:
-        mid.append(_sig("vs 50-day average", f"{dev * 100:+.1f}% ({z:+.1f}σ)", clamp(50 + z * 26),
-                        "Distance from the ~2.5-month trend line, volatility-adjusted."))
+        add(mid, "vs 50-day average", lambda: f"{dev * 100:+.1f}% ({z:+.1f}σ)", clamp(50 + z * 26),
+            "Distance from the ~2.5-month trend line, volatility-adjusted.")
     weekly = closes[::-1][::7][::-1] if kind == "crypto" else closes[::-1][::5][::-1]
     wr = scoring.rsi(weekly, 14)
     if wr is not None:
-        mid.append(_sig("Weekly RSI (14-week)", f"{wr:.0f}", clamp((wr - 35) / 45 * 100),
-                        "Slower RSI: readings above ~75 have marked stretched multi-month runs."))
+        add(mid, "Weekly RSI (14-week)", lambda: f"{wr:.0f}", clamp((wr - 35) / 45 * 100),
+            "Slower RSI: readings above ~75 have marked stretched multi-month runs.")
     n3 = 90 if kind == "crypto" else 63
     if len(closes) > n3:
         c3 = price / closes[-n3 - 1] - 1
         z3 = c3 / (vol * math.sqrt(n3))
-        mid.append(_sig("3-month move", f"{c3 * 100:+.0f}% ({z3:+.1f}σ)", clamp(50 + z3 * 20),
-                        "Quarter-long gain relative to how much this asset normally moves."))
+        add(mid, "3-month move", lambda: f"{c3 * 100:+.0f}% ({z3:+.1f}σ)", clamp(50 + z3 * 20),
+            "Quarter-long gain relative to how much this asset normally moves.")
     return {"short": short, "mid": mid}
 
 

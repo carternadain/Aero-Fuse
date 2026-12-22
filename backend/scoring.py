@@ -41,13 +41,18 @@ def rsi(closes: list[float], period: int = 14) -> float | None:
             losses -= change
     avg_gain = gains / period
     avg_loss = losses / period
-    # Wilder smoothing over the rest.
-    for i in range(period + 1, len(closes)):
-        change = closes[i] - closes[i - 1]
-        gain = max(change, 0.0)
-        loss = max(-change, 0.0)
-        avg_gain = (avg_gain * (period - 1) + gain) / period
-        avg_loss = (avg_loss * (period - 1) + loss) / period
+    # Wilder smoothing over the rest. A plain loop with no helper calls: the risk history runs it for every day.
+    keep = period - 1
+    prev = closes[period]
+    for c in closes[period + 1:]:
+        change = c - prev
+        prev = c
+        if change > 0:
+            avg_gain = (avg_gain * keep + change) / period
+            avg_loss = avg_loss * keep / period
+        else:
+            avg_gain = avg_gain * keep / period
+            avg_loss = (avg_loss * keep - change) / period
     if avg_loss == 0:
         return 100.0
     rs = avg_gain / avg_loss

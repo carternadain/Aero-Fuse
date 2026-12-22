@@ -10,7 +10,9 @@ main.py passes in valued_holdings() and gather_scored_assets() so there is no im
 
 from __future__ import annotations
 
+import contextvars
 import math
+import threading
 import time
 from bisect import bisect_left, insort
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 import charts
 import exits
+import market_data
 
 BUY_MAX = 30.0   # risk < BUY_MAX is the buy zone
 SELL_MIN = 70.0  # risk >= SELL_MIN is the sell zone; in between is hold
@@ -33,6 +36,8 @@ MIN_WEEKLY_HISTORY = 1400  # days of history before the 200-week measure exists
 CRYPTO_SPAN = 12 * 365 * 86400
 
 _cache: dict[str, tuple[float, list[dict]]] = {}
+# One history at a time: Python shares the CPU between threads, so eight at once left a tap waiting behind all eight.
+_math = threading.Lock()
 
 
 def zone_for(risk: float | None) -> str | None:
@@ -223,7 +228,7 @@ def compute_rows(kind: str, sym: str, dates: list[str], closes: list[float],
                 tw = sum(weights[k] for k in have)
                 row["long"] = round(sum(v * weights[k] for k, v in have.items()) / tw, 1)
         if i >= first_sm:
-            hs = exits.horizon_signals(kind, closes[max(0, i - HEAT_WINDOW + 1): i + 1], price)
+            hs = exits.horizon_signals(kind, closes[max(0, i - HEAT_WINDOW + 1): i + 1], price, text=False)
             for h in ("short", "mid"):
                 v = [s["heat"] for s in hs[h] if s["heat"] is not None]
                 if v:
@@ -246,7 +251,7 @@ def risk_series(kind: str, sym: str) -> list[dict]:
     sym = sym.upper()
     key = f"{kind}:{sym}"
     hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_TTL:
+    if hit and time.time() - hit[0] < CACHE_TTL * market_data.ttl_factor.get():  # the warmer refreshes early
         return hit[1]
     try:
         raw = _fetch(kind, sym)
@@ -262,7 +267,8 @@ def risk_series(kind: str, sym: str) -> list[dict]:
             btc = {r["date"]: r["price"] for r in risk_series("crypto", "BTC")} or None
         except Exception:
             btc = None
-    rows = compute_rows(kind, sym, dates, [days[d] for d in dates], btc)
+    with _math:
+        rows = compute_rows(kind, sym, dates, [days[d] for d in dates], btc)
     _cache[key] = (time.time(), rows)
     return rows
 
@@ -320,7 +326,8 @@ def build_zones(valued: dict, assets: list[dict]) -> dict:
             return None
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        risks = list(pool.map(latest, held))
+        ctxs = [contextvars.copy_context() for _ in held]  # carry the warmer's TTL factor into the workers
+        risks = list(pool.map(lambda c, h: c.run(latest, h), ctxs, held))
     total = valued.get("value") or sum(h["value"] for h in held)
     rows = []
     for h, lt in zip(held, risks):
