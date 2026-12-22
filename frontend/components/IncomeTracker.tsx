@@ -48,7 +48,8 @@ function Year({ months }: { months: Income["by_month"] }) {
 export default function IncomeTracker() {
   const [d, setD] = useState<Income | null>(null);
   const [err, setErr] = useState(false);
-  useEffect(() => { api.get<Income>("/api/income").then(setD).catch(() => setErr(true)); }, []);
+  const load = () => { setErr(false); api.get<Income>("/api/income").then(setD).catch(() => setErr(true)); };
+  useEffect(load, []);
 
   return (
     <section className="panel">
@@ -57,7 +58,8 @@ export default function IncomeTracker() {
         <span className="text-note text-dim">Estimated</span>
       </div>
       {!d ? (
-        <div className="p-4 space-y-3">{err ? <p className="text-note text-dim">Couldn&apos;t load dividend data.</p> : <><Skeleton className="h-10 w-48" /><Skeleton className="h-28" /></>}</div>
+        err ? <Empty retry={load}>Couldn&apos;t load your dividends.</Empty>
+          : <div className="p-4 space-y-3"><Skeleton className="h-10 w-48" /><Skeleton className="h-28" /></div>
       ) : !d.holdings.length ? (
         <Empty>None of your stocks or funds have paid a dividend in the past year.</Empty>
       ) : (

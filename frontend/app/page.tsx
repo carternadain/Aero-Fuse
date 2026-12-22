@@ -23,6 +23,7 @@ import TickerHost from "@/components/TickerSheet";
 import { ToastHost } from "@/components/AlertsCenter";
 import MonthlyReportHost from "@/components/MonthlyReport";
 import Panes from "@/components/Panes";
+import Reach from "@/components/Reach";
 import Section, { Gated, ProHint } from "@/components/Section";
 import Settings from "@/components/Settings";
 import { getBotTools, reveal, usePrefs } from "@/lib/prefs";
@@ -296,14 +297,9 @@ export default function Dashboard() {
       <MonthlyReportHost />
       <ToastHost />
       <main className="p-3 sm:p-4 pb-28 sm:pb-10 space-y-3 max-w-[1280px] mx-auto">
-        {backendDown && (
-          <div role="alert" className="panel border-down/50 pl-4 pr-2 py-2 flex items-center gap-3 text-body">
-            <span className="flex-1 text-txt">Can&apos;t reach the server. What you see may be out of date.</span>
-            <button className="btn" disabled={newsLoading} onClick={() => window.location.reload()}>Try again</button>
-          </div>
-        )}
         {tab === "markets" && <SubTabs value={sub} onChange={setSub} />}
         <div key={here} data-dir={last.current.dir} className="tab-enter space-y-3">
+        <Reach keep={tab === "home"}>
 
         {!landed && <div className="space-y-4 pt-2" role="status" aria-label="Loading"><Skeleton className="h-8 max-w-xl" /><Skeleton className="h-[420px] rounded-2xl" /></div>}
         {landed && tab === "home" && <Overview onNavigate={setTab} />}
@@ -390,6 +386,7 @@ export default function Dashboard() {
           <WealthPages page={wealthPage} onOpen={openWealthPage} onClose={closeWealthPage} />
         )}
 
+        </Reach>
         </div>
       </main>
     </div>

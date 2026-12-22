@@ -25,8 +25,9 @@ let cache: { items: Item[]; more: number } | null = null;
 /** The few things worth knowing today, each one tap away from where to act on it. */
 export default function TodayBrief() {
   const [d, setD] = useState(cache);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const load = () => api.get<{ items: Item[]; more: number }>("/api/brief").then((r) => { cache = r; setD(r); remember("brief", r); }).catch(() => setD((c) => c ?? { items: [], more: 0 }));
+    const load = () => api.get<{ items: Item[]; more: number }>("/api/brief").then((r) => { cache = r; setD(r); remember("brief", r); }).catch(() => setFailed(true));
     if (!cache) setD(recall<NonNullable<typeof cache>>("brief"));
     load();
     const t = setInterval(load, 300_000);
@@ -42,7 +43,9 @@ export default function TodayBrief() {
       <div className="panel-head">
         <h2 className="panel-title">Worth knowing</h2>
       </div>
-      {!d ? (
+      {!d && failed ? (
+        <p className="px-4 py-4 text-body text-dim">Couldn&apos;t load this right now.</p>
+      ) : !d ? (
         <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}</div>
       ) : !items.length ? (
         <p className="px-4 py-4 text-note text-dim">Nothing needs you today.</p>

@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { isHidden, MASK } from "@/lib/privacy";
 import Panes from "./Panes";
+import Reach from "./Reach";
 import { ProHint } from "./Section";
 import NetWorthHistory from "./NetWorthHistory";
 import NetWorth from "./NetWorth";
@@ -266,7 +267,7 @@ export default function WealthPages({ page, onOpen, onClose }: {
               </div>
             </div>
             <h1 className="font-display text-[28px] leading-[1.1] font-bold text-txt tracking-tight pt-1 pb-3 lg:pt-0">{m.title}</h1>
-            <PageBody page={showing} />
+            <Reach nested><PageBody page={showing} /></Reach>
           </section>
         )}
       </div>

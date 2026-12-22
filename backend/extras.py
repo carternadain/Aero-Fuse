@@ -355,9 +355,9 @@ def income(holdings: list[dict]) -> dict:
         r["qty"] += h["qty"]
         r["value"] += h.get("value") or 0
         r["accounts"].add(h.get("label") or "")
-    months = [(today.replace(day=1) + timedelta(days=32 * i)).replace(day=1) for i in range(12)]
-    month_keys = [m.strftime("%Y-%m") for m in months]
-    by_month = {k: 0.0 for k in month_keys}
+    # A year from today touches 13 calendar months: what's left of this one, and the same month next year.
+    end = today + timedelta(days=365)
+    by_month = {f"{today.year + (today.month - 1 + i) // 12}-{(today.month - 1 + i) % 12 + 1:02d}": 0.0 for i in range(13)}
     rows = []
     for sym, r in by_sym.items():
         divs = dividends(sym)
@@ -376,7 +376,7 @@ def income(holdings: list[dict]) -> dict:
             k += 1
             if d <= today:
                 continue
-            if d.strftime("%Y-%m") not in by_month:
+            if d > end:
                 break
             nxt = nxt or d
             by_month[d.strftime("%Y-%m")] += last12[-1][1] * r["qty"]
@@ -389,6 +389,9 @@ def income(holdings: list[dict]) -> dict:
         })
     rows.sort(key=lambda x: x["annual"], reverse=True)
     total = sum(x["annual"] for x in rows)
+    first, last = next(iter(by_month)), list(by_month)[-1]  # show 12 when either end has nothing in it
+    if not by_month[first] or not by_month[last]:
+        del by_month[last if by_month[first] else first]
     return {"annual": round(total, 2), "monthly_avg": round(total / 12, 2), "holdings": rows,
             "by_month": [{"month": k, "amount": round(v, 2)} for k, v in by_month.items()]}
 
