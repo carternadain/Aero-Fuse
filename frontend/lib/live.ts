@@ -29,7 +29,7 @@ const last = recall<Pick<LiveState, "holdings" | "accounts" | "totals">>("live")
 let state: LiveState = last ? { ...empty, ...last, loaded: true, cached: true } : empty;
 const subs = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
-let inflight: Promise<void> | null = null;
+let turn = 0; // the newest refresh; an older one that lands late is dropped
 
 const POLL = 60_000;
 
@@ -37,11 +37,12 @@ const POLL = 60_000;
 const sameTotals = (a: Totals, b: Totals | null) => !!b && (Object.keys(a) as (keyof Totals)[]).every((k) => a[k] === b[k]);
 
 export function refreshLive(): Promise<void> {
-  if (inflight) return inflight;
-  inflight = Promise.all([
+  const mine = ++turn;
+  return Promise.all([
     api.get<{ holdings: LiveHolding[] }>("/api/holdings").catch(() => null),
     api.get<{ accounts: Account[]; totals: Totals }>("/api/accounts").catch(() => null),
   ]).then(([h, a]) => {
+    if (mine !== turn) return;
     state = {
       holdings: h?.holdings ?? state.holdings,
       accounts: a?.accounts ?? state.accounts,
@@ -52,8 +53,7 @@ export function refreshLive(): Promise<void> {
     };
     if (h && a) remember("live", { holdings: state.holdings, accounts: state.accounts, totals: state.totals });
     subs.forEach((f) => f());
-  }).finally(() => { inflight = null; });
-  return inflight;
+  });
 }
 
 function subscribe(f: () => void) {

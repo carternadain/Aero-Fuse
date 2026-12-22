@@ -421,7 +421,7 @@ WARM_TIERS = [
                              lambda: markets_options_watch(), lambda: markets_earnings(),
                              lambda: get_portfolio_chart("3M"), lambda: get_portfolio_chart("1Y"),
                              lambda: get_portfolio_chart("5Y"), lambda: get_income(),
-                             lambda: get_holdings_news(), lambda: get_exit_desk()]),
+                             lambda: get_holdings_news(), lambda: get_exit_desk(), lambda: get_zones()]),
     # brief: TTL 180s -> 0.5×180 + 60 ≈ 150s
     ("brief", 60, 0.5, [lambda: get_brief()]),
     # live: LIVE TTL 90s -> 0.4×90 + 40 + ~3s ≈ 79s

@@ -1,37 +1,26 @@
 "use client";
 
-import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
+import { useMemo } from "react";
+import { smoothPath } from "@/lib/curve";
 
-export default function Sparkline({
-  data,
-  width = 120,
-  height = 34,
-}: {
+const PAD = 2;
+
+export default function Sparkline({ data, width = 120, height = 34 }: {
   data: number[];
   width?: number;
   height?: number;
 }) {
-  if (!data || data.length < 2) {
-    return <div style={{ width, height }} />;
-  }
+  const d = useMemo(() => {
+    if (!data || data.length < 2) return "";
+    const lo = Math.min(...data), hi = Math.max(...data);
+    const y = (v: number) => (hi === lo ? height / 2 : PAD + ((hi - v) / (hi - lo)) * (height - PAD * 2));
+    return smoothPath(data.map(y), width / (data.length - 1));
+  }, [data, width, height]);
+  if (!d) return <div style={{ width, height }} />;
   const up = data[data.length - 1] >= data[0];
-  const color = up ? "var(--color-up)" : "var(--color-down)";
-  const points = data.map((v, i) => ({ i, v }));
   return (
-    <div style={{ width, height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
-          <YAxis hide domain={["dataMin", "dataMax"]} />
-          <Line
-            type="monotone"
-            dataKey="v"
-            stroke={color}
-            strokeWidth={1.5}
-            dot={false}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block max-w-full" aria-hidden>
+      <path d={d} fill="none" stroke={up ? "var(--color-up)" : "var(--color-down)"} strokeWidth={1.5} strokeLinejoin="round" />
+    </svg>
   );
 }

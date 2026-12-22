@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Area, AreaChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { CandlestickChart, LineChart } from "lucide-react";
 import { fmtPrice } from "@/lib/api";
+import { smoothPath } from "@/lib/curve";
 import Skeleton from "./Skeleton";
 import Glide from "./Glide";
 
@@ -48,7 +48,7 @@ type Pt = { t: number; p: number };
  * Robinhood-style line: no axes, colored by direction over the range, dashed
  * baseline (previous close) on 1D.
  *
- * Scrubbing is handled by our own pointer layer instead of recharts' tooltip:
+ * Scrubbing is handled by our own pointer layer:
  * the chart SVG renders once (memoized) and only the cursor line / dot / dimmed
  * "future" overlay move, mapped straight from pointer x → point index. That
  * removes the flicker (no "no point" gaps between samples), keeps 60fps on long
@@ -105,28 +105,31 @@ export default function PriceChart({
   const chart = useMemo(() => {
     if (n < 2 || bars) return null;
     const gid = `pc-${up ? "u" : "d"}`;
-    const rows = pts.map((q, i) => ({ i, p: q.p }));
+    const y = (p: number) => TOP + ((hi - p) / (hi - lo || 1)) * (height - TOP);
+    const d = smoothPath(pts.map((q) => y(q.p)), 1000 / (n - 1));
     return (
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={rows} margin={{ top: TOP, right: 0, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.34} />
-              <stop offset="55%" stopColor={color} stopOpacity={0.09} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis hide dataKey="i" type="number" domain={[0, n - 1]} />
-          <YAxis hide domain={[lo, hi]} allowDataOverflow />
-          {range === "1D" && data?.baseline != null && (
-            <ReferenceLine y={data.baseline} stroke="var(--color-faint)" strokeDasharray="2 4" strokeOpacity={0.7} />
-          )}
-          <Area type="monotone" dataKey="p" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" fill={`url(#${gid})`}
-                isAnimationActive={false} dot={false} activeDot={false} />
-        </AreaChart>
-      </ResponsiveContainer>
+      <>
+      <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.34} />
+            <stop offset="55%" stopColor={color} stopOpacity={0.09} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        {range === "1D" && data?.baseline != null && (
+          <line x1={0} x2={1000} y1={y(data.baseline)} y2={y(data.baseline)} stroke="var(--color-faint)" strokeDasharray="2 4"
+                strokeOpacity={0.7} vectorEffect="non-scaling-stroke" />
+        )}
+        <path d={`${d}L1000 ${height}L0 ${height}Z`} fill={`url(#${gid})`} />
+      </svg>
+      {/* on its own, so Home's glow is measured in real pixels instead of stretching with the drawing */}
+      <svg className="price-line absolute inset-0 w-full h-full overflow-visible" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
+        <path d={d} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      </>
     );
-  }, [pts, n, bars, up, color, lo, hi, range, data?.baseline]);
+  }, [pts, n, bars, up, color, lo, hi, range, height, data?.baseline]);
 
   // One mapping for everything drawn over the plot: x as a 0..1 fraction, y in px.
   const xOf = (i: number) => (bars ? (i + 0.5) / n : n > 1 ? i / (n - 1) : 0);

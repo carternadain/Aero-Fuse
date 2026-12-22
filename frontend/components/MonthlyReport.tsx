@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, FileBarChart, PiggyBank, TrendingDown, TrendingUp, X } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
 import { api, fmtPct } from "@/lib/api";
 import { on, openReport } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
+import { smoothPath } from "@/lib/curve";
 import Skeleton from "./Skeleton";
 import { SHEET_BTN } from "./ui";
 
@@ -27,6 +27,25 @@ function lastMonths(n: number): string[] {
   d.setDate(1);
   for (let i = 0; i < n; i++) { out.push(ym(d)); d.setMonth(d.getMonth() - 1); }
   return out; // newest first
+}
+
+function MonthLine({ points, color }: { points: number[]; color: string }) {
+  const lo = Math.min(...points), hi = Math.max(...points);
+  const d = smoothPath(points.map((p) => 4 + ((hi - p) / (hi - lo || 1)) * 86), 1000 / (points.length - 1));
+  return (
+    <div className="h-[90px] mt-3 -mx-2">
+      <svg className="w-full h-full overflow-visible" viewBox="0 0 1000 90" preserveAspectRatio="none" aria-hidden>
+        <defs>
+          <linearGradient id="rep-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <path d={`${d}L1000 90L0 90Z`} fill="url(#rep-fill)" />
+        <path d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
+  );
 }
 
 function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
@@ -86,21 +105,7 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
             </div>
 
             {r.series.length > 1 && (
-              <div className="h-[90px] mt-3 -mx-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={r.series} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
-                    <defs>
-                      <linearGradient id="rep-fill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={up ? "var(--color-up)" : "var(--color-down)"} stopOpacity={0.35} />
-                        <stop offset="100%" stopColor={up ? "var(--color-up)" : "var(--color-down)"} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <YAxis hide domain={["dataMin", "dataMax"]} />
-                    <Area type="monotone" dataKey="p" stroke={up ? "var(--color-up)" : "var(--color-down)"} strokeWidth={2}
-                          fill="url(#rep-fill)" isAnimationActive={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+              <MonthLine points={r.series.map((x) => x.p)} color={up ? "var(--color-up)" : "var(--color-down)"} />
             )}
 
             <div className="grid grid-cols-2 gap-2 mt-3">
