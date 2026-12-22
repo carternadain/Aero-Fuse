@@ -6,10 +6,10 @@ import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
 import Skeleton from "./Skeleton";
-import { openHoldings } from "@/lib/bus";
-import AssetDetail, { type LiveHolding } from "./AssetDetail";
+import { openHoldings, openTicker } from "@/lib/bus";
+import OptionDetail from "./OptionDetail";
 
-import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type Section } from "@/lib/live";
+import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type LiveHolding, type Section } from "@/lib/live";
 import { recall, remember } from "@/lib/remember";
 import { Disclosure } from "./ui";
 
@@ -45,6 +45,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [pill, setPill] = useState<PillMode>("price");
   const [detail, setDetail] = useState<LiveHolding | null>(null);
+  const look = (h: LiveHolding) => (h.kind === "option" ? setDetail(h) : openTicker({ symbol: h.symbol, kind: h.kind }));
 
   useEffect(() => {
     try { const p = localStorage.getItem(PILL_KEY) as PillMode | null; if (p) setPill(p); } catch { /* */ }
@@ -197,7 +198,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                           const spark = sp && sp.length > 1; // options have no intraday history
                           const up = (h.change_1d ?? 0) >= 0;
                           return (
-                            <button key={h.id} onClick={() => setDetail(h)}
+                            <button key={h.id} onClick={() => look(h)}
                                     className="w-full flex items-center gap-3 px-4 py-2.5 border-t border-edge/50 first:border-t-0 hover:bg-panel2/60 text-left active:bg-panel2">
                               <div className={`min-w-0 ${spark ? "w-[34%]" : "flex-1"}`}>
                                 <div className="text-head font-bold text-txt truncate">{h.display}</div>
@@ -226,7 +227,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
       })}
 
       {detail && (
-        <AssetDetail holding={detail} all={holdings} portfolioTotal={grandTotal || liveTotal} onClose={() => setDetail(null)} />
+        <OptionDetail holding={detail} onClose={() => setDetail(null)} />
       )}
     </div>
   );

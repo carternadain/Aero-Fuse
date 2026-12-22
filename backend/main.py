@@ -2039,14 +2039,19 @@ def _news_symbols() -> dict[str, dict]:
     return dict(sorted(out.items(), key=lambda kv: kv[1]["value"], reverse=True)[:12])
 
 
+CRYPTO_NAMES = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano", "XRP": "XRP",
+                "DOGE": "Dogecoin", "AVAX": "Avalanche", "LINK": "Chainlink", "SHIB": "Shiba Inu"}
+
+
+def _news_query(sym: str, kind: str) -> str:
+    return f"{CRYPTO_NAMES.get(sym, sym)} crypto" if kind == "crypto" else f"{sym} stock"
+
+
 @app.get("/api/news/holdings")
 def get_holdings_news():
     """Headlines for what you actually own, each tagged with that ticker's move today."""
     syms = _news_symbols()
-    crypto_names = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano", "XRP": "XRP",
-                    "DOGE": "Dogecoin", "AVAX": "Avalanche", "LINK": "Chainlink", "SHIB": "Shiba Inu"}
-    queries = {s: (f"{crypto_names.get(s, s)} crypto" if r["kind"] == "crypto" else f"{s} stock")
-               for s, r in syms.items()}
+    queries = {s: _news_query(s, r["kind"]) for s, r in syms.items()}
     items = news.get_news_queries(queries)
     enrich = _enrich_news(items)
     moves = {s: r["change_1d"] for s, r in syms.items()}
@@ -2504,6 +2509,14 @@ def get_income():
 @app.get("/api/ticker/{symbol}/why")
 def get_ticker_why(symbol: str, kind: str | None = None):
     return extras.why(_kind(symbol, kind), symbol.upper())
+
+
+@app.get("/api/ticker/{symbol}/news")
+def get_ticker_news(symbol: str, kind: str | None = None):
+    """A few fresh headlines for one ticker, newest first. Plain headlines only, so it never spends an AI key."""
+    sym = symbol.upper()
+    items = news.get_news_queries({sym: _news_query(sym, _kind(symbol, kind))})
+    return {"items": sorted(items, key=lambda h: news.published_ts(h["published"]), reverse=True)}
 
 
 @app.get("/api/leaps/{symbol}")

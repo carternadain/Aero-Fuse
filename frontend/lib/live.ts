@@ -7,8 +7,22 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import { recall, remember } from "./remember";
-import type { LiveHolding } from "@/components/AssetDetail";
 
+export interface LiveHolding {
+  id: number;
+  symbol: string;
+  display: string;
+  kind: "crypto" | "stock" | "option";
+  qty: number;
+  multiplier: number;
+  cost_basis: number | null;
+  label: string;
+  note?: string;
+  price: number | null;
+  change_1d: number | null;
+  value: number | null;
+  pnl: number | null;
+}
 export interface Account { id: number; name: string; category: string; kind: "asset" | "liability"; balance: number; updated_at: string }
 export interface Totals {
   assets: number; liabilities: number; net_worth: number;

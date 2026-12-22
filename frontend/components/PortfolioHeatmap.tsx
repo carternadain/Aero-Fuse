@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtPct } from "@/lib/api";
-import { useLive } from "@/lib/live";
+import { openTicker } from "@/lib/bus";
+import { useLive, type LiveHolding } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
-import AssetDetail, { type LiveHolding } from "./AssetDetail";
+import OptionDetail from "./OptionDetail";
 import Skeleton from "./Skeleton";
 
 interface Tile { key: string; label: string; value: number; pct: number | null; rep: LiveHolding }
@@ -57,6 +58,7 @@ export default function PortfolioHeatmap() {
   const live = useLive();
   const holdings = live.loaded ? live.holdings : null;
   const [detail, setDetail] = useState<LiveHolding | null>(null);
+  const look = (h: LiveHolding) => (h.kind === "option" ? setDetail(h) : openTicker({ symbol: h.symbol, kind: h.kind }));
   const box = useRef<HTMLDivElement>(null);
   const [[W, H], setSize] = useState([0, 0]);
 
@@ -102,7 +104,7 @@ export default function PortfolioHeatmap() {
           rects.map((r) => {
             const big = r.w > 70 && r.h > 44, mid = r.w > 42 && r.h > 26;
             return (
-              <button key={r.key} onClick={() => setDetail(r.rep)}
+              <button key={r.key} onClick={() => look(r.rep)}
                       className="absolute overflow-hidden rounded-[6px] text-left transition-[filter] hover:brightness-125 active:brightness-150"
                       style={{ left: r.x + 1, top: r.y + 1, width: Math.max(0, r.w - 2), height: Math.max(0, r.h - 2), background: tileColor(r.pct) }}
                       title={`${r.label} · ${r.pct != null ? fmtPct(r.pct, 2) : "no change data"}`}>
@@ -125,7 +127,7 @@ export default function PortfolioHeatmap() {
         )}
       </div>
       {detail && holdings && (
-        <AssetDetail holding={detail} all={holdings} portfolioTotal={total} onClose={() => setDetail(null)} />
+        <OptionDetail holding={detail} onClose={() => setDetail(null)} />
       )}
     </section>
   );

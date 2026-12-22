@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CalendarClock, History } from "lucide-react";
-import { api, fmtMove, fmtPrice, fmtPct } from "@/lib/api";
-import { on, openAlerts, type Kind, type TickerTarget } from "@/lib/bus";
+import { Bell, History } from "lucide-react";
+import { ago, api, fmtMove, fmtPrice, fmtPct } from "@/lib/api";
+import { haptic, on, openAlerts, type Kind, type TickerTarget } from "@/lib/bus";
 import { useLive } from "@/lib/live";
-import { fmtCents, fmtQty } from "@/lib/privacy";
+import type { NewsItem } from "@/lib/types";
 import PriceChart, { ASSET_RANGES, ChartModeToggle, POLL_MS, PositionNote, RANGE_LABEL, RangeTabs, fmtTime, useChartMode, type ChartData, type Range } from "./PriceChart";
 import StarButton from "./StarButton";
+import Position from "./Position";
 import Skeleton from "./Skeleton";
-import { SHEET_BTN, Sheet } from "./ui";
+import StatTile, { StatRow } from "./StatTile";
+import { Disclosure, Empty, SHEET_BTN, Sheet } from "./ui";
 import { later } from "@/lib/later";
 
 const ScoreHistoryChart = later(() => import("./ScoreHistoryChart"));
@@ -33,7 +35,12 @@ export function scoreColor(score: number): string {
   return "var(--color-down)";
 }
 
+/** The 1-year score in words. Same steps as the list it came from, said as a comparison with its own past year. */
+const compared = (score: number) => score >= 75 ? "Much cheaper than usual" : score >= 60 ? "Cheaper than usual"
+  : score >= 40 ? "About its usual price" : score >= 25 ? "Pricier than usual" : "Much pricier than usual";
+
 const pct = (v: number | null) => (v == null ? "—" : fmtPct(v));
+const toneOf = (v: number | null) => (v == null || Math.abs(v) < 0.05 ? undefined : v > 0 ? "up" as const : "down" as const);
 const usd = (v: number | null) => (v == null ? "—" : `$${fmtPrice(v)}`);
 
 function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () => void }) {
@@ -45,12 +52,24 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
   const [scrub, setScrub] = useState<{ t: number; p: number } | null>(null);
   const [mode, setMode] = useChartMode();
   const [history, setHistory] = useState(false);
+  const [extra, setExtra] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setTry] = useState(0);
+  const [news, setNews] = useState<NewsItem[]>([]);
   const { holdings } = useLive();
 
   useEffect(() => {
     api.get<Why>(`/api/ticker/${encodeURIComponent(sym)}/why${target.kind ? `?kind=${target.kind}` : ""}`)
-      .then((w) => { setWhy(w); setKind(w.kind); }).catch(() => setKind((k) => k ?? "stock"));
-  }, [sym, target.kind]);
+      .then((w) => { setWhy(w); setKind(w.kind); }).catch(() => { setFailed(true); setKind((k) => k ?? "stock"); });
+  }, [sym, target.kind, attempt]);
+
+  useEffect(() => {
+    if (!kind) return;
+    let alive = true;
+    api.get<{ items: NewsItem[] }>(`/api/ticker/${encodeURIComponent(sym)}/news?kind=${kind}`)
+      .then((r) => { if (alive) setNews(r.items.slice(0, 3)); }).catch(() => { /* the page is fine without headlines */ });
+    return () => { alive = false; };
+  }, [sym, kind]);
 
   useEffect(() => {
     if (!kind) return;
@@ -73,16 +92,15 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
   const chgPct = chg != null && base ? (chg / base) * 100 : null;
 
   const mine = holdings.filter((h) => h.symbol === sym && h.kind === kind);
-  const mineQty = mine.reduce((t, h) => t + h.qty, 0);
-  const mineVal = mine.reduce((t, h) => t + (h.value ?? 0), 0);
-  const minePriced = mine.some((h) => h.value != null); // no price right now: show a dash, not $0.00
-
-  const Stat = ({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) => (
-    <div className="rounded-lg bg-panel2/50 px-3 py-2">
-      <div className="text-note text-dim">{k}</div>
-      <div className={`text-body font-bold tabular-nums ${tone ?? "text-txt"}`}>{v}</div>
-    </div>
-  );
+  const low = why?.low_52w ?? null, high = why?.high_52w ?? null;
+  const spot = last != null && low != null && high != null && high > low ? Math.min(100, Math.max(0, ((last - low) / (high - low)) * 100)) : null;
+  const more: [string, string][] = why ? [
+    ["Average of the last 50 days", usd(why.sma50)],
+    ["Average of the last 200 days", usd(why.sma200)],
+    ["RSI, 14 days (over 70 is hot, under 30 is cold)", why.rsi?.toFixed(0) ?? "—"],
+    ...(why.next_earnings ? [["Next earnings", new Date(why.next_earnings + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })] as [string, string]] : []),
+    ...(why.target_mean != null ? [["Analysts' average target", usd(why.target_mean)] as [string, string]] : []),
+  ] : [];
 
   return (
     <Sheet tall title={sym} onClose={onClose}
@@ -116,67 +134,93 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
           <PositionNote data={data} price={last} />
         </div>
 
-        {mine.length > 0 && (
-          <div className="mx-4 mt-4 rounded-xl border border-edge bg-panel2/30 px-4 py-3 flex justify-between text-body">
-            <span className="text-dim">You own {fmtQty(mineQty, 4)} {kind === "crypto" ? sym : mineQty === 1 ? "share" : "shares"}</span>
-            <span className="font-bold tabular-nums text-txt">{minePriced ? fmtCents(mineVal) : "—"}</span>
-          </div>
-        )}
+        {mine.length > 0 && <Position lots={mine} all={holdings} />}
 
-        <div className="px-4 mt-5 pb-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="text-head font-extrabold text-txt">Why it&apos;s on the list</div>
-            {why?.score != null && (
-              <button className="btn" onClick={() => setHistory(true)}>
-                <History size={12} /> Score history
-              </button>
-            )}
-          </div>
-          {!why ? (
-            <div className="space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9" />)}</div>
+        <section className="px-4 mt-6" aria-label="Where the price stands">
+          <h3 className="text-head font-bold text-txt">Where the price stands</h3>
+          {failed ? <Empty retry={() => { setFailed(false); setTry((n) => n + 1); }}>Couldn&apos;t load the details for {sym}.</Empty> : !why ? (
+            <div className="mt-2 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : (
             <>
               {why.score != null && (
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="font-display text-[34px] leading-none" style={{ color: scoreColor(why.score) }}>{why.score.toFixed(0)}</div>
-                  <div className="flex-1">
-                    <div className="text-note font-bold" style={{ color: scoreColor(why.score) }}>{why.label}</div>
-                    <div className="h-1.5 rounded-full bg-edge mt-1 overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${why.score}%`, background: scoreColor(why.score) }} />
-                    </div>
+                <div className="mt-1">
+                  <p className="font-display text-[26px] leading-tight" style={{ color: scoreColor(why.score) }}>{compared(why.score)}</p>
+                  <p className="mt-0.5 text-note text-dim tabular-nums">
+                    Compared with its own past year it scores {why.score.toFixed(0)} of 100, where 100 is cheapest{why.label ? ` (“${why.label}”)` : ""}.
+                  </p>
+                </div>
+              )}
+              {spot != null && (
+                <div className="mt-4" role="img" aria-label={`Between ${usd(low)} and ${usd(high)} over the past year. Now ${usd(last)}.`}>
+                  <div className="relative h-5" aria-hidden>
+                    <div className="absolute inset-x-0 bottom-1 border-t-2 border-edge2" />
+                    <span className="absolute bottom-0 h-2.5 w-0.5 bg-txt -translate-x-1/2" style={{ left: `${spot}%` }} />
+                    <span className="absolute -top-1 text-caption font-semibold leading-none text-txt whitespace-nowrap"
+                          style={{ left: `${spot}%`, transform: `translateX(-${spot < 12 ? 0 : spot > 88 ? 100 : 50}%)` }}>Now</span>
+                  </div>
+                  <div className="mt-1 flex justify-between text-note text-dim tabular-nums" aria-hidden>
+                    <span>{usd(low)} low</span><span>past year</span><span>{usd(high)} high</span>
                   </div>
                 </div>
               )}
-              <ul className="space-y-1.5">
+              <ul className="mt-3 space-y-2">
                 {why.reasons.map((r, i) => (
-                  <li key={i} className="flex gap-2.5 text-body leading-snug text-dim">
-                    <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${r.tone === "up" ? "bg-up" : r.tone === "down" ? "bg-down" : "bg-faint"}`} />
+                  <li key={i} className="flex gap-2.5 text-body leading-snug text-txt">
+                    <span aria-hidden className={`mt-[7px] w-1.5 h-1.5 rounded-full shrink-0 ${r.tone === "up" ? "bg-up" : r.tone === "down" ? "bg-down" : "bg-faint"}`} />
                     {r.text}
                   </li>
                 ))}
-                {!why.reasons.length && <li className="text-note text-faint">Not enough price history to explain this one yet.</li>}
+                {!why.reasons.length && <li className="text-body text-dim">There isn&apos;t enough price history to say more yet.</li>}
               </ul>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4">
-                <Stat k="1 week" v={pct(why.chg_1w)} tone={(why.chg_1w ?? 0) >= 0 ? "text-up" : "text-down"} />
-                <Stat k="1 month" v={pct(why.chg_1m)} tone={(why.chg_1m ?? 0) >= 0 ? "text-up" : "text-down"} />
-                <Stat k="3 months" v={pct(why.chg_3m)} tone={(why.chg_3m ?? 0) >= 0 ? "text-up" : "text-down"} />
-                <Stat k="52-week high" v={usd(why.high_52w)} />
-                <Stat k="52-week low" v={usd(why.low_52w)} />
-                <Stat k="RSI (14)" v={why.rsi?.toFixed(0) ?? "—"} />
-                <Stat k="50-day avg" v={usd(why.sma50)} />
-                <Stat k="200-day avg" v={usd(why.sma200)} />
-                <Stat k="Typical day" v={why.daily_vol_pct != null ? `±${why.daily_vol_pct.toFixed(1)}%` : "—"} />
-                {why.target_mean != null && <Stat k="Analyst target" v={usd(why.target_mean)} />}
-                {why.next_earnings && (
-                  <Stat k="Next earnings" tone={(why.days_to_earnings ?? 99) <= 14 ? "text-amber" : undefined}
-                        v={<span className="flex items-center gap-1"><CalendarClock size={12} />
-                          {new Date(why.next_earnings + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" })}</span>} />
-                )}
+              <div className="mt-4 rounded-xl border border-edge overflow-hidden">
+                <StatRow className="!grid-cols-3 border-b-0 max-sm:[&>:first-child:nth-last-child(odd)]:!col-span-1">
+                  <StatTile label="1 week" value={pct(why.chg_1w)} tone={toneOf(why.chg_1w)} />
+                  <StatTile label="1 month" value={pct(why.chg_1m)} tone={toneOf(why.chg_1m)} />
+                  <StatTile label="3 months" value={pct(why.chg_3m)} tone={toneOf(why.chg_3m)} />
+                </StatRow>
               </div>
-              <p className="text-note text-dim mt-3">Facts from price history and public analyst data, not a recommendation.</p>
             </>
           )}
-        </div>
+        </section>
+
+        {news.length > 0 && (
+          <section className="mt-6" aria-label={`${sym} in the news`}>
+            <h3 className="px-4 text-head font-bold text-txt">In the news</h3>
+            <ul className="mt-1 divide-y divide-edge">
+              {news.map((n) => (
+                <li key={n.id}>
+                  <a href={n.url} target="_blank" rel="noreferrer"
+                     className="block px-4 py-3 hover:bg-panel2/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+                    <span className="block text-body font-semibold leading-snug text-txt">{n.title}</span>
+                    <span className="block mt-0.5 text-note text-dim">{n.source} · {ago(n.published)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {why && (
+          <div className="px-4 mt-3 pb-5">
+            <button type="button" aria-expanded={extra} onClick={() => { haptic(); setExtra(!extra); }}
+                    className="w-full min-h-11 flex items-center justify-between text-body font-semibold text-dim hover:text-txt rounded-lg focus-visible:outline-2 focus-visible:outline-cyan">
+              Technical numbers <Disclosure open={extra} />
+            </button>
+            {extra && (
+              <>
+                <dl className="divide-y divide-edge text-body">
+                  {more.map(([k, v]) => (
+                    <div key={k} className="py-2.5 flex justify-between gap-3">
+                      <dt className="text-dim">{k}</dt><dd className="font-semibold text-txt tabular-nums">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {why.score != null && <button type="button" className="btn mt-2" onClick={() => setHistory(true)}><History size={14} aria-hidden /> See the score over time</button>}
+              </>
+            )}
+            <p className="mt-2 text-note text-dim">From price history and public analyst data. Not advice.</p>
+          </div>
+        )}
       {history && (
         <ScoreHistoryChart kind={kind === "crypto" ? "crypto" : "stock"} id={kind === "crypto" ? target.cgId ?? sym.toLowerCase() : sym}
                            symbol={sym} onClose={() => setHistory(false)} />
