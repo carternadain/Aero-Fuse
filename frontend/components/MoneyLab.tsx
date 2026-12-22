@@ -3,7 +3,8 @@
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useState } from "react";
 import { FlaskConical } from "lucide-react";
-import { api } from "@/lib/api";
+import { FIRE_DEFAULTS, readFire, useFacts, yearlySpend, type SavedFire } from "@/lib/facts";
+import { useLive } from "@/lib/live";
 import { fmtUsd } from "./NetWorth";
 import { isHidden } from "@/lib/privacy";
 import { useAge } from "@/lib/profile";
@@ -14,19 +15,6 @@ import { Empty } from "./ui";
 // Shares assumptions with the FIRE calculator (same localStorage key, and the same
 // age from lib/profile) so the two panels never disagree. Everything is in today's
 // dollars (real returns).
-interface FireInputs { returnPct: number; inflationPct: number; annualSpend: number; swrPct: number }
-const FIRE_DEFAULTS: FireInputs = { returnPct: 8, inflationPct: 3, annualSpend: 50000, swrPct: 4 };
-const FIRE_KEY = "fire-inputs-v1";
-
-function readFire(): FireInputs {
-  try {
-    const s = localStorage.getItem(FIRE_KEY);
-    return s ? { ...FIRE_DEFAULTS, ...JSON.parse(s) } : FIRE_DEFAULTS;
-  } catch {
-    return FIRE_DEFAULTS;
-  }
-}
-
 /** Month-by-month balance path; stops at `months`. */
 function path(start: number, monthly: number, annualReal: number, months: number): number[] {
   const r = Math.pow(1 + annualReal, 1 / 12) - 1;
@@ -71,10 +59,11 @@ function money(n: number): string {
 const MILESTONES = [25_000, 50_000, 75_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
 
 export default function MoneyLab() {
-  const [nw, setNw] = useState(0);
-  const [monthly, setMonthly] = useState(0);
-  const [ready, setReady] = useState(false);
-  const [fire, setFire] = useState<FireInputs>(FIRE_DEFAULTS);
+  const { totals, loaded } = useLive();
+  const { facts, failed } = useFacts();
+  const nw = totals?.net_worth ?? 0, monthly = facts?.putting_away ?? 0;
+  const ready = loaded && (!!facts || failed);
+  const [fire, setFire] = useState<SavedFire>({ ...FIRE_DEFAULTS, touched: [] });
   const age = useAge();
   const [amount, setAmount] = useState("1");
   const [extra, setExtra] = useState(200);
@@ -83,16 +72,11 @@ export default function MoneyLab() {
     setFire(readFire());
     const onFire = () => setFire(readFire());
     window.addEventListener("fire-inputs", onFire);
-    Promise.all([
-      api.get<{ totals: { net_worth: number } }>("/api/accounts").then((r) => setNw(r.totals.net_worth)).catch(() => {}),
-      api.get<{ monthly_you: number; monthly_match: number }>("/api/contributions")
-        .then((r) => setMonthly(r.monthly_you + r.monthly_match)).catch(() => {}),
-    ]).then(() => setReady(true));
     return () => window.removeEventListener("fire-inputs", onFire);
   }, []);
 
   const real = (1 + fire.returnPct / 100) / (1 + fire.inflationPct / 100) - 1;
-  const fireNumber = fire.annualSpend / (fire.swrPct / 100);
+  const fireNumber = yearlySpend(fire, facts) / (fire.swrPct / 100);
   const HORIZON = 40 * 12;
 
   const calc = useMemo(() => {
@@ -213,9 +197,9 @@ export default function MoneyLab() {
         )}
         <ul className="divide-y divide-edge">
           {milestones.map(({ v, fire: isFire }) => (
-            <li key={`${v}${isFire}`} className="flex items-center justify-between py-2 text-body">
+            <li key={`${v}${isFire}`} className="flex items-center justify-between gap-3 py-2 text-body">
               <span className="font-semibold text-txt tabular-nums">{fmtUsd(v)}{isFire && <span className="font-normal text-dim"> · enough to stop working</span>}</span>
-              <span className="text-dim tabular-nums">{fmtWhen(monthsUntil(calc.base, v), age)}</span>
+              <span className="text-dim tabular-nums whitespace-nowrap">{fmtWhen(monthsUntil(calc.base, v), age)}</span>
             </li>
           ))}
         </ul>

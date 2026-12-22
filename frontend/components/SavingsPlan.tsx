@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
+import { useLive } from "@/lib/live";
 import { parseAmount } from "./AutoInvest";
 import { fmtUsd } from "./NetWorth";
 import Select from "./Select";
@@ -197,13 +198,13 @@ function ContributionSheet({
 export default function SavingsPlan() {
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [failed, setFailed] = useState(false);
-  const [nw, setNw] = useState(0);
+  const { totals } = useLive();
+  const nw = totals?.net_worth ?? 0;
   const [ret, setRet] = useState(7);
   const [sheet, setSheet] = useState<{ id: number | null; form: FormState } | null>(null);
 
   const refresh = () => {
     api.get<PlanResponse>("/api/contributions").then((p) => { setPlan(p); setFailed(false); }).catch(() => setFailed(true));
-    api.get<{ totals: { net_worth: number } }>("/api/accounts").then((r) => setNw(r.totals.net_worth)).catch(() => {});
   };
   useEffect(refresh, []);
 
@@ -300,7 +301,7 @@ export default function SavingsPlan() {
           {proj.map(({ y, v }) => (
             <div key={y} className="rounded-xl bg-panel2/60 px-3 py-2.5 min-w-0">
               <div className="text-note text-dim">In {y} {y === 1 ? "year" : "years"}</div>
-              <div className="text-title font-semibold tabular-nums text-txt truncate">{fmtUsd(v)}</div>
+              <div className="text-title font-semibold tabular-nums text-txt truncate">{totals && (plan || failed) ? fmtUsd(v) : "—"}</div>
             </div>
           ))}
         </div>
