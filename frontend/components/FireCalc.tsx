@@ -8,6 +8,7 @@ import { Flame } from "lucide-react";
 import { api } from "@/lib/api";
 import { setAge, useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
+import StatTile, { StatRow } from "./StatTile";
 
 interface FireInputs {
   currentNW: number;
@@ -23,6 +24,9 @@ const DEFAULTS: FireInputs = {
   returnPct: 8, inflationPct: 3, swrPct: 4,
 };
 
+/** Axis ticks: $250k, $1.5M */
+const short = (v: number) => (v >= 1e6 ? `$${+(v / 1e6).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`);
+
 const STORAGE_KEY = "fire-inputs-v1";
 
 function Slider({
@@ -33,9 +37,9 @@ function Slider({
 }) {
   return (
     <div>
-      <div className="flex justify-between text-[10px] mb-0.5">
-        <span className="text-dim uppercase tracking-wider">{label}</span>
-        <span className="text-amber font-bold tabular-nums">{fmt(value)}</span>
+      <div className="flex justify-between gap-2 text-body mb-1">
+        <span className="text-dim">{label}</span>
+        <span className="text-txt font-semibold tabular-nums">{fmt(value)}</span>
       </div>
       <input
         type="range" aria-label={label} min={min} max={max} step={step} value={value}
@@ -114,103 +118,91 @@ export default function FireCalc() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title"><Flame size={14} />FIRE Calculator</span>
-        <span className="text-[10px] text-dim">
-          {loadedNW ? "NW synced from tracker" : "real (inflation-adj.) returns"}
+        <span className="panel-title"><Flame size={14} />When could you stop working?</span>
+        <span className="text-note text-dim">
+          {loadedNW ? "Uses your live net worth" : "After inflation"}
         </span>
       </div>
 
-      {/* Verdict strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-edge border-b border-edge text-center">
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">FIRE Number</div>
-          <div className="text-sm font-bold text-amber tabular-nums">{fmtUsd(calc.fireNumber)}</div>
+      {/* The answer first */}
+      <div className="px-4 pt-4 pb-4">
+        <div className="text-note text-dim">You could stop working at</div>
+        <div className="font-display text-[34px] leading-tight text-txt tabular-nums">
+          {calc.fireAge !== null ? calc.fireAge : `${age + 45} or later`}
+          {yearsAway !== null && <span className="ml-2 text-title text-dim font-normal">{yearsAway <= 0 ? "now" : `in ${yearsAway} year${yearsAway === 1 ? "" : "s"}`}</span>}
         </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">FIRE Age</div>
-          <div className="text-sm font-bold text-up tabular-nums">
-            {calc.fireAge !== null ? `${calc.fireAge} (${yearsAway}y)` : "45y+"}
-          </div>
+        <div className="mt-3 h-2 rounded-full bg-edge overflow-hidden" role="img" aria-label={`${progress.toFixed(0)}% of the way there`}>
+          <div className="h-full rounded-full bg-up transition-all" style={{ width: `${progress}%` }} />
         </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Coast FIRE</div>
-          <div className={`text-sm font-bold tabular-nums ${calc.coastReached ? "text-up" : "text-txt"}`}>
-            {calc.coastReached ? "Reached" : fmtUsd(calc.coastNumber)}
-          </div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Progress</div>
-          <div className="text-sm font-bold text-cyan tabular-nums">{progress.toFixed(1)}%</div>
+        <div className="mt-1.5 flex justify-between text-note text-dim tabular-nums">
+          <span>{fmtUsd(inp.currentNW)} today</span>
+          <span>{progress.toFixed(0)}% of {fmtUsd(calc.fireNumber)}</span>
         </div>
       </div>
-
-      {/* Progress bar */}
-      <div className="px-3 pt-2">
-        <div className="h-1.5 rounded bg-edge overflow-hidden">
-          <div className="h-full rounded bg-gradient-to-r from-amber to-up transition-all" style={{ width: `${progress}%` }} />
-        </div>
-        <div className="flex justify-between text-[9px] text-faint pt-0.5">
-          <span>{fmtUsd(inp.currentNW)}</span>
-          <span>lean {fmtUsd(calc.leanFire)}</span>
-          <span>fat {fmtUsd(calc.fatFire)}</span>
-        </div>
+      <div className="border-t border-edge">
+        <StatRow>
+          <StatTile label="Enough to stop" value={fmtUsd(calc.fireNumber)} note="living the same" />
+          <StatTile label="Lean" value={fmtUsd(calc.leanFire)} note="spending 30% less" />
+          <StatTile label="Fat" value={fmtUsd(calc.fatFire)} note="spending double" />
+          <StatTile label="Coast" value={calc.coastReached ? "Reached" : fmtUsd(calc.coastNumber)} tone={calc.coastReached ? "up" : undefined} note="then stop adding" />
+        </StatRow>
       </div>
 
       {/* Projection chart */}
-      <div className="h-52 px-1 pt-1">
+      <div className="h-60 px-2 pt-4">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={calc.data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+          <AreaChart data={calc.data} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="fireFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-cat-1)" stopOpacity={0.4} />
-                <stop offset="100%" stopColor="var(--color-cat-1)" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="var(--color-up)" stopOpacity={0.4} />
+                <stop offset="100%" stopColor="var(--color-up)" stopOpacity={0.02} />
               </linearGradient>
               <linearGradient id="contribFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-cat-2)" stopOpacity={0.25} />
-                <stop offset="100%" stopColor="var(--color-cat-2)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--color-amber)" stopOpacity={0.25} />
+                <stop offset="100%" stopColor="var(--color-amber)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="var(--color-edge)" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="age" stroke="var(--color-faint)" fontSize={9} tickLine={false}
-                   tickFormatter={(a: number) => `${a}`} />
-            <YAxis stroke="var(--color-faint)" fontSize={9} tickLine={false} width={52}
-                   tickFormatter={(v: number) => fmtUsd(v)} />
+            <CartesianGrid stroke="var(--color-edge)" vertical={false} />
+            <XAxis dataKey="age" stroke="var(--color-faint)" fontSize={12} tickLine={false} axisLine={false} minTickGap={28} />
+            <YAxis stroke="var(--color-faint)" fontSize={12} tickLine={false} axisLine={false} width={48} tickCount={4}
+                   tickFormatter={short} />
             <Tooltip
-              contentStyle={{ background: "var(--color-bg)", border: "1px solid var(--color-edge2)", borderRadius: 10, fontSize: 11 }}
+              contentStyle={{ background: "var(--color-bg)", border: "1px solid var(--color-edge2)", borderRadius: 10, fontSize: 13 }}
               labelFormatter={(a) => `Age ${a}`}
               formatter={(v, name) => [fmtUsd(Number(v)), name === "nw" ? "Net worth (real $)" : "Contributions"]}
             />
-            <ReferenceLine y={calc.fireNumber} stroke="var(--color-up)" strokeDasharray="6 4"
-                           label={{ value: "FIRE", fill: "var(--color-up)", fontSize: 10, position: "insideTopRight" }} />
+            <ReferenceLine y={calc.fireNumber} stroke="var(--color-dim)" strokeDasharray="6 4"
+                           label={{ value: "Enough to stop", fill: "var(--color-dim)", fontSize: 12, position: "insideTopLeft" }} />
             {calc.fireAge !== null && (
-              <ReferenceLine x={calc.fireAge} stroke="var(--color-up)" strokeDasharray="2 4"
-                             label={{ value: `${calc.fireAge}`, fill: "var(--color-up)", fontSize: 10, position: "top" }} />
+              <ReferenceLine x={calc.fireAge} stroke="var(--color-dim)" strokeDasharray="2 4"
+                             label={{ value: `Age ${calc.fireAge}`, fill: "var(--color-txt)", fontSize: 12, position: "top" }} />
             )}
-            <Area type="monotone" dataKey="contributions" stroke="var(--color-cat-2)" strokeWidth={1} fill="url(#contribFill)" />
-            <Area type="monotone" dataKey="nw" stroke="var(--color-cat-1)" strokeWidth={2} fill="url(#fireFill)" />
+            <Area type="monotone" dataKey="contributions" stroke="var(--color-amber)" strokeWidth={2} fill="url(#contribFill)" />
+            <Area type="monotone" dataKey="nw" stroke="var(--color-up)" strokeWidth={2} fill="url(#fireFill)" />
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <p className="px-3 pb-1 text-[9px] text-faint">
-        amber = compounding · blue = what you put in · gap = the money your money made
-      </p>
+      <div className="px-4 pt-2 pb-4 flex flex-wrap gap-x-5 gap-y-1 text-note text-dim">
+        <span className="inline-flex items-center gap-2"><span className="w-3 h-[3px] rounded bg-up" aria-hidden />Net worth, in today&apos;s dollars</span>
+        <span className="inline-flex items-center gap-2"><span className="w-3 h-[3px] rounded bg-amber" aria-hidden />What you put in</span>
+      </div>
 
       {/* Inputs */}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 p-3 border-t border-edge">
-        <Slider label="Current NW" value={inp.currentNW} min={0} max={1_000_000} step={1000}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 p-4 border-t border-edge">
+        <Slider label="Net worth today" value={inp.currentNW} min={0} max={1_000_000} step={1000}
                 fmt={fmtUsd} onChange={set("currentNW")} />
         <Slider label="Age" value={age} min={16} max={60} step={1}
                 fmt={(v) => `${v}`} onChange={setAge} />
-        <Slider label="Invested / mo" value={inp.monthlyInvest} min={0} max={15000} step={100}
+        <Slider label="Invested each month" value={inp.monthlyInvest} min={0} max={15000} step={100}
                 fmt={fmtUsd} onChange={set("monthlyInvest")} />
-        <Slider label="Spend / yr" value={inp.annualSpend} min={15000} max={250000} step={1000}
+        <Slider label="Spending each year" value={inp.annualSpend} min={15000} max={250000} step={1000}
                 fmt={fmtUsd} onChange={set("annualSpend")} />
-        <Slider label="Return %" value={inp.returnPct} min={3} max={15} step={0.5}
+        <Slider label="Yearly growth" value={inp.returnPct} min={3} max={15} step={0.5}
                 fmt={(v) => `${v}%`} onChange={set("returnPct")} />
-        <Slider label="Inflation %" value={inp.inflationPct} min={0} max={8} step={0.5}
+        <Slider label="Inflation" value={inp.inflationPct} min={0} max={8} step={0.5}
                 fmt={(v) => `${v}%`} onChange={set("inflationPct")} />
-        <div className="col-span-2">
-          <Slider label="Withdrawal rate (SWR)" value={inp.swrPct} min={2.5} max={6} step={0.25}
+        <div className="sm:col-span-2">
+          <Slider label="Taken out each year once you stop" value={inp.swrPct} min={2.5} max={6} step={0.25}
                   fmt={(v) => `${v}%`} onChange={set("swrPct")} />
         </div>
       </div>

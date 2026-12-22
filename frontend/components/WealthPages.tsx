@@ -6,11 +6,11 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  CalendarClock, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
+  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic } from "@/lib/bus";
+import { haptic, navigate } from "@/lib/bus";
 import { isHidden, MASK } from "@/lib/privacy";
 import Panes from "./Panes";
 import { ProHint } from "./Section";
@@ -43,7 +43,8 @@ const TINT: Record<Tint, string> = {
 };
 
 /** `sub` is the fallback line; once data loads each row shows a live summary instead. */
-const META: Record<WealthPage, { title: string; sub: string; icon: LucideIcon; tint: Tint }> = {
+interface Meta { title: string; sub: string; icon: LucideIcon; tint: Tint }
+const META: Record<WealthPage, Meta> = {
   accounts: { title: "Accounts", sub: "Balances and risk", icon: Landmark, tint: "up" },
   cash: { title: "Cash", sub: "Paychecks, bills and what's left", icon: Wallet, tint: "up" },
   budget: { title: "Budget & spending", sub: "Import statements, set limits", icon: WalletCards, tint: "down" },
@@ -77,10 +78,12 @@ export const WEALTH_ANCHOR: Record<string, WealthPage | null> = {
 const usd = (n: number) => (isHidden() ? MASK : `${n < 0 ? "−" : ""}$${Math.round(Math.abs(n)).toLocaleString("en-US")}`);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-async function loadSummaries(): Promise<Partial<Record<WealthPage, string>>> {
+type Summaries = Partial<Record<WealthPage | "worth", string>>;
+
+async function loadSummaries(): Promise<Summaries> {
   const get = <T,>(u: string) => api.get<T>(u).catch(() => null);
   const [acc, risk, plan, bills, inc, tax, goals, cash] = await Promise.all([
-    get<{ accounts: unknown[] }>("/api/accounts"),
+    get<{ accounts: unknown[]; totals: { net_worth: number } }>("/api/accounts"),
     get<{ label?: string }>("/api/networth/risk"),
     get<{ totals: { target: number; spent: number; left: number } }>("/api/budget/plan"),
     get<{ totals: { monthly: number; count: number; upcoming_count: number } }>("/api/recurring"),
@@ -89,8 +92,9 @@ async function loadSummaries(): Promise<Partial<Record<WealthPage, string>>> {
     get<{ goals: { name: string; pct: number }[] }>("/api/goals"),
     get<{ setup: { account_id: number | null }; cash: { balance: number } | null; to_invest: { balance: number; snoozed: boolean }[] }>("/api/cash"),
   ]);
-  const out: Partial<Record<WealthPage, string>> = {};
+  const out: Summaries = {};
   if (acc?.accounts) {
+    out.worth = usd(acc.totals.net_worth);
     const n = acc.accounts.length;
     out.accounts = n ? [plural(n, "account"), risk?.label ? `${risk.label} risk` : ""].filter(Boolean).join(" · ") : "Add your first account";
   }
@@ -103,12 +107,12 @@ async function loadSummaries(): Promise<Partial<Record<WealthPage, string>>> {
   }
   if (plan?.totals) {
     const t = plan.totals;
-    out.budget = `${usd(t.spent)} spent this month` + (t.target > 0 ? ` · ${t.left >= 0 ? `${usd(t.left)} left` : `${usd(-t.left)} over`}` : "");
+    out.budget = `${usd(t.spent)} spent` + (t.target > 0 ? ` · ${t.left >= 0 ? `${usd(t.left)} left` : `${usd(-t.left)} over`}` : "");
   }
   if (bills?.totals) {
     const t = bills.totals;
     out.bills = t.count
-      ? `${plural(t.count, "bill")} · ${usd(t.monthly)} a month${t.upcoming_count ? ` · ${t.upcoming_count} due soon` : ""}`
+      ? `${plural(t.count, "bill")} · ${usd(t.monthly)} a month`
       : "None found yet. Import a few months to spot them";
   }
   if (inc) out.dividends = inc.annual > 0 ? `${usd(inc.annual)} a year, about ${usd(inc.annual / 12)} a month` : "No dividends in the past year";
@@ -119,7 +123,7 @@ async function loadSummaries(): Promise<Partial<Record<WealthPage, string>>> {
   }
   if (goals?.goals) {
     const g = goals.goals;
-    out.goals = g.length ? `${g[0].name}: ${Math.round(g[0].pct)}%${g.length > 1 ? ` · ${g.length - 1} more` : ""}` : "Set a target, check free money";
+    out.goals = g.length ? `${g[0].name}: ${Math.floor(g[0].pct)}%${g.length > 1 ? ` · ${g.length - 1} more` : ""}` : "Set a target, check free money";
   }
   return out;
 }
@@ -185,14 +189,11 @@ function PageBody({ page }: { page: WealthPage }) {
   }
 }
 
-function Row({ page, sub, active, onOpen }: {
-  page: WealthPage; sub?: string; active: boolean; onOpen: (p: WealthPage) => void;
-}) {
-  const m = META[page];
+function Row({ meta: m, sub, active, onOpen }: { meta: Meta; sub?: string; active: boolean; onOpen: () => void }) {
   const Icon = m.icon;
   return (
     <button
-      onClick={() => { haptic(); onOpen(page); }}
+      onClick={() => { haptic(); onOpen(); }}
       aria-current={active ? "page" : undefined}
       className={`wp-row relative w-full min-h-[56px] flex items-center gap-3 pl-3.5 pr-3 py-2 text-left transition-colors
                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up
@@ -202,8 +203,8 @@ function Row({ page, sub, active, onOpen }: {
         <Icon size={17} strokeWidth={2.2} />
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block text-[15px] font-semibold text-txt leading-tight truncate">{m.title}</span>
-        <span className="block text-[12px] text-dim leading-tight mt-1 truncate tabular-nums">{sub ?? m.sub}</span>
+        <span className="block text-head font-semibold text-txt leading-tight truncate">{m.title}</span>
+        <span className="block text-note text-dim leading-tight mt-1 truncate tabular-nums">{sub ?? m.sub}</span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-faint" />
     </button>
@@ -216,9 +217,9 @@ export default function WealthPages({ page, onOpen, onClose }: {
   onClose: () => void;
 }) {
   const desktop = useIsDesktop();
-  const showing: WealthPage | null = page ?? (desktop ? "accounts" : null);
+  const showing = page;
   const [scrolled, setScrolled] = useState(false);
-  const [subs, setSubs] = useState<Partial<Record<WealthPage, string>>>({});
+  const [subs, setSubs] = useState<Summaries>({});
   const listShown = !page || desktop;
 
   useEffect(() => {
@@ -241,36 +242,42 @@ export default function WealthPages({ page, onOpen, onClose }: {
 
   return (
     <div className="space-y-3">
-      {/* net worth hero: stays mounted behind a pushed page so going back is instant */}
-      <div className={page && !desktop ? "hidden" : ""}><div id="sec-nwhistory" className="scroll-mt-28"><NetWorthHistory /></div></div>
-
       <div className="lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-4 lg:items-start">
+        {/* Net worth: above the list on a phone, the first page of the right column on a desktop.
+            It stays mounted behind a pushed page so going back is instant. */}
+        <div className={`min-w-0 lg:col-start-2 lg:row-start-1 ${page ? "hidden" : "max-lg:mb-3"}`}>
+          <div id="sec-nwhistory" className="scroll-mt-28"><NetWorthHistory /></div>
+        </div>
         {listShown && (
-          <nav aria-label="Wealth" className={`space-y-4 lg:sticky lg:top-[calc(var(--header-h,49px)+57px)] ${page ? "" : "wp-pop"}`}>
+          <nav aria-label="Wealth" className={`space-y-4 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-[calc(var(--header-h,49px)+57px)] ${page ? "" : "wp-pop"}`}>
+            <div className="hidden lg:block rounded-2xl border border-edge bg-panel overflow-hidden">
+              <Row meta={{ title: "Net worth", sub: "How it moved over time", icon: ChartNoAxesCombined, tint: "cyan" }}
+                   sub={subs.worth} active={!page} onOpen={() => navigate({ tab: "wealth" })} />
+            </div>
             {GROUPS.map((g, i) => (
               <div key={i} className="rounded-2xl border border-edge bg-panel overflow-hidden divide-y divide-edge">
-                {g.map((k) => <Row key={k} page={k} sub={subs[k]} active={showing === k} onOpen={onOpen} />)}
+                {g.map((k) => <Row key={k} meta={META[k]} sub={subs[k]} active={showing === k} onOpen={() => onOpen(k)} />)}
               </div>
             ))}
           </nav>
         )}
 
         {showing && m && (
-          <section key={showing} aria-label={m.title} className="wp-push min-w-0">
+          <section key={showing} aria-label={m.title} className="wp-push min-w-0 lg:col-start-2 lg:row-start-1">
             <div className="lg:hidden sticky z-30 -mx-3 sm:-mx-4 px-2 top-[var(--header-h,49px)] sm:top-[calc(var(--header-h,49px)+41px)]
-                            bg-bg/60 backdrop-blur-xl border-b border-transparent data-[s=true]:border-edge transition-colors"
+                            border-b border-transparent data-[s=true]:bg-bg/60 data-[s=true]:backdrop-blur-xl data-[s=true]:border-edge transition-colors"
                  data-s={scrolled}>
               <div className="h-11 grid grid-cols-[1fr_auto_1fr] items-center">
                 <button onClick={() => { haptic(); onClose(); }}
-                        className="justify-self-start min-h-[44px] -ml-0.5 pl-1 pr-3 flex items-center gap-0.5 text-[16px] text-up
+                        className="justify-self-start min-h-[44px] -ml-0.5 pl-1 pr-3 flex items-center gap-0.5 text-head text-up
                                    rounded-lg active:opacity-60 focus-visible:outline-2 focus-visible:outline-up">
                   <ChevronLeft size={24} strokeWidth={2.4} className="-mr-0.5" />Wealth
                 </button>
-                <span className={`text-[15px] font-semibold text-txt truncate transition-opacity duration-200 ${scrolled ? "opacity-100" : "opacity-0"}`}>{m.title}</span>
+                <span className={`text-head font-semibold text-txt truncate transition-opacity duration-200 ${scrolled ? "opacity-100" : "opacity-0"}`}>{m.title}</span>
                 <span />
               </div>
             </div>
-            <h1 className="font-display text-[30px] leading-[1.1] font-bold text-txt tracking-tight pt-1 pb-3 lg:pt-0">{m.title}</h1>
+            <h1 className="font-display text-[28px] leading-[1.1] font-bold text-txt tracking-tight pt-1 pb-3 lg:pt-0">{m.title}</h1>
             <PageBody page={showing} />
           </section>
         )}

@@ -4,7 +4,7 @@
 // One big number, a few quick actions, what's coming up, and the monthly plan behind it.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, ArrowUpRight, ChevronRight, Minus, Pencil, Plus } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, CalendarClock, History, Minus, Pencil, Plus, Repeat } from "lucide-react";
 import { api } from "@/lib/api";
 import { budgetChanged, haptic, navigate, toast } from "@/lib/bus";
 import { catLabel, dayLabel, EXPENSE_CATS, localToday, monthLabel } from "@/lib/categories";
@@ -14,10 +14,8 @@ import { CashInvestPrompt } from "./CashInvestPrompt";
 import CashItemSheet from "./CashItemSheet";
 import CashImport from "./CashImport";
 import Skeleton from "./Skeleton";
-import {
-  apiError, FieldError, money, scheduleText, Sheet, signedMoney, upcomingDate,
-  type CashItem, type CashPayload, type ItemType,
-} from "./cashShared";
+import { apiError, money, scheduleText, signedMoney, upcomingDate, type CashItem, type CashPayload, type ItemType } from "./cashShared";
+import { Empty, FieldError, MoreButton, Sheet, SheetActions } from "./ui";
 
 const GROUPS: { type: ItemType; title: string }[] = [
   { type: "income", title: "Income" }, { type: "bill", title: "Bills" }, { type: "debt", title: "Debts" },
@@ -57,8 +55,8 @@ export default function Cash() {
   if (!d) {
     return failed ? (
       <div className="max-w-xl rounded-2xl border border-edge bg-panel p-4 flex items-center gap-3">
-        <p className="flex-1 text-[14px] text-dim">Couldn&apos;t load your cash.</p>
-        <button className="btn !min-h-10" onClick={load}>Retry</button>
+        <p className="flex-1 text-head text-dim">Couldn&apos;t load your cash.</p>
+        <button className="btn" onClick={load}>Try again</button>
       </div>
     ) : (
       <div className="max-w-xl space-y-5" role="status" aria-busy="true" aria-label="Loading cash">
@@ -100,21 +98,22 @@ export default function Cash() {
   };
 
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="max-lg:max-w-xl max-lg:space-y-6 lg:grid lg:grid-cols-2 lg:gap-x-6 lg:items-start">
+      <div className="space-y-6 min-w-0">
       {/* hero */}
       <div className="pt-1">
-        <div className="text-[13px] font-semibold text-dim">{cash.name}</div>
+        <div className="text-body font-semibold text-dim">{cash.name}</div>
         <button onClick={() => { haptic(); setSheet({ k: "balance" }); }} aria-label={`${cash.name} balance ${fmtCents(cash.balance)}. Tap to correct it`}
                 className="group mt-0.5 -ml-1 px-1 min-h-11 flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-up">
           <span className={`font-display text-[34px] leading-none font-bold tabular-nums ${cash.balance < 0 ? "text-warn" : "text-txt"}`}>{fmtCents(cash.balance)}</span>
           <Pencil size={14} aria-hidden className="text-faint group-hover:text-dim" />
         </button>
-        <p className="text-[13px] text-dim leading-snug mt-1">Updates itself from paychecks, bills and what you spend</p>
+        <p className="text-body text-dim leading-snug mt-1">Updates itself from paychecks, bills and what you spend</p>
         {d.month_end != null && !short && (
-          <p className="text-[13px] text-dim leading-snug mt-0.5 tabular-nums">About {money(d.month_end)} by the end of {monthName}</p>
+          <p className="text-body text-dim leading-snug mt-0.5 tabular-nums">About {money(d.month_end)} by the end of {monthName}</p>
         )}
         {short && (
-          <p role="status" className="text-[13px] text-warn leading-snug mt-1 tabular-nums">
+          <p role="status" className="text-body text-warn leading-snug mt-1 tabular-nums">
             Heads up: you could be {money(-(d.month_end ?? 0))} short by the end of {monthName}.
           </p>
         )}
@@ -122,9 +121,9 @@ export default function Cash() {
 
       {/* quick actions */}
       <div className="grid grid-cols-3 gap-2">
-        <button className="btn !min-h-11 !text-[14px] gap-1.5" onClick={() => { haptic(); setSheet({ k: "spent" }); }}><Minus size={15} strokeWidth={2.6} aria-hidden />Spent</button>
-        <button className="btn !min-h-11 !text-[14px] gap-1.5" onClick={() => { haptic(); setSheet({ k: "paid" }); }}><Plus size={15} strokeWidth={2.6} aria-hidden />Got paid</button>
-        <button className="btn !min-h-11 !text-[14px] gap-1.5" onClick={() => { haptic(); setSheet({ k: "move" }); }}><ArrowLeftRight size={15} strokeWidth={2.4} aria-hidden />Move</button>
+        <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "spent" }); }}><Minus size={15} strokeWidth={2.6} aria-hidden />Spent</button>
+        <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "paid" }); }}><Plus size={15} strokeWidth={2.6} aria-hidden />Got paid</button>
+        <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "move" }); }}><ArrowLeftRight size={15} strokeWidth={2.4} aria-hidden />Move</button>
       </div>
 
       {waiting.length > 0 && (
@@ -135,41 +134,39 @@ export default function Cash() {
 
       {/* coming up */}
       {d.upcoming.length > 0 && (
-        <section aria-labelledby="cash-up-h">
-          <h3 id="cash-up-h" className="text-[13px] font-semibold text-dim px-1 pb-1.5">Coming up</h3>
-          <ul className="rounded-2xl border border-edge bg-panel divide-y divide-edge overflow-hidden">
+        <section aria-labelledby="cash-up-h" className="panel">
+          <div className="panel-head"><h3 id="cash-up-h" className="panel-title"><CalendarClock size={14} />Coming up</h3></div>
+          <ul className="divide-y divide-edge">
             {upcoming.map((u, i) => (
               <li key={`${u.item_id}-${u.date}-${i}`} className="flex items-center gap-3 px-4 min-h-[56px] py-2">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[15px] text-txt truncate">{u.name}</span>
-                  <span className="block text-[12px] text-dim mt-0.5">{upcomingDate(u.date)}</span>
+                  <span className="block text-head text-txt truncate">{u.name}</span>
+                  <span className="block text-note text-dim mt-0.5">{upcomingDate(u.date)}</span>
                 </span>
-                <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${u.signed > 0 ? "text-up" : "text-txt"}`}>{signedMoney(u.signed)}</span>
+                <span className={`shrink-0 text-head font-semibold tabular-nums ${u.signed > 0 ? "text-up" : "text-txt"}`}>{signedMoney(u.signed)}</span>
               </li>
             ))}
           </ul>
           {d.upcoming.length > 5 && (
-            <button className="mt-1 min-h-10 px-1 text-[13px] font-semibold text-up rounded-lg focus-visible:outline-2 focus-visible:outline-up" onClick={() => setAllUpcoming((v) => !v)}>
-              {allUpcoming ? "Show fewer" : `Show all ${d.upcoming.length}`}
-            </button>
+            <MoreButton open={allUpcoming} more={`Show all ${d.upcoming.length}`} onClick={() => setAllUpcoming((v) => !v)} />
           )}
         </section>
       )}
 
+      </div>
+
+      <div className="space-y-6 min-w-0">
       {/* the plan */}
-      <section aria-labelledby="cash-plan-h" className="space-y-3">
-        <div className="flex items-center px-1">
-          <h3 id="cash-plan-h" className="flex-1 text-[13px] font-semibold text-dim">Every month</h3>
-          <button className="min-h-10 px-2 -mr-2 inline-flex items-center gap-1 text-[13px] font-semibold text-up rounded-lg focus-visible:outline-2 focus-visible:outline-up"
-                  onClick={() => { haptic(); setSheet({ k: "item", item: null }); }}>
-            <Plus size={14} strokeWidth={2.8} aria-hidden />Add
-          </button>
+      <section aria-labelledby="cash-plan-h" className="panel">
+        <div className="panel-head">
+          <h3 id="cash-plan-h" className="panel-title"><Repeat size={14} />Every month</h3>
+          <button className="btn btn-primary btn-icon" onClick={() => { haptic(); setSheet({ k: "item", item: null }); }} aria-label="Add to your plan"><Plus size={16} /></button>
         </div>
 
         {d.items.length === 0 && d.autoinvest.length === 0 ? (
-          <p className="rounded-2xl border border-edge bg-panel px-4 py-5 text-[14px] text-dim leading-snug">
+          <Empty action={{ label: "Add a paycheck or bill", onClick: () => setSheet({ k: "item", item: null }) }}>
             Nothing planned yet. Add your paychecks and bills and they&apos;ll move your balance on their own.
-          </p>
+          </Empty>
         ) : (
           GROUPS.map((g) => {
             const rows = d.items.filter((it) => it.type === g.type);
@@ -177,19 +174,19 @@ export default function Cash() {
             if (!rows.length && !rules.length) return null;
             return (
               <div key={g.type}>
-                <h4 className="text-[12px] font-semibold text-faint px-1 pb-1">{g.title}</h4>
-                <ul className="rounded-2xl border border-edge bg-panel divide-y divide-edge overflow-hidden">
+                <h4 className="list-head">{g.title}</h4>
+                <ul className="divide-y divide-edge border-t border-edge">
                   {rows.map((it) => <PlanRow key={it.id} it={it} onOpen={() => { haptic(); setSheet({ k: "item", item: it }); }} />)}
                   {rules.map((r) => (
                     <li key={`ai-${r.rule_id}`}>
                       <button onClick={() => { haptic(); navigate({ tab: "wealth", anchor: "sec-autoinvest" }); }}
                               className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2 text-left active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up">
                         <span className="flex-1 min-w-0">
-                          <span className="block text-[15px] text-txt truncate">{r.symbol}</span>
-                          <span className="block text-[12px] text-dim mt-0.5">Auto-invest · {FREQ_WORD[r.frequency] ?? r.frequency}</span>
+                          <span className="block text-head text-txt truncate">{r.symbol}</span>
+                          <span className="block text-note text-dim mt-0.5">Auto-invest · {FREQ_WORD[r.frequency] ?? r.frequency}</span>
                         </span>
-                        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-txt">{money(r.amount)}</span>
-                        <ArrowUpRight size={15} className="shrink-0 text-faint" aria-hidden />
+                        <span className="shrink-0 text-head font-semibold tabular-nums text-txt">{money(r.amount)}</span>
+                        <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden />
                       </button>
                     </li>
                   ))}
@@ -200,7 +197,7 @@ export default function Cash() {
         )}
 
         {(d.items.length > 0 || d.autoinvest.length > 0) && (
-          <p className="px-1 pt-1 text-[14px] text-dim tabular-nums">
+          <p className="px-4 py-3 border-t border-edge text-body text-dim leading-relaxed tabular-nums">
             {d.month.spending > 0 && <>After {money(d.month.spending)} budgeted for groceries and day-to-day spending. </>}
             Left after everything:{" "}
             <span className={`font-semibold ${d.month.left >= 0 ? "text-up" : "text-warn"}`}>{money(d.month.left)} a month</span>
@@ -210,20 +207,20 @@ export default function Cash() {
 
       {/* recent */}
       {d.recent.length > 0 && (
-        <section aria-labelledby="cash-recent-h">
-          <h3 id="cash-recent-h" className="text-[13px] font-semibold text-dim px-1 pb-1.5">Recent</h3>
-          <ul className="rounded-2xl border border-edge bg-panel divide-y divide-edge overflow-hidden">
+        <section aria-labelledby="cash-recent-h" className="panel">
+          <div className="panel-head"><h3 id="cash-recent-h" className="panel-title"><History size={14} />Recent</h3></div>
+          <ul className="divide-y divide-edge">
             {d.recent.slice(0, 8).map((r) => (
-              <li key={`${r.id}-${r.date}`} className="flex items-center gap-2 pl-4 pr-2 min-h-[56px] py-2">
+              <li key={`${r.id}-${r.date}`} className="flex items-center gap-2 px-4 min-h-[56px] py-2">
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[15px] text-txt truncate">{r.name}</span>
-                  <span className="block text-[12px] text-dim mt-0.5 tabular-nums truncate">
+                  <span className="block text-head text-txt truncate">{r.name}</span>
+                  <span className="block text-note text-dim mt-0.5 tabular-nums truncate">
                     {dayLabel(r.date)}{r.symbol && r.qty ? ` · ${fmtQty(r.qty, 4)} ${r.symbol}` : ""}
                   </span>
                 </span>
-                <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${r.signed > 0 ? "text-up" : "text-txt"}`}>{signedMoney(r.signed)}</span>
+                <span className={`shrink-0 text-head font-semibold tabular-nums ${r.signed > 0 ? "text-up" : "text-txt"}`}>{signedMoney(r.signed)}</span>
                 {r.move_id != null && UNDOABLE.has(r.kind) && (
-                  <button className="shrink-0 min-h-10 px-2.5 rounded-lg text-[13px] font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"
+                  <button className="btn shrink-0"
                           onClick={() => { haptic(); undo(r.move_id!); }} aria-label={`Undo ${r.name}`}>Undo</button>
                 )}
               </li>
@@ -232,10 +229,11 @@ export default function Cash() {
         </section>
       )}
 
-      <div className="px-1">
-        <button className="min-h-10 text-[13px] font-semibold text-dim hover:text-txt rounded-lg focus-visible:outline-2 focus-visible:outline-up" onClick={() => setSheet({ k: "import" })}>
+      <div>
+        <button className="btn" onClick={() => setSheet({ k: "import" })}>
           Import a plan file
         </button>
+      </div>
       </div>
 
       {sheet?.k === "spent" && <EntrySheet mode="spent" d={d} onClose={close} onDone={done} />}
@@ -257,17 +255,17 @@ function PlanRow({ it, onOpen }: { it: CashItem; onOpen: () => void }) {
       <button onClick={onOpen}
               className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2 text-left active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up">
         <span className="flex-1 min-w-0">
-          <span className="flex items-center gap-2 text-[15px] leading-tight">
+          <span className="flex items-center gap-2 text-head leading-tight">
             <span className={`truncate ${it.paused ? "text-dim" : "text-txt"}`}>{it.name}</span>
-            {!!it.paused && <span className="shrink-0 text-[10px] font-bold text-amber bg-amber/15 rounded px-1.5 py-0.5">Paused</span>}
+            {!!it.paused && <span className="shrink-0 text-caption font-bold text-amber bg-amber/15 rounded px-1.5 py-0.5">Paused</span>}
           </span>
-          <span className="block text-[12px] text-dim mt-1 leading-snug tabular-nums">{bits.join(" · ")}</span>
-          {debt && <span className="block text-[12px] text-dim leading-snug tabular-nums">{debt}</span>}
+          <span className="block text-note text-dim mt-1 leading-snug tabular-nums">{bits.join(" · ")}</span>
+          {debt && <span className="block text-note text-dim leading-snug tabular-nums">{debt}</span>}
         </span>
-        <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${it.paused ? "text-dim" : it.type === "income" ? "text-up" : "text-txt"}`}>
+        <span className={`shrink-0 text-head font-semibold tabular-nums ${it.paused ? "text-dim" : it.type === "income" ? "text-up" : "text-txt"}`}>
           {it.varies ? "~" : ""}{money(it.amount)}
         </span>
-        <ChevronRight size={15} className="shrink-0 text-faint -mr-1" aria-hidden />
+        <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden />
       </button>
     </li>
   );
@@ -311,7 +309,7 @@ function Setup({ d, onDone, onImport }: { d: CashPayload; onDone: (p: CashPayloa
     <section className="rounded-2xl border border-edge bg-panel p-4 space-y-4" aria-labelledby="cash-setup-h">
       <div>
         <h2 id="cash-setup-h" className="text-[20px] font-bold text-txt leading-tight">Keep your cash up to date</h2>
-        <p className="text-[14px] text-dim leading-snug mt-1.5">
+        <p className="text-head text-dim leading-snug mt-1.5">
           Tell us where your paychecks land and what&apos;s in it today. After that it moves on its own with paychecks, bills and anything you log as spent.
         </p>
       </div>
@@ -335,12 +333,11 @@ function Setup({ d, onDone, onImport }: { d: CashPayload; onDone: (p: CashPayloa
           <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" value={bal} aria-invalid={tried && !!b.error} onChange={(e) => setBal(e.target.value)} />
         </label>
         <FieldError msg={tried ? b.error : null} />
-        <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">{busy ? "Saving…" : "Start tracking"}</button>
+        <SheetActions error={err} busy={busy} submit={"Start tracking"} />
       </form>
       <div className="border-t border-edge pt-3">
-        <button className="min-h-10 text-[14px] font-semibold text-up rounded-lg focus-visible:outline-2 focus-visible:outline-up" onClick={onImport}>Import a plan file</button>
-        <p className="text-[12px] text-dim leading-snug">Already have your paychecks and bills in a file? Bring them in all at once.</p>
+        <button className="min-h-10 text-head font-semibold text-up rounded-lg focus-visible:outline-2 focus-visible:outline-up" onClick={onImport}>Import a plan file</button>
+        <p className="text-note text-dim leading-snug">Already have your paychecks and bills in a file? Bring them in all at once.</p>
       </div>
     </section>
   );
@@ -376,7 +373,7 @@ function EntrySheet({ mode, d, onClose, onDone }: {
 
   return (
     <Sheet title={spent ? "What did you spend?" : "Got paid"} onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
         <label className="field-wrap">
           <span className="field-label">Amount</span>
           <input className="field tabular-nums !text-[22px] !py-2.5 font-display" inputMode="decimal" placeholder="$0" autoComplete="off" autoFocus enterKeyHint="next"
@@ -400,10 +397,7 @@ function EntrySheet({ mode, d, onClose, onDone }: {
           <input type="date" className="field tabular-nums" value={date} aria-invalid={tried && !!dateErr} onChange={(e) => setDate(e.target.value)} />
         </label>
         <FieldError msg={tried ? dateErr : null} />
-        <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">
-          {busy ? "Saving…" : spent ? "Log it" : "Add it"}
-        </button>
+        <SheetActions error={err} busy={busy} submit={spent ? "Log it" : "Add it"} />
       </form>
     </Sheet>
   );
@@ -437,7 +431,7 @@ function MoveSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => void
 
   return (
     <Sheet title="Move money" onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
         <label className="field-wrap">
           <span className="field-label">Amount</span>
           <input className="field tabular-nums !text-[22px] !py-2.5 font-display" inputMode="decimal" placeholder="$0" autoComplete="off" autoFocus
@@ -464,8 +458,7 @@ function MoveSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => void
           <span className="field-label">Note (optional)</span>
           <input className="field" autoComplete="off" enterKeyHint="done" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">{busy ? "Moving…" : "Move it"}</button>
+        <SheetActions error={err} busy={busy} busyLabel="Moving…" submit={"Move it"} />
       </form>
     </Sheet>
   );
@@ -488,16 +481,15 @@ function BalanceSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => v
 
   return (
     <Sheet title="Correct your balance" onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
-        <p className="text-[13px] text-dim leading-snug">Bank says something different? Set the real balance.</p>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+        <p className="text-body text-dim leading-snug">Bank says something different? Set the real balance.</p>
         <label className="field-wrap">
           <span className="field-label">{d.cash?.name} balance</span>
           <input className="field tabular-nums !text-[22px] !py-2.5 font-display" inputMode="decimal" autoComplete="off" autoFocus
                  value={bal} aria-invalid={tried && !!b.error} onChange={(e) => setBal(e.target.value)} />
         </label>
         <FieldError msg={tried ? b.error : null} />
-        <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">{busy ? "Saving…" : "Save balance"}</button>
+        <SheetActions error={err} busy={busy} submit={"Save balance"} />
       </form>
     </Sheet>
   );

@@ -4,12 +4,13 @@
 // The backend buys amount ÷ that day's close on every scheduled day and keeps a ledger, so
 // net worth grows by itself. Rows here; add/edit in a sheet.
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Plus, Repeat, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChevronRight, Plus, Repeat } from "lucide-react";
 import { api, fmtPrice } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtQty, isHidden, MASK, usePrivacy } from "@/lib/privacy";
-import Glide from "./Glide";
+import { SkeletonRows } from "./Skeleton";
+import { Empty, FieldError, Seg, Sheet, SheetActions, Toggle } from "./ui";
 
 type Freq = "weekly" | "biweekly" | "monthly";
 type AssetKind = "stock" | "crypto";
@@ -101,33 +102,23 @@ export default function AutoInvest() {
       <div className="panel-head">
         <span className="panel-title" id="autoinvest-h"><Repeat size={14} />Auto-invest</span>
         {!!rules?.length && (
-          <button className="btn btn-primary !py-1 !px-2" onClick={() => { haptic(); setSheet("new"); }} aria-label="Add a recurring buy">
-            <Plus size={12} strokeWidth={3} />
-          </button>
+          <button className="btn btn-primary btn-icon" onClick={() => { haptic(); setSheet("new"); }} aria-label="Add a recurring buy"><Plus size={16} /></button>
         )}
       </div>
 
       {rules == null ? (
-        <div className="px-4 py-5">
-          <p className="text-[13px] text-dim">{failed ? "Couldn't load your recurring buys." : "Loading…"}</p>
-          {failed && <button className="btn min-h-10 mt-2" onClick={() => { setFailed(false); refresh(); }}>Try again</button>}
-        </div>
+        failed ? <Empty retry={() => { setFailed(false); refresh(); }}>Couldn&apos;t load your recurring buys.</Empty> : <SkeletonRows rows={3} className="h-14" />
       ) : rules.length === 0 ? (
-        <div className="px-4 py-5 space-y-3">
-          <p className="text-[13px] text-dim leading-snug max-w-sm">
-            Set up your recurring buys once. Each buy adds shares to your holdings at that day&apos;s close, so your net worth keeps up on its own.
-          </p>
-          <button className="btn btn-primary" onClick={() => { haptic(); setSheet("new"); }}>
-            <Plus size={14} strokeWidth={3} />Add recurring buy
-          </button>
-        </div>
+        <Empty action={{ label: "Add a recurring buy", onClick: () => { haptic(); setSheet("new"); } }}>
+          Set up your recurring buys once. Each one adds shares at that day&apos;s close, so your net worth keeps up on its own.
+        </Empty>
       ) : (
         <>
           <div className="px-4 pt-3 pb-3">
-            <div className="font-display text-[30px] leading-none text-txt tabular-nums">
-              {money(Math.round(monthly))}<span className="text-base text-faint"> / month</span>
+            <div className="font-display text-[28px] leading-none text-txt tabular-nums">
+              {money(Math.round(monthly))}<span className="text-head text-faint"> / month</span>
             </div>
-            <div className="text-[12px] text-dim mt-1 tabular-nums">{money(Math.round(invested))} invested so far</div>
+            <div className="text-note text-dim mt-1 tabular-nums">{money(Math.round(invested))} invested so far</div>
           </div>
           <ul className="border-t border-edge divide-y divide-edge">
             {rules.map((r) => <RuleRow key={r.id} r={r} onOpen={() => open(r)} />)}
@@ -157,12 +148,12 @@ function RuleRow({ r, onOpen }: { r: Rule; onOpen: () => void }) {
               className="w-full min-h-[60px] flex items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60
                          focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up">
         <span className="flex-1 min-w-0">
-          <span className={`flex items-center gap-2 text-[15px] font-semibold leading-tight ${r.paused || ended ? "text-dim" : "text-txt"}`}>
+          <span className={`flex items-center gap-2 text-head font-semibold leading-tight ${r.paused || ended ? "text-dim" : "text-txt"}`}>
             <span className="truncate tabular-nums">{money(r.amount)} into {r.symbol}</span>
-            {r.paused && <span className="shrink-0 text-[10px] font-bold text-amber bg-amber/15 rounded px-1.5 py-0.5">Paused</span>}
-            {ended && !r.paused && <span className="shrink-0 text-[10px] font-bold text-dim bg-panel2 rounded px-1.5 py-0.5">Ended</span>}
+            {r.paused && <span className="shrink-0 text-caption font-bold text-amber bg-amber/15 rounded px-1.5 py-0.5">Paused</span>}
+            {ended && !r.paused && <span className="shrink-0 text-caption font-bold text-dim bg-panel2 rounded px-1.5 py-0.5">Ended</span>}
           </span>
-          <span className="block text-[12px] text-dim leading-snug mt-1 tabular-nums">
+          <span className="block text-note text-dim leading-snug mt-1 tabular-nums">
             {bits.map((b, i) => <Fragment key={i}>{i ? " · " : ""}<span className="whitespace-nowrap">{b}</span></Fragment>)}
             {r.pending > 0 && !r.paused && <> · <span className="text-amber whitespace-nowrap">{r.pending} waiting for a price</span></>}
           </span>
@@ -187,45 +178,8 @@ const fromRule = (r: Rule | null): Form => r
   : { symbol: "", kind: "stock", amount: "", frequency: "monthly", day: new Date().getDate(),
       start_date: todayIso(), end_date: "", label: "", add_past: false, paused: false, cash: "" };
 
-function Seg<T extends string | number>({ value, options, onChange, label }: {
-  value: T; options: [T, string][]; onChange: (v: T) => void; label: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="seg flex rounded-[10px] border border-edge2 bg-bg p-0.5">
-      {options.map(([v, l]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v}
-                onClick={() => { if (value !== v) haptic(); onChange(v); }}
-                className={`flex-1 min-h-10 px-1 rounded-lg text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                  value === v ? "text-txt" : "text-dim hover:text-txt"}`}>
-          {l}
-        </button>
-      ))}
-      <Glide className="rounded-lg bg-panel2 shadow-sm" />
-    </div>
-  );
-}
-
-function Toggle({ label, sub, checked, onChange }: { label: string; sub?: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => { haptic(); onChange(!checked); }}
-            className="w-full min-h-12 flex items-center gap-3 text-left rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan">
-      <span className="flex-1 min-w-0">
-        <span className="block text-[14px] text-txt">{label}</span>
-        {sub && <span className="block text-[12px] text-dim leading-snug">{sub}</span>}
-      </span>
-      <span aria-hidden className={`relative w-[46px] h-7 rounded-full shrink-0 transition-colors ${checked ? "bg-up" : "bg-edge2"}`}>
-        <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-txt shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
-      </span>
-    </button>
-  );
-}
-
 const SCHEDULE_KEYS: (keyof Form)[] = ["symbol", "kind", "amount", "frequency", "day", "start_date", "end_date", "label"];
 const normSymbol = (s: string) => s.trim().toUpperCase();
-
-function FieldError({ id, msg }: { id: string; msg?: string | null }) {
-  return msg ? <p id={id} role="alert" className="text-[13px] leading-snug text-down">{msg}</p> : null;
-}
 
 function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () => void; onSaved: () => void }) {
   usePrivacy();
@@ -239,11 +193,7 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
   const [tried, setTried] = useState(false);
   const [active, setActive] = useState(-1);
   const [cashAccts, setCashAccts] = useState<CashAccount[]>([]);
-  const first = useRef<HTMLInputElement>(null);
   const isNew = !rule;
-
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
 
   // Runs once per open: the parent passes a fresh onClose every render, which used to re-run this
   // (refetching, and yanking focus back to the symbol field while you typed elsewhere).
@@ -253,12 +203,7 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
     api.get<{ accounts: { id: number; name: string; category: string; kind: string }[] }>("/api/accounts")
       .then((r) => setCashAccts((r.accounts ?? []).filter((a) => a.kind === "asset" && a.category === "cash").map((a) => ({ id: a.id, name: a.name }))))
       .catch(() => {});
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
-    window.addEventListener("keydown", k);
-    document.body.style.overflow = "hidden";
-    const t = isNew ? setTimeout(() => first.current?.focus(), 50) : undefined;
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; if (t) clearTimeout(t); };
-  }, [isNew]);
+  }, []);
 
   const q = normSymbol(f.symbol);
   const matches = useMemo(() => {
@@ -333,20 +278,10 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
   const fills = (rule?.fills ?? []).slice(0, 5);
 
   return (
-    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
-         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ai-sheet-h"
-           className="bg-panel w-full sm:max-w-md max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
-                      pb-[max(16px,env(safe-area-inset-bottom))]">
-        <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
-          <h2 id="ai-sheet-h" className="flex-1 text-[17px] font-bold text-txt">{isNew ? "New recurring buy" : `${rule!.symbol} recurring buy`}</h2>
-          <button className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"
-                  onClick={onClose} aria-label="Close"><X size={18} /></button>
-        </div>
-
-        <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <Sheet title={isNew ? "New recurring buy" : `${rule!.symbol} recurring buy`} onClose={onClose}>
+        <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
           {!isNew && rule!.buys > 0 && (
-            <p className="text-[13px] text-dim tabular-nums">
+            <p className="text-body text-dim tabular-nums">
               {rule!.buys} {rule!.buys === 1 ? "buy" : "buys"} · {money(rule!.invested)} in · {fmtQty(rule!.qty, 6)} {rule!.kind === "crypto" ? rule!.symbol : "shares"}
               {rule!.next_date && !f.paused ? ` · next ${shortDate(rule!.next_date)}` : ""}
             </p>
@@ -355,7 +290,7 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
             <div className="field-wrap">
               <label htmlFor="ai-symbol" className="field-label">Symbol</label>
-              <input id="ai-symbol" ref={first} className="field uppercase" placeholder="VOO" autoComplete="off" autoCapitalize="characters"
+              <input id="ai-symbol" autoFocus={isNew} className="field uppercase" placeholder="VOO" autoComplete="off" autoCapitalize="characters"
                      autoCorrect="off" spellCheck={false} enterKeyHint="next" value={f.symbol}
                      role="combobox" aria-expanded={showList} aria-controls="ai-suggest" aria-autocomplete="list"
                      aria-activedescendant={showList && active >= 0 ? `ai-opt-${active}` : undefined}
@@ -370,7 +305,7 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
                      }}
                      onChange={(e) => {
                        // Keep exactly what was typed: rewriting the value mid-composition duplicates
-                       // letters on Android keyboards and moves the caret on iOS. CSS shows it uppercase.
+                       // letters on Android keyboards and moves the caret on iOS. CSS shows it .
                        const v = e.target.value;
                        const n = normSymbol(v);
                        const hit = index?.tickers.find((x) => x.symbol === n && x.kind !== "option");
@@ -398,9 +333,9 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => pick(m)}
                             className={`w-full min-h-11 flex items-center gap-2 px-3 py-1.5 text-left active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2 ${i === active ? "bg-panel2" : ""}`}>
-                      <span className="text-[14px] font-semibold text-txt w-16 shrink-0">{m.symbol}</span>
-                      <span className="text-[13px] text-dim truncate flex-1">{m.name ?? ""}</span>
-                      <span className="text-[12px] text-faint shrink-0">{m.kind === "crypto" ? "Crypto" : "Stock"}</span>
+                      <span className="text-head font-semibold text-txt w-16 shrink-0">{m.symbol}</span>
+                      <span className="text-body text-dim truncate flex-1">{m.name ?? ""}</span>
+                      <span className="text-note text-faint shrink-0">{m.kind === "crypto" ? "Crypto" : "Stock"}</span>
                     </button>
                   </li>
                 ))}
@@ -464,7 +399,7 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
               {cashAccts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               {f.cash && !cashAccts.some((a) => String(a.id) === f.cash) && <option value={f.cash}>Linked account</option>}
             </select>
-            <span className="text-[12px] text-dim leading-snug mt-0.5">Each buy comes out of this account&apos;s balance.</span>
+            <span className="text-note text-dim leading-snug mt-0.5">Each buy comes out of this account&apos;s balance.</span>
           </label>
 
           {isNew && pastStart && (
@@ -483,25 +418,24 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
               <Seg label="Apply changes to" value={applyTo} onChange={setApplyTo}
                    options={[["future", "Buys from today"], ["all", "All past buys too"]]} />
               {applyTo === "all" && (
-                <p className="text-[12px] text-dim leading-snug">Past buys are redone with the new settings, and your share count is updated.</p>
+                <p className="text-note text-dim leading-snug">Past buys are redone with the new settings, and your share count is updated.</p>
               )}
             </div>
           )}
 
-          {err && <p role="alert" className="text-[13px] text-down">{err}</p>}
-
-          <button type="submit" disabled={busy || (!isNew && !scheduleChanged && !cashChanged && f.paused === rule!.paused)}
-                  className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">
-            {busy ? "Saving…" : isNew ? (pastStart && f.add_past ? "Add and catch up" : "Add recurring buy") : "Save changes"}
-          </button>
+          <SheetActions error={err} busy={busy} disabled={!isNew && !scheduleChanged && !cashChanged && f.paused === rule!.paused}
+                        submit={isNew ? (pastStart && f.add_past ? "Add and catch up" : "Add recurring buy") : "Save changes"}
+                        del={isNew ? undefined : rule!.added_qty > 0
+                          ? { label: "Delete recurring buy", run: () => setConfirmDel(true) }
+                          : { label: "Delete recurring buy", ask: "Delete this recurring buy?", run: () => remove(true) }} />
         </form>
 
         {!isNew && fills.length > 0 && (
           <div className="px-4 pt-5">
-            <h3 className="text-[12px] font-semibold text-dim pb-1.5">Recent buys</h3>
+            <h3 className="text-note font-semibold text-dim pb-1.5">Recent buys</h3>
             <ul className="rounded-xl border border-edge divide-y divide-edge">
               {fills.map((x) => (
-                <li key={x.id} className="flex items-center gap-3 px-3 min-h-11 text-[13px] tabular-nums">
+                <li key={x.id} className="flex items-center gap-3 px-3 min-h-11 text-body tabular-nums">
                   <span className="text-txt w-16 shrink-0">{shortDate(x.trade_date ?? x.sched_date)}</span>
                   <span className="flex-1 min-w-0 truncate text-dim">
                     {fmtQty(x.qty, 6)} at {isHidden() ? MASK : `$${fmtPrice(x.price)}`}
@@ -512,37 +446,24 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
               ))}
             </ul>
             {rule!.pending > 0 && (
-              <p className="text-[12px] text-amber pt-1.5">{rule!.pending} {rule!.pending === 1 ? "buy is" : "buys are"} waiting for a closing price. They&apos;ll fill on their own.</p>
+              <p className="text-note text-amber pt-1.5">{rule!.pending} {rule!.pending === 1 ? "buy is" : "buys are"} waiting for a closing price. They&apos;ll fill on their own.</p>
             )}
           </div>
         )}
 
-        {!isNew && (
-          <div className="px-4 pt-5">
-            {!confirmDel ? (
-              <button type="button" onClick={() => setConfirmDel(true)}
-                      className="btn w-full !min-h-11 !text-down">Delete recurring buy</button>
-            ) : (
-              <div role="group" aria-labelledby="ai-del-h" className="rounded-xl border border-edge2 p-3 space-y-2">
-                <p id="ai-del-h" className="text-[14px] text-txt">
-                  {rule!.added_qty > 0
-                    ? <>Keep the {fmtQty(rule!.added_qty, 6)} {rule!.kind === "crypto" ? rule!.symbol : "shares"} it bought?</>
-                    : "Delete this recurring buy?"}
-                </p>
-                {rule!.added_qty > 0 ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" disabled={busy} className="btn !min-h-11" onClick={() => remove(true)}>Keep them</button>
-                    <button type="button" disabled={busy} className="btn !min-h-11 !bg-down !border-down !text-bg" onClick={() => remove(false)}>Remove them</button>
-                  </div>
-                ) : (
-                  <button type="button" disabled={busy} className="btn w-full !min-h-11 !bg-down !border-down !text-bg" onClick={() => remove(true)}>Delete</button>
-                )}
-                <button type="button" className="btn w-full !min-h-10" onClick={() => setConfirmDel(false)}>Cancel</button>
+        {confirmDel && (
+          <Sheet title="Keep the shares?" onClose={() => setConfirmDel(false)}>
+            <div className="sheet-body">
+              <p className="text-body text-dim leading-relaxed">
+                This recurring buy added {fmtQty(rule!.added_qty, 6)} {rule!.kind === "crypto" ? rule!.symbol : "shares"} to your holdings. Deleting it stops new buys either way.
+              </p>
+              <div className="space-y-2">
+                <button type="button" disabled={busy} className="btn btn-primary btn-lg w-full" onClick={() => remove(true)}>Delete, keep the shares</button>
+                <button type="button" disabled={busy} className="btn btn-lg btn-quiet-danger w-full" onClick={() => remove(false)}>Delete and remove the shares</button>
               </div>
-            )}
-          </div>
+            </div>
+          </Sheet>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }

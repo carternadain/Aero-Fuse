@@ -59,27 +59,27 @@ export default function NetWorthCalendar() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarDays size={14} />Net Worth Calendar</span>
-        <span className="text-[10px] text-faint">each square is a day · last 6 months</span>
+        <span className="panel-title"><CalendarDays size={14} />Net worth calendar</span>
+        <span className="text-note text-dim">Last 6 months, one square a day</span>
       </div>
       <div className="p-4 space-y-3">
         <div ref={grid} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="grid grid-flow-col gap-[3px] w-max" style={{ gridTemplateRows: "repeat(7, 11px)" }}>
+          <div className="grid grid-flow-col grid-rows-7 gap-[3px] w-max sm:w-full sm:auto-cols-fr">
             {cells.map((c) => {
               const ch = change.get(c.date);
               return (
                 <div key={c.date}
                      title={ch ? `${short(c.date)}: ${ch.usd >= 0 ? "+" : "−"}${fmtUsd(Math.abs(ch.usd))} (${ch.pct.toFixed(2)}%) → ${fmtUsd(ch.nw)}` : short(c.date)}
-                     className="w-[11px] h-[11px] rounded-[2px]"
+                     className="size-[11px] sm:size-auto sm:aspect-square rounded-[2px] sm:rounded-[5px]"
                      style={{ background: c.future ? "transparent" : ch ? color(ch.pct) : "var(--color-edge)" }} />
               );
             })}
           </div>
         </div>
         {tracked < 2 ? (
-          <p className="text-[11px] text-dim">A square lights up each day your net worth is saved.</p>
+          <p className="text-note text-dim">A square lights up each day your net worth is saved.</p>
         ) : (
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-dim">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-note text-dim">
             <span>{tracked} days tracked</span>
             {best && <span>Best day: <span className="text-up font-bold">+{fmtUsd(best[1].usd)}</span> ({short(best[0])})</span>}
             {worst && worst[1].usd < 0 && <span>Worst day: <span className="text-down font-bold">−{fmtUsd(Math.abs(worst[1].usd))}</span> ({short(worst[0])})</span>}

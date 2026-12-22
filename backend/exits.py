@@ -196,7 +196,8 @@ def asset_heat(kind: str, sym: str, price: float | None = None) -> dict:
         ratio = price / w200
         long_.append(_sig("vs 200-week average", f"{ratio:.2f}×",
                           clamp((ratio - 1) / (3.5 - 1) * 100) if kind == "crypto" else clamp((ratio - 1) / (2.2 - 1) * 100),
-                          "Multi-year trend line. BTC has historically bottomed near 1.0× and topped far above it."))
+                          "Multi-year trend line. " + ("BTC has historically bottomed near 1.0× and topped far above it."
+                                                        if kind == "crypto" else "Far above it means a long, stretched run.")))
     elif len(wk) > 20:
         ath = max(wk + [price])
         off = price / ath - 1

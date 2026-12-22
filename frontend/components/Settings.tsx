@@ -20,6 +20,7 @@ import PalettePicker from "./PalettePicker";
 import ThemePicker from "./ThemePicker";
 import PasskeySettings from "./PasskeySettings";
 import BackupPanel from "./BackupPanel";
+import { Seg } from "./ui";
 
 /** Invest/News panels you can switch on or off. `pro` = hidden by default in Simple view. */
 const PANELS: { id: string; label: string; pro: boolean; group: string }[] = [
@@ -43,9 +44,9 @@ function Icon({ icon: I }: { icon: LucideIcon }) {
 function Group({ title, note, children }: { title?: string; note?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div>
-      {title && <h3 className="px-4 pb-1.5 text-[12px] font-semibold text-dim">{title}</h3>}
+      {title && <h3 className="px-4 pb-1.5 text-note font-semibold text-dim">{title}</h3>}
       <div className="rounded-xl border border-edge bg-panel overflow-hidden divide-y divide-edge">{children}</div>
-      {note && <p className="px-4 pt-1.5 text-[11.5px] text-faint leading-snug">{note}</p>}
+      {note && <p className="px-4 pt-1.5 text-note text-dim leading-snug">{note}</p>}
     </div>
   );
 }
@@ -57,11 +58,11 @@ function Switch({ label, sub, checked, onChange, icon }: {
     <button role="switch" aria-checked={checked} onClick={() => { haptic(); onChange(!checked); }} className={ROW}>
       {icon && <Icon icon={icon} />}
       <span className="flex-1 min-w-0 py-2.5">
-        <span className="block text-[14px] text-txt">{label}</span>
-        {sub && <span className="block text-[11.5px] text-dim leading-snug">{sub}</span>}
+        <span className="block text-head text-txt">{label}</span>
+        {sub && <span className="block text-note text-dim leading-snug">{sub}</span>}
       </span>
       <span aria-hidden className={`relative w-[46px] h-7 rounded-full shrink-0 transition-colors ${checked ? "bg-up" : "bg-edge2"}`}>
-        <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-txt shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
+        <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-knob shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
       </span>
     </button>
   );
@@ -72,8 +73,8 @@ function NavRow({ label, sub, icon, onClick }: { label: string; sub?: string; ic
     <button onClick={onClick} className={ROW}>
       <Icon icon={icon} />
       <span className="flex-1 min-w-0 py-2.5">
-        <span className="block text-[14px] text-txt">{label}</span>
-        {sub && <span className="block text-[11.5px] text-dim leading-snug truncate">{sub}</span>}
+        <span className="block text-head text-txt">{label}</span>
+        {sub && <span className="block text-note text-dim leading-snug truncate">{sub}</span>}
       </span>
       <ChevronRight size={17} className="text-faint shrink-0" aria-hidden />
     </button>
@@ -83,18 +84,10 @@ function NavRow({ label, sub, icon, onClick }: { label: string; sub?: string; ic
 function ViewRow() {
   const { mode } = usePrefs();
   return (
-    <div className="flex items-center gap-3 px-4 min-h-12">
+    <div className="flex items-center gap-3 px-4 py-1.5 min-h-[60px]">
       <Icon icon={LayoutGrid} />
-      <span id="set-view" className="flex-1 text-[14px] text-txt">View</span>
-      <div role="radiogroup" aria-labelledby="set-view" data-noswipe className="flex p-0.5 rounded-lg bg-panel2 text-[13px] font-semibold">
-        {(["simple", "pro"] as const).map((m) => (
-          <button key={m} role="radio" aria-checked={mode === m} onClick={() => { if (mode !== m) haptic(); setMode(m); }}
-                  className={`min-h-10 min-w-[64px] px-3 rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                    mode === m ? "bg-edge2 text-txt shadow-sm" : "text-dim hover:text-txt"}`}>
-            {m === "simple" ? "Simple" : "Pro"}
-          </button>
-        ))}
-      </div>
+      <span id="set-view" className="flex-1 text-head text-txt">View</span>
+      <Seg compact label="View" value={mode} onChange={setMode} options={[["simple", "Simple"], ["pro", "Pro"]]} />
     </div>
   );
 }
@@ -158,7 +151,7 @@ function Root({ go, close, authOn }: { go: (p: SettingsPage) => void; close: (th
       {authOn && (
         <Group title="Sign-in">
           <PasskeySettings />
-          <button onClick={logout} className={`${ROW} justify-center text-[14px] font-semibold text-down`}>
+          <button onClick={logout} className={`${ROW} justify-center text-head font-semibold text-down`}>
             <LogOut size={16} aria-hidden /> Log out
           </button>
         </Group>
@@ -180,7 +173,7 @@ function HomeCards() {
         </Group>
       ))}
       <Group>
-        <button className={`${ROW} justify-center text-[14px] text-up`} onClick={() => { haptic(); HOME_CARDS.forEach((c) => setHomeCard(c.id, null)); }}>
+        <button className={`${ROW} justify-center text-head text-up`} onClick={() => { haptic(); HOME_CARDS.forEach((c) => setHomeCard(c.id, null)); }}>
           Reset to defaults
         </button>
       </Group>
@@ -201,7 +194,7 @@ function Panels() {
         </Group>
       ))}
       <Group>
-        <button className={`${ROW} justify-center text-[14px] text-up`} onClick={() => { haptic(); PANELS.forEach((x) => setPanel(x.id, null)); }}>
+        <button className={`${ROW} justify-center text-head text-up`} onClick={() => { haptic(); PANELS.forEach((x) => setPanel(x.id, null)); }}>
           Reset to defaults
         </button>
       </Group>
@@ -298,12 +291,12 @@ export default function Settings() {
         <div className="safe-top shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 pb-2 border-b border-edge bg-panel">
           <div className="justify-self-start">
             {sub && (
-              <button onClick={back} className="flex items-center gap-0.5 min-h-10 pl-1 pr-3 rounded-lg text-[14px] text-up hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
+              <button onClick={back} className="flex items-center gap-0.5 min-h-10 pl-1 pr-3 rounded-lg text-head text-up hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
                 <ChevronLeft size={20} aria-hidden /> Settings
               </button>
             )}
           </div>
-          <h2 id="settings-title" ref={heading} tabIndex={-1} className="text-[16px] font-bold text-txt outline-none truncate">{TITLES[page]}</h2>
+          <h2 id="settings-title" ref={heading} tabIndex={-1} className="text-head font-bold text-txt outline-none truncate">{TITLES[page]}</h2>
           <button onClick={() => close()} aria-label="Close settings"
                   className="justify-self-end w-10 h-10 rounded-full flex items-center justify-center text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
             <X size={20} aria-hidden />

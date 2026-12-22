@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
 import type { RiskReport } from "./RiskRating";
+import { haptic, navigate } from "@/lib/bus";
+import { Empty, Sheet, SheetActions } from "./ui";
 
 // IRS limits for 2026 (IR-2025-111, Nov 13 2025). Update each November.
 const LIMIT_YEAR = 2026;
@@ -20,14 +22,12 @@ interface Contribution {
 }
 interface Holding { kind: string; symbol: string; display: string; value: number | null; label: string }
 
-function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Card({ icon, title, action, children }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="panel p-4 flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-xs font-bold text-txt">
-        <span className="text-amber">{icon}</span>{title}
-      </div>
-      {children}
-    </div>
+    <section className="panel">
+      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3>{action}</div>
+      <div className="p-4 flex flex-col gap-3">{children}</div>
+    </section>
   );
 }
 
@@ -51,6 +51,7 @@ export default function WealthChecks() {
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [spend, setSpend] = useState<number | null>(null);
   const [spendDraft, setSpendDraft] = useState("");
+  const [editSpend, setEditSpend] = useState(false);
   const age = useAge();
 
   const load = () => {
@@ -70,6 +71,8 @@ export default function WealthChecks() {
   const saveSpend = async () => {
     const v = parseFloat(spendDraft.replace(/[$,]/g, ""));
     await api.put("/api/settings", { monthly_expenses: isNaN(v) ? null : v });
+    setEditSpend(false);
+    haptic();
     load();
   };
 
@@ -99,10 +102,10 @@ export default function WealthChecks() {
     .sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-      <Card icon={<Gift size={14} />} title="Free money check">
+    <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
+      <Card icon={<Gift size={14} />} title="Employer match">
         {k401s.length === 0 ? (
-          <p className="text-[11px] text-dim">Mark a Savings Plan entry as a 401(k) to check your employer match.</p>
+          <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>Add your 401(k) to the Savings plan to see if you get the full employer match.</Empty>
         ) : (
           <>
             <ul className="space-y-2">
@@ -110,7 +113,7 @@ export default function WealthChecks() {
                 const max = r.monthly_match_max;
                 const full = max != null && r.monthly_match >= max - 0.5;
                 return (
-                  <li key={r.id} className="text-xs">
+                  <li key={r.id} className="text-note">
                     <div className="flex justify-between">
                       <span className="text-txt font-bold">{r.account}</span>
                       <span className="tabular-nums text-dim">
@@ -120,13 +123,13 @@ export default function WealthChecks() {
                     {max != null ? (
                       <>
                         <Bar pct={(r.monthly_match / max) * 100} color={full ? "var(--color-cyan)" : "var(--color-amber)"} />
-                        <div className={`text-[10px] mt-0.5 ${full ? "text-cyan" : "text-amber"}`}>
+                        <div className={`text-caption mt-0.5 ${full ? "text-cyan" : "text-amber"}`}>
                           {full ? "✓ Getting the full match" : `Leaving ${fmtUsd((max - r.monthly_match) * 12)}/yr of free match unclaimed`}
                         </div>
                       </>
                     ) : (
-                      <div className="text-[10px] text-faint">
-                        Add the <span className="text-dim">max match</span> to this entry in the Savings Plan to check you&apos;re getting all of it.
+                      <div className="text-note text-dim">
+                        Add the <span className="text-dim">max match</span> to this entry in the Savings plan to check you&apos;re getting all of it.
                       </div>
                     )}
                   </li>
@@ -134,7 +137,7 @@ export default function WealthChecks() {
               })}
             </ul>
             {leftOnTable > 0 && (
-              <p className="text-[11px] text-amber">
+              <p className="text-caption text-amber">
                 {fmtUsd(leftOnTable)} a year of match is unclaimed. An employer match is an instant 50–100% return.
               </p>
             )}
@@ -144,68 +147,56 @@ export default function WealthChecks() {
 
       <Card icon={<Landmark size={14} />} title={`${LIMIT_YEAR} contribution limits`}>
         {[
-          { name: "401(k), all plans combined", pace: k401Pace, limit: k401Limit, note: "Your contributions only; the match doesn't count." },
-          { name: "IRA (Roth + traditional)", pace: iraPace, limit: iraLimit, note: "Roth IRA has income limits ($153k–$168k single for 2026)." },
+          { name: "401(k)", pace: k401Pace, limit: k401Limit, note: "The match doesn't count toward this." },
+          { name: "IRA", pace: iraPace, limit: iraLimit, note: "Roth contributions phase out from $153k to $168k of income if you file single." },
         ].map((l) => {
           const room = l.limit - l.pace;
           return (
-            <div key={l.name} className="text-xs">
-              <div className="flex justify-between mb-0.5">
-                <span className="text-txt font-bold">{l.name}</span>
+            <div key={l.name} className="text-body">
+              <div className="flex justify-between gap-2 mb-1.5">
+                <span className="text-txt font-semibold">{l.name}</span>
                 <span className="tabular-nums text-dim">{fmtUsd(l.pace)} of {fmtUsd(l.limit)}/yr</span>
               </div>
               <Bar pct={(l.pace / l.limit) * 100} color={room <= 0 ? "var(--color-cyan)" : "var(--color-up)"} />
-              <div className="text-[10px] mt-0.5 text-faint">
+              <div className="text-note mt-1.5 text-dim">
                 {room <= 0
                   ? <span className="text-cyan">✓ On pace to max it out{room < 0 ? ` (over by ${fmtUsd(-room)}, so check with your plan)` : ""}</span>
-                  : <>{fmtUsd(room)} of tax-advantaged room left: +{fmtUsd(room / 12)}/mo to max it. {l.note}</>}
+                  : <>{fmtUsd(room)} of room left. {fmtUsd(room / 12)} more a month would fill it. {l.note}</>}
               </div>
             </div>
           );
         })}
-        <p className="text-[9px] text-faint">Pace = your Savings Plan × 12. IRS limits for {LIMIT_YEAR}, adjusted for your age ({age}).</p>
+        <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
-      <Card icon={<LifeBuoy size={14} />} title="Emergency fund">
-        <div className="flex items-end gap-2 flex-wrap max-sm:flex-nowrap">
-          <label className="field-wrap max-sm:flex-1">
-            <span className="field-label">What you spend in a month</span>
-            <span className="relative block">
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-faint text-sm">$</span>
-              <input className="field !w-32 max-sm:!w-full !pl-5 !py-1 sm:!text-sm tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
-                     value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)}
-                     onKeyDown={(e) => { if (e.key === "Enter") saveSpend(); }} />
-            </span>
-          </label>
-          <button className="btn !py-1" onClick={saveSpend}>Save</button>
-        </div>
+      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
         {months != null ? (
           <>
             <div className="flex items-baseline gap-2">
               <span className="font-display text-[34px] leading-none text-txt">{months.toFixed(1)}</span>
-              <span className="text-xs text-dim">months covered by {fmtUsd(cash)} in cash</span>
+              <span className="text-note text-dim">months covered by {fmtUsd(cash)} in cash</span>
             </div>
             <div className="relative">
               <Bar pct={(months / 6) * 100} color={months >= 3 ? "var(--color-cyan)" : "var(--color-amber)"} />
               <div className="absolute top-0 h-2 w-px bg-txt/60" style={{ left: "50%" }} title="3 months" />
             </div>
-            <div className="flex justify-between text-[9px] text-faint -mt-2">
+            <div className="flex justify-between text-caption text-faint -mt-2">
               <span>0</span><span>3 mo</span><span>6 mo</span>
             </div>
-            <p className="text-[11px] text-dim">
+            <p className="text-note text-dim">
               {months >= 6 ? "Fully covered: a job loss or emergency won't force you to sell investments at a bad time."
                 : months >= 3 ? `Solid cushion. ${fmtUsd(spend! * 6 - cash)} more gets you to 6 months.`
                 : `${fmtUsd(spend! * 3 - cash)} more gets you to 3 months, so you're not forced to sell in a crash.`}
             </p>
           </>
         ) : (
-          <p className="text-[11px] text-dim">Enter a rough monthly spend to see how many months your cash covers. It also sharpens the risk rating.</p>
+          <Empty action={{ label: "Set monthly spending", onClick: () => setEditSpend(true) }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
         )}
       </Card>
 
       <Card icon={<CalendarX2 size={14} />} title="Option expirations">
         {options.length === 0 ? (
-          <p className="text-[11px] text-dim">No options tracked. Add them in Net Worth (type: option).</p>
+          <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Options you hold show up here with the days they have left.</Empty>
         ) : (
           <>
             <ul className="divide-y divide-edge">
@@ -213,24 +204,38 @@ export default function WealthChecks() {
                 const urgent = o.days != null && o.days < 120;
                 const soon = o.days != null && o.days < 365;
                 return (
-                  <li key={o.symbol} className="flex items-center gap-2 py-1.5 text-xs">
-                    <span className="text-txt font-bold">{o.display}</span>
-                    <span className="text-faint text-[10px]">{o.label}</span>
-                    <span className="ml-auto tabular-nums text-dim">{o.value != null ? fmtUsd(o.value) : "—"}</span>
-                    <span className={`tabular-nums text-[11px] w-24 text-right font-bold ${urgent ? "text-down" : soon ? "text-amber" : "text-cyan"}`}>
+                  <li key={o.symbol} className="flex items-center gap-3 py-2 text-body">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-txt font-semibold">{o.display}</span>
+                      <span className="block truncate text-note text-dim">{o.label}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-dim">{o.value != null ? fmtUsd(o.value) : "—"}</span>
+                    <span className={`shrink-0 tabular-nums text-note min-w-16 text-right font-semibold ${urgent ? "text-down" : soon ? "text-amber" : "text-cyan"}`}>
                       {o.days != null ? (o.days < 0 ? "expired" : `${o.days} days`) : "—"}
                     </span>
                   </li>
                 );
               })}
             </ul>
-            <p className="text-[10px] text-faint">
-              Time decay (theta) speeds up in the last few months, so a contract loses value faster the closer it gets to expiry.
-              Amber is under a year, red under 4 months.
+            <p className="text-note text-dim">
+              Options lose value faster in their last few months.
             </p>
           </>
         )}
       </Card>
+
+      {editSpend && (
+        <Sheet title="What you spend in a month" onClose={() => setEditSpend(false)}>
+          <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); saveSpend(); }}>
+            <label className="field-wrap"><span className="field-label">Monthly spending ($)</span>
+              <input autoFocus className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
+                     value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)} />
+            </label>
+            <p className="text-note text-dim leading-snug">A rough number is fine. Your risk rating uses it too.</p>
+            <SheetActions submit="Save" />
+          </form>
+        </Sheet>
+      )}
     </div>
   );
 }

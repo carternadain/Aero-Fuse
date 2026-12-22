@@ -1,10 +1,11 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X, ListOrdered } from "lucide-react";
 import type { Trade } from "@/lib/types";
-import { api, fmtPnl, fmtPrice, timeAgo } from "@/lib/api";
+import { ago, api, fmtPnl, fmtPrice, sentence } from "@/lib/api";
 import { askConfirm } from "./DialogHost";
+import { Empty, Seg, Sheet, SheetActions, Toggle } from "./ui";
 
 const SOURCES = ["both", "neurowave", "kryptonite", "manual"];
 
@@ -43,9 +44,9 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   };
 
   const submit = async () => {
-    if (isNaN(entry) || isNaN(sl)) { setErr("Entry and SL are required"); return; }
+    if (isNaN(entry) || isNaN(sl)) { setErr("Enter an entry and a stop."); return; }
     if (rr !== null && rr < 2) {
-      if (!(await askConfirm(`RR is ${rr} — below your 2:1 minimum. Take it anyway?`, false))) return;
+      if (!(await askConfirm(`This trade pays ${rr} to 1, below your 2 to 1 minimum. Take it anyway?`, false, "Take it"))) return;
     }
     try {
       await api.post("/api/trades", {
@@ -66,70 +67,56 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   };
 
   return (
-    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
-      <div className="panel w-full max-w-lg p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <h3 className="panel-title">New Trade</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <Sheet title="Log a trade" onClose={onCancel} wide>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <label className="field-wrap"><span className="field-label">Asset</span>
             <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => set("asset", e.target.value.toUpperCase())} />
           </label>
           <label className="field-wrap"><span className="field-label">Direction</span>
             <select className="field" value={f.direction} onChange={(e) => set("direction", e.target.value)}>
-              <option value="long">LONG</option><option value="short">SHORT</option>
+              <option value="long">Long</option><option value="short">Short</option>
             </select>
           </label>
           <label className="field-wrap"><span className="field-label">Source</span>
             <select className="field" value={f.signal_source} onChange={(e) => set("signal_source", e.target.value)}>
-              {SOURCES.map((s) => <option key={s} value={s}>{s.toUpperCase()}</option>)}
+              {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
             </select>
           </label>
           <label className="field-wrap"><span className="field-label">Risk %</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.risk_pct} onChange={(e) => set("risk_pct", e.target.value)} />
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="field-wrap"><span className="field-label">Entry *</span>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="field-wrap"><span className="field-label">Entry</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.entry} onChange={(e) => set("entry", e.target.value)} />
           </label>
-          <label className="field-wrap"><span className="field-label">Stop Loss *</span>
+          <label className="field-wrap"><span className="field-label">Stop loss</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.sl} onChange={(e) => set("sl", e.target.value)} />
           </label>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
-          <label className="field-wrap"><span className="field-label">TP1 (1.618)</span>
+        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
+          <label className="field-wrap"><span className="field-label">Target 1</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.tp1} onChange={(e) => set("tp1", e.target.value)} />
           </label>
-          <label className="field-wrap"><span className="field-label">TP2 (2.618)</span>
+          <label className="field-wrap"><span className="field-label">Target 2</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.tp2} onChange={(e) => set("tp2", e.target.value)} />
           </label>
-          <label className="field-wrap"><span className="field-label">TP3 (3.618)</span>
+          <label className="field-wrap"><span className="field-label">Target 3</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.tp3} onChange={(e) => set("tp3", e.target.value)} />
           </label>
-          <button className="btn max-sm:self-end" title="Auto-fill fib extensions from entry/SL" onClick={autoFib}>FIB</button>
+          <button type="button" className="btn self-end sm:h-10" onClick={autoFib} disabled={isNaN(entry) || isNaN(sl)} title="Work out three targets from your entry and stop">Fill targets</button>
         </div>
-        <div className="flex gap-4 text-[11px] text-dim">
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={f.liquidity_sweep} onChange={(e) => set("liquidity_sweep", e.target.checked)} />
-            Liquidity sweep ✓
-          </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={f.htf_aligned} onChange={(e) => set("htf_aligned", e.target.checked)} />
-            HTF aligned ✓
-          </label>
-          {rr !== null && (
-            <span className={`ml-auto font-bold ${rr >= 2 ? "text-up" : "text-down"}`}>RR {rr}:1</span>
-          )}
+        <div className="grid sm:grid-cols-2 gap-x-6">
+          <Toggle label="Liquidity sweep" checked={f.liquidity_sweep} onChange={(v) => set("liquidity_sweep", v)} />
+          <Toggle label="Bigger trend agrees" checked={f.htf_aligned} onChange={(v) => set("htf_aligned", v)} />
         </div>
         <label className="field-wrap"><span className="field-label">Notes</span>
           <textarea className="field" rows={2} autoComplete="off" enterKeyHint="done" placeholder="Setup description" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
         </label>
-        {err && <p className="text-[11px] text-down">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit}>Log Trade</button>
-        </div>
-      </div>
-    </div>
+        <SheetActions error={err} submit="Log trade" />
+      </form>
+    </Sheet>
   );
 }
 
@@ -145,7 +132,7 @@ function CloseDialog({ trade, onDone, onCancel }: { trade: Trade; onDone: () => 
 
   const submit = async () => {
     const p = parseFloat(price);
-    if (isNaN(p)) { setErr("Price required"); return; }
+    if (isNaN(p)) { setErr("Enter a price."); return; }
     try {
       if (mode === "close") {
         await api.post(`/api/trades/${trade.id}/close`, { exit_price: p, notes });
@@ -157,38 +144,57 @@ function CloseDialog({ trade, onDone, onCancel }: { trade: Trade; onDone: () => 
   };
 
   return (
-    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
-      <div className="panel w-full max-w-sm p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <h3 className="panel-title">#{trade.id} {trade.asset} {trade.direction.toUpperCase()}</h3>
-        <div className="flex gap-2">
-          <button className={`btn flex-1 ${mode === "close" ? "btn-primary" : ""}`} onClick={() => setMode("close")}>Full Close</button>
-          <button className={`btn flex-1 ${mode === "partial" ? "btn-primary" : ""}`} onClick={() => setMode("partial")}>Partial</button>
-        </div>
-        <label className="field-wrap"><span className="field-label">Exit price *</span>
+    <Sheet title={`Close ${trade.asset} ${trade.direction}`} onClose={onCancel}>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Seg label="How much" value={mode} onChange={setMode} options={[["close", "All of it"], ["partial", "Part of it"]]} />
+        <label className="field-wrap"><span className="field-label">Exit price</span>
           <input className="field" inputMode="decimal" enterKeyHint="next" value={price} onChange={(e) => setPrice(e.target.value)} />
         </label>
         {mode === "partial" && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="field-wrap"><span className="field-label">% closed</span>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="field-wrap"><span className="field-label">Percent sold</span>
               <input className="field" inputMode="decimal" enterKeyHint="done" value={pct} onChange={(e) => setPct(e.target.value)} />
             </label>
             <label className="field-wrap"><span className="field-label">Level</span>
               <select className="field" value={level} onChange={(e) => setLevel(e.target.value)}>
-                {["TP1", "TP2", "TP3", "manual"].map((l) => <option key={l}>{l}</option>)}
+                {["TP1", "TP2", "TP3", "manual"].map((l) => <option key={l} value={l}>{l === "manual" ? "Other" : l.replace("TP", "Target ")}</option>)}
               </select>
             </label>
           </div>
         )}
         {mode === "close" && (
           <label className="field-wrap"><span className="field-label">Notes</span>
-            <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+            <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         )}
-        {err && <p className="text-[11px] text-down">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit}>{mode === "close" ? "Close Trade" : "Log Partial"}</button>
-        </div>
+        <SheetActions error={err} submit={mode === "close" ? "Close trade" : "Save"} />
+      </form>
+    </Sheet>
+  );
+}
+
+// ── What a row opens to ─────────────────────────────────
+
+function Details({ t, onClose, onDelete }: { t: Trade; onClose: () => void; onDelete: () => void }) {
+  const facts: [string, string][] = [
+    ["Stop", fmtPrice(t.sl)], ["Target 1", fmtPrice(t.tp1)], ["Target 2", fmtPrice(t.tp2)], ["Target 3", fmtPrice(t.tp3)],
+    ["Risk", `${t.risk_pct}%`], ["Trend agrees", t.htf_aligned ? "Yes" : "No"], ["Opened", ago(t.opened_at)],
+    ...(t.exit_price != null ? [["Exit", fmtPrice(t.exit_price)] as [string, string]] : []),
+  ];
+  return (
+    <div className="bg-panel2/50 px-4 py-3 space-y-3 text-note">
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2">
+        {facts.filter(([, v]) => v !== "—").map(([k, v]) => (
+          <div key={k}><dt className="text-faint">{k}</dt><dd className="text-body text-txt tabular-nums">{v}</dd></div>
+        ))}
+      </dl>
+      {t.partials.length > 0 && (
+        <p className="text-dim">Took off {t.partials.map((p) => `${p.pct}% at ${fmtPrice(p.price)}${p.level ? ` (${p.level})` : ""}`).join(", ")}.</p>
+      )}
+      {t.notes && <p className="text-dim">{t.notes}</p>}
+      <div className="sm:hidden flex gap-2">
+        {t.status !== "closed" && <button className="btn" onClick={onClose}><X size={14} />Close trade</button>}
+        <button className="btn btn-quiet-danger" onClick={onDelete}><Trash2 size={14} />Delete</button>
       </div>
     </div>
   );
@@ -212,142 +218,139 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
   );
 
   const del = async (id: number) => {
-    if (!(await askConfirm(`Delete trade #${id}? This can't be undone.`))) return;
+    if (!(await askConfirm("Delete this trade? This can't be undone."))) return;
     await api.del(`/api/trades/${id}`);
     onChanged();
   };
 
   return (
-    <section className="panel flex flex-col max-h-[640px]">
+    <section className="panel flex flex-col sm:max-h-[640px]">
       <div className="panel-head">
-        <span className="text-[11px] text-dim">Open and closed trades</span>
-        <div className="flex items-center gap-2">
-          <select aria-label="Filter by status" className="field !w-auto !py-1 sm:text-[10px]" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
-            <option value="">ALL</option><option value="open">OPEN</option><option value="closed">CLOSED</option>
+        <span className="panel-title"><ListOrdered size={14} />Trades</span>
+        <div className="flex items-center gap-2 max-sm:w-full">
+          <select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
+            <option value="">All trades</option><option value="open">Open</option><option value="closed">Closed</option>
           </select>
-          <select aria-label="Filter by asset" className="field !w-auto !py-1 sm:text-[10px]" value={filter.asset} onChange={(e) => setFilter({ ...filter, asset: e.target.value })}>
-            <option value="">ASSET</option>
+          <select aria-label="Filter by asset" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.asset} onChange={(e) => setFilter({ ...filter, asset: e.target.value })}>
+            <option value="">All assets</option>
             {assets.map((a) => <option key={a}>{a}</option>)}
           </select>
-          <select aria-label="Filter by signal source" className="field !w-auto !py-1 sm:text-[10px] hidden sm:block" value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
-            <option value="">SOURCE</option>
-            {SOURCES.map((s) => <option key={s} value={s}>{s.toUpperCase()}</option>)}
+          <select aria-label="Filter by signal source" className="field !w-auto min-h-9 hidden sm:block" value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
+            <option value="">All sources</option>
+            {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
           </select>
-          <button className="btn btn-primary !py-1" onClick={() => setShowForm(true)}>
-            <Plus size={12} strokeWidth={3} />Trade
-          </button>
+          <button className="btn btn-primary btn-icon shrink-0" onClick={() => setShowForm(true)} aria-label="Log a trade"><Plus size={16} /></button>
         </div>
       </div>
 
-      <div className="overflow-auto">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-panel2 text-[9px] uppercase tracking-widest text-dim">
+      {filtered.length === 0 ? (
+        trades.length ? <Empty>No trades match these filters.</Empty>
+          : <Empty action={{ label: "Log a trade", onClick: () => setShowForm(true) }}>No trades yet. Log one, or let a signal open it.</Empty>
+      ) : (
+      <>
+      {/* Phones: two-line rows that open for the details */}
+      <ul className="sm:hidden divide-y divide-edge">
+        {filtered.map((t) => (
+          <li key={t.id}>
+            <button aria-expanded={expanded === t.id} onClick={() => setExpanded(expanded === t.id ? null : t.id)}
+                    className="w-full min-h-[64px] flex items-center gap-3 px-4 py-2.5 text-left active:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+              <span className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${t.direction === "long" ? "bg-up/15 text-up" : "bg-down/15 text-down"}`}>
+                {t.direction === "long" ? <ArrowUpRight size={18} aria-hidden /> : <ArrowDownRight size={18} aria-hidden />}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-head font-semibold text-txt">{t.asset} <span className="font-normal text-dim">{t.direction}</span></span>
+                <span className="block text-note text-dim tabular-nums truncate">In at {fmtPrice(t.entry)}{t.rr != null && ` · ${t.rr} to 1`}</span>
+              </span>
+              <span className="shrink-0 text-right tabular-nums">
+                <span className={`block text-head font-semibold ${(t.pnl_pct ?? 0) > 0 ? "text-up" : (t.pnl_pct ?? 0) < 0 ? "text-down" : "text-dim"}`}>
+                  {t.pnl_pct != null ? fmtPnl(t.pnl_pct) : sentence(t.status)}
+                </span>
+                <span className="block text-note text-dim">{t.pnl_pct != null ? sentence(t.status) : ago(t.opened_at)}</span>
+              </span>
+            </button>
+            {expanded === t.id && <Details t={t} onClose={() => setClosing(t)} onDelete={() => del(t.id)} />}
+          </li>
+        ))}
+      </ul>
+      <div className="hidden sm:block overflow-auto">
+        <table className="w-full text-note">
+          <thead className="sticky top-0 bg-panel2 text-caption text-dim">
             <tr>
-              <th className="px-2 py-2 text-left hidden sm:table-cell">#</th>
-              <th className="px-2 py-2 text-left">Asset</th>
-              <th className="px-2 py-2 text-left">Dir</th>
-              <th className="px-2 py-2 text-right">Entry</th>
-              <th className="px-2 py-2 text-right hidden md:table-cell">SL</th>
-              <th className="px-2 py-2 text-right hidden md:table-cell">TP1</th>
-              <th className="px-2 py-2 text-right">RR</th>
-              <th className="px-2 py-2 text-left hidden sm:table-cell">Source</th>
-              <th className="px-2 py-2 text-right">P&L</th>
-              <th className="px-2 py-2 text-left">Status</th>
-              <th className="px-2 py-2 hidden sm:table-cell"><span className="sr-only">Actions</span></th>
+              <th className="px-3 py-2.5 text-left hidden sm:table-cell">#</th>
+              <th className="px-3 py-2.5 text-left">Asset</th>
+              <th className="px-3 py-2.5 text-left">Side</th>
+              <th className="px-3 py-2.5 text-right">Entry</th>
+              <th className="px-3 py-2.5 text-right hidden md:table-cell">Stop</th>
+              <th className="px-3 py-2.5 text-right hidden md:table-cell">Target</th>
+              <th className="px-3 py-2.5 text-right">Reward</th>
+              <th className="px-3 py-2.5 text-left hidden sm:table-cell">Source</th>
+              <th className="px-3 py-2.5 text-right">P&L</th>
+              <th className="px-3 py-2.5 text-left">Status</th>
+              <th className="px-3 py-2.5 hidden sm:table-cell"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 && (
-              <tr><td colSpan={11} className="px-3 py-6 text-center text-dim">No trades yet — hit + TRADE or send a signal.</td></tr>
-            )}
             {filtered.map((t) => (
               <Fragment key={t.id}>
                 <tr
                   className="border-t border-edge hover:bg-panel2 cursor-pointer"
                   onClick={() => setExpanded(expanded === t.id ? null : t.id)}
                 >
-                  <td className="px-2 py-2 text-faint hidden sm:table-cell">{t.id}</td>
-                  <td className="px-2 py-2 font-bold text-cyan">{t.asset}</td>
-                  <td className={`px-2 py-2 font-bold ${t.direction === "long" ? "text-up" : "text-down"}`}>
+                  <td className="px-3 py-2.5 text-faint hidden sm:table-cell">{t.id}</td>
+                  <td className="px-3 py-2.5 font-semibold text-txt">{t.asset}</td>
+                  <td className={`px-3 py-2.5 font-bold ${t.direction === "long" ? "text-up" : "text-down"}`}>
                     <span className="inline-flex items-center gap-0.5">
                       {t.direction === "long"
                         ? <ArrowUpRight size={13} strokeWidth={2.5} />
                         : <ArrowDownRight size={13} strokeWidth={2.5} />}
-                      {t.direction === "long" ? "L" : "S"}
+                      {t.direction === "long" ? "Long" : "Short"}
                     </span>
                   </td>
-                  <td className="px-2 py-2 text-right tabular-nums">{fmtPrice(t.entry)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums text-down hidden md:table-cell">{fmtPrice(t.sl)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums text-up hidden md:table-cell">{fmtPrice(t.tp1)}</td>
-                  <td className={`px-2 py-2 text-right font-bold ${t.rr != null && t.rr >= 2 ? "text-up" : "text-amber"}`}>
-                    {t.rr != null ? `${t.rr}` : "—"}
+                  <td className="px-3 py-2.5 text-right tabular-nums">{fmtPrice(t.entry)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-dim hidden md:table-cell">{fmtPrice(t.sl)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-dim hidden md:table-cell">{fmtPrice(t.tp1)}</td>
+                  <td className={`px-3 py-2.5 text-right tabular-nums ${t.rr != null && t.rr >= 2 ? "text-txt" : "text-amber"}`}>
+                    {t.rr != null ? `${t.rr} to 1` : "—"}
                   </td>
-                  <td className="px-2 py-2 hidden sm:table-cell">
-                    <span className={`inline-flex items-center gap-1 ${t.signal_source === "both" ? "text-amber" : "text-dim"}`}>
-                      {t.signal_source.toUpperCase()}
+                  <td className="px-3 py-2.5 hidden sm:table-cell">
+                    <span className={`inline-flex items-center gap-1 ${"text-dim"}`}>
+                      {sentence(t.signal_source)}
                       {t.liquidity_sweep ? <Droplets size={11} className="text-cyan" /> : null}
                     </span>
                   </td>
-                  <td className={`px-2 py-2 text-right font-bold tabular-nums ${
+                  <td className={`px-3 py-2.5 text-right font-bold tabular-nums ${
                     (t.pnl_pct ?? 0) > 0 ? "text-up" : (t.pnl_pct ?? 0) < 0 ? "text-down" : "text-dim"
                   }`}>
                     {fmtPnl(t.pnl_pct)}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-2.5">
                     <span className={
                       t.status === "open" ? "text-cyan" : t.status === "partial" ? "text-amber" : "text-dim"
                     }>
-                      {t.status.toUpperCase()}
+                      {sentence(t.status)}
                     </span>
                   </td>
-                  <td className="px-2 py-2 text-right whitespace-nowrap hidden sm:table-cell" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap hidden sm:table-cell" onClick={(e) => e.stopPropagation()}>
                     {t.status !== "closed" && (
-                      <button className="btn !py-1 !px-2 mr-1" title="Close / partial" onClick={() => setClosing(t)}>
-                        <X size={11} />
+                      <button className="btn btn-icon mr-1" title="Close or take some off" aria-label={`Close ${t.asset} trade`} onClick={() => setClosing(t)}>
+                        <X size={14} />
                       </button>
                     )}
-                    <button className="btn !py-1 !px-2 hover:!text-down hover:!border-down" title="Delete" onClick={() => del(t.id)}>
-                      <Trash2 size={11} />
+                    <button className="btn btn-icon" title="Delete" aria-label={`Delete ${t.asset} trade`} onClick={() => del(t.id)}>
+                      <Trash2 size={14} />
                     </button>
                   </td>
                 </tr>
                 {expanded === t.id && (
-                  <tr className="bg-panel2 border-t border-edge">
-                    <td colSpan={11} className="px-4 py-3 text-[11px] text-dim space-y-1">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <span>TP2: <span className="text-txt">{fmtPrice(t.tp2)}</span></span>
-                        <span>TP3: <span className="text-txt">{fmtPrice(t.tp3)}</span></span>
-                        <span>Risk: <span className="text-txt">{t.risk_pct}%</span></span>
-                        <span>HTF: <span className="text-txt">{t.htf_aligned ? "✓ aligned" : "✗"}</span></span>
-                        <span>Opened: <span className="text-txt">{timeAgo(t.opened_at)} ago</span></span>
-                        {t.exit_price != null && <span>Exit: <span className="text-txt">{fmtPrice(t.exit_price)}</span></span>}
-                      </div>
-                      {t.partials.length > 0 && (
-                        <div className="pt-1">
-                          Partials:{" "}
-                          {t.partials.map((p) => (
-                            <span key={p.id} className="mr-3 text-amber">
-                              {p.pct}% @ {fmtPrice(p.price)} ({p.level})
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      {t.notes && <div className="pt-1 italic">“{t.notes}”</div>}
-                      {/* Phones: the row's action buttons don't fit as a column, so they live here */}
-                      <div className="sm:hidden flex gap-2 pt-2">
-                        {t.status !== "closed" && (
-                          <button className="btn" onClick={() => setClosing(t)}><X size={12} />Close / partial</button>
-                        )}
-                        <button className="btn hover:!text-down hover:!border-down" onClick={() => del(t.id)}><Trash2 size={12} />Delete #{t.id}</button>
-                      </div>
-                    </td>
-                  </tr>
+                  <tr className="border-t border-edge"><td colSpan={11} className="p-0"><Details t={t} onClose={() => setClosing(t)} onDelete={() => del(t.id)} /></td></tr>
                 )}
               </Fragment>
             ))}
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {showForm && <TradeForm onDone={() => { setShowForm(false); onChanged(); }} onCancel={() => setShowForm(false)} />}
       {closing && <CloseDialog trade={closing} onDone={() => { setClosing(null); onChanged(); }} onCancel={() => setClosing(null)} />}

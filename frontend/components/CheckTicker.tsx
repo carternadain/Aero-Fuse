@@ -1,17 +1,18 @@
 "use client";
 
+import Glide from "./Glide";
 import InfoTip from "./InfoTip";
 import LeapChecker from "./LeapChecker";
 import Skeleton from "./Skeleton";
 import StarButton from "./StarButton";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ChevronDown, RefreshCw, Search } from "lucide-react";
-import { Area, ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { Search } from "lucide-react";
+import { ComposedChart, Line, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import type { Zone, ZoneChartRange, ZoneChartResponse, ZoneHolding, ZoneHorizon, ZonesResponse } from "@/lib/types";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { haptic, openAlerts, openTicker } from "@/lib/bus";
 import type { Why } from "./TickerSheet";
-import Glide from "./Glide";
+import { Disclosure, Empty, RefreshButton, Seg } from "./ui";
 
 export type Kind = "stock" | "crypto";
 export interface Sel { kind: Kind; symbol: string }
@@ -30,6 +31,7 @@ export const RISK_BUY = 30;
 export const RISK_SELL = 70;
 
 export const HORIZON_KEY = "buyzones:horizon";
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const HORIZONS: { key: ZoneHorizon; label: string }[] = [
   { key: "long", label: "Long term" },
   { key: "mid", label: "Mid" },
@@ -60,7 +62,7 @@ const fmtDate = (d: string) => { const [y, m, day] = d.split("-").map(Number); r
 const fmtMonYr = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ’${d.slice(2, 4)}`;
 
 type ChartPoint = ZoneChartResponse["points"][number];
-const CHART_TOP = 8;   // px, chart top margin
+const CHART_TOP = 24;   // px, chart top margin
 const AXIS_H = 22;     // px, x-axis band; the overlay plot box sits between these two
 
 export function zoneOf(risk: number | null | undefined): Zone | null {
@@ -71,15 +73,15 @@ export function zoneOf(risk: number | null | undefined): Zone | null {
 function Cell({ k, v, note }: { k: string; v: React.ReactNode; note: string }) {
   return (
     <div className="rounded-lg bg-panel2/60 px-2.5 py-2 min-w-0">
-      <div className="text-[10px] text-faint truncate">{k}</div>
-      <div className="font-bold tabular-nums text-txt text-[13px] truncate">{v}</div>
-      <div className="text-[10px] text-faint leading-snug mt-0.5">{note}</div>
+      <div className="text-note text-dim truncate">{k}</div>
+      <div className="font-bold tabular-nums text-txt text-body truncate">{v}</div>
+      <div className="text-caption text-faint leading-snug mt-0.5">{note}</div>
     </div>
   );
 }
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[10px] font-bold tracking-widest text-faint uppercase">{children}</div>
+  <div className="text-note font-semibold text-dim">{children}</div>
 );
 
 /** Apple Stocks-style risk line (0 to 100), coloured along its length by zone, with a scrub readout. */
@@ -177,10 +179,10 @@ function ZoneChart({ chart, range, dim }: { chart: ZoneChartResponse; range: Zon
         {/* Zone bands behind the line */}
         <div className="absolute inset-x-0 pointer-events-none" style={{ top: CHART_TOP, bottom: AXIS_H }} aria-hidden>
           <div className="absolute inset-x-0 top-0 flex items-end justify-start bg-down/[0.06]" style={{ height: `${100 - RISK_SELL}%` }}>
-            <span className="hidden sm:block relative z-10 ml-1 mb-1 rounded bg-panel/85 px-1.5 py-0.5 text-[10px] leading-none text-faint tabular-nums">Sell {RISK_SELL}</span>
+            <span className="hidden sm:block relative z-10 ml-1 mb-1 rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-faint tabular-nums">Sell {RISK_SELL}</span>
           </div>
           <div className="absolute inset-x-0 bottom-0 flex items-start justify-start bg-up/[0.06]" style={{ height: `${RISK_BUY}%` }}>
-            <span className="hidden sm:block relative z-10 ml-1 mt-1 rounded bg-panel/85 px-1.5 py-0.5 text-[10px] leading-none text-faint tabular-nums">Buy {RISK_BUY}</span>
+            <span className="hidden sm:block relative z-10 ml-1 mt-1 rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-faint tabular-nums">Buy {RISK_BUY}</span>
           </div>
         </div>
 
@@ -206,7 +208,7 @@ function ZoneChart({ chart, range, dim }: { chart: ZoneChartResponse; range: Zon
               <>
                 <span className="absolute w-1.5 h-1.5 -ml-[3px] -mt-[3px] rounded-full bg-dim ring-2 ring-panel" style={{ left: `${xPct(peakIdx)}%`, top: `${yPct(peak.risk)}%` }} />
                 <span
-                  className={`absolute whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-[10px] leading-none text-dim tabular-nums ${yPct(peak.risk) < 14 ? "mt-2" : "-translate-y-[calc(100%+6px)]"}`}
+                  className={`absolute whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-dim tabular-nums -translate-y-[calc(100%+6px)]`}
                   style={{ ...labelPos(peakIdx), top: `${yPct(peak.risk)}%` }}
                 >
                   Peak {fmtRisk(peak.risk)} · {fmtMonYr(peak.date)}
@@ -226,7 +228,7 @@ function ZoneChart({ chart, range, dim }: { chart: ZoneChartResponse; range: Zon
 
         {/* Scrub readout: floats over the plot on the side away from the cursor, so nothing reflows */}
         {sp && sz && idx != null && (
-          <div className={`absolute top-1.5 z-10 pointer-events-none rounded-lg bg-panel/90 px-2 py-1 text-[12px] leading-tight tabular-nums ${xPct(idx) < 50 ? "right-1.5 text-right" : "left-1.5"}`} aria-hidden>
+          <div className={`absolute top-1.5 z-10 pointer-events-none rounded-lg bg-panel/90 px-2 py-1 text-note leading-tight tabular-nums ${xPct(idx) < 50 ? "right-1.5 text-right" : "left-1.5"}`} aria-hidden>
             <div className="text-dim"><span className="font-bold text-txt">{fmtDate(sp.date)}</span> · {chart.symbol} ${fmtPrice(sp.price)}</div>
             <div className={`mt-0.5 flex items-center gap-1.5 ${xPct(idx) < 50 ? "justify-end" : ""}`}>
               <span className="w-2 h-2 rounded-full" style={{ background: colorOf(sz) }} />
@@ -267,9 +269,9 @@ const TONE_BG: Record<"up" | "down" | "flat", string> = { up: "bg-up", down: "bg
 function Tile({ k, children, note }: { k: string; children: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div className="rounded-lg bg-panel2/60 px-3 py-2.5 min-w-0">
-      <div className="text-[11px] text-faint truncate">{k}</div>
-      <div className="mt-0.5 font-bold tabular-nums text-txt text-[14px] truncate">{children}</div>
-      {note != null && <div className="mt-0.5 text-[11px] text-dim leading-snug tabular-nums">{note}</div>}
+      <div className="text-note text-dim truncate">{k}</div>
+      <div className="mt-0.5 font-bold tabular-nums text-txt text-head truncate">{children}</div>
+      {note != null && <div className="mt-0.5 text-caption text-dim leading-snug tabular-nums">{note}</div>}
     </div>
   );
 }
@@ -295,11 +297,11 @@ function RangeBar({ price, likely, wide, target }: { price: number; likely: [num
         )}
         <span className="absolute top-1 bottom-1 w-0.5 -ml-px rounded-full bg-txt ring-2 ring-panel" style={{ left: pos(price) }} />
       </div>
-      <div className="mt-1 mx-1 flex justify-between text-[12px] text-dim tabular-nums">
+      <div className="mt-1 mx-1 flex justify-between text-note text-dim tabular-nums">
         <span>{usd(wide[0])}</span>
         <span>{usd(wide[1])}</span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dim">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-dim">
         <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3 bg-txt" aria-hidden />Today <span className="tabular-nums">{usd(price)}</span></span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-2 rounded-full bg-cyan/70" aria-hidden />Likely</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-3 h-2 rounded-full bg-cyan/20" aria-hidden />Wider</span>
@@ -310,6 +312,8 @@ function RangeBar({ price, likely, wide, target }: { price: number; likely: [num
 }
 
 /** Compact dollars for tight tiles: $52K, $1.2M. */
+/** Both ends of a range share one line, so $100 and up drops the cents. */
+const usdRange = (n: number) => (n >= 100 && n < 1e4 ? `$${Math.round(n).toLocaleString("en-US")}` : usdShort(n));
 const usdShort = (n: number) => (Math.abs(n) >= 1e6 ? `$${Number((n / 1e6).toFixed(1))}M` : Math.abs(n) >= 1e4 ? `$${Number((n / 1e3).toFixed(n >= 1e5 ? 0 : 1))}K` : `$${fmtPrice(n)}`);
 
 export default function CheckTicker() {
@@ -510,7 +514,7 @@ export default function CheckTicker() {
   return (
     <section className="panel">
       {/* Search */}
-      <div className="px-3 pt-3 pb-2 flex items-start gap-2">
+      <div className="px-4 pt-4 pb-2 flex items-start gap-2">
         <div className="relative flex-1 min-w-0">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint pointer-events-none" aria-hidden />
           <input
@@ -532,7 +536,7 @@ export default function CheckTicker() {
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="search"
-            className="w-full h-11 rounded-xl bg-panel2 border border-edge2 pl-10 pr-3 text-[16px] text-txt placeholder:text-faint focus-visible:outline-2 focus-visible:outline-cyan"
+            className="w-full h-11 rounded-xl bg-panel2 border border-edge2 pl-10 pr-3 text-head text-txt placeholder:text-faint focus-visible:outline-2 focus-visible:outline-cyan"
           />
           {showList && matches.length > 0 && (
             <ul id={listId} role="listbox" aria-label="Matches" className="absolute z-30 left-0 right-0 top-full mt-1 overflow-hidden rounded-xl border border-edge2 bg-panel shadow-lg divide-y divide-edge">
@@ -547,20 +551,20 @@ export default function CheckTicker() {
                   onMouseEnter={() => setActive(i)}
                   className={`min-h-11 flex items-center gap-2 px-3 py-1.5 cursor-pointer ${i === active ? "bg-panel2" : ""}`}
                 >
-                  <span className="font-bold text-txt text-sm shrink-0">{m.symbol}</span>
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-dim">{m.name ?? (m.kind === "crypto" ? "Crypto" : "")}</span>
-                  {m.owned && <span className="shrink-0 rounded-full bg-up/15 px-2 py-0.5 text-[10px] font-bold text-up">Owned</span>}
+                  <span className="font-bold text-txt text-head shrink-0">{m.symbol}</span>
+                  <span className="min-w-0 flex-1 truncate text-note text-dim">{m.name ?? (m.kind === "crypto" ? "Crypto" : "")}</span>
+                  {m.owned && <span className="shrink-0 rounded-full bg-up/15 px-2 py-0.5 text-caption font-bold text-up">Owned</span>}
                 </li>
               ))}
             </ul>
           )}
           {showList && matches.length === 0 && (
-            <div className="absolute z-30 left-0 right-0 top-full mt-1 rounded-xl border border-edge2 bg-panel px-3 min-h-11 flex items-center text-[12px] text-dim">
+            <div className="absolute z-30 left-0 right-0 top-full mt-1 rounded-xl border border-edge2 bg-panel px-3 min-h-11 flex items-center text-note text-dim">
               {searching ? "Looking…" : <>Press Enter to look up <span className="mx-1 font-bold text-txt">{q.trim().toUpperCase()}</span></>}
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1 h-11 shrink-0">
+        <div className="flex items-center gap-2 h-11 shrink-0">
           <InfoTip topic="the risk score">
             <p>Risk runs from 0 to 100, and 100 is the most stretched price gets. {horizon !== "long"
               ? "Mid and short term read RSI, distance from the 20- and 50-day averages in units of the asset's own volatility, Bollinger position and recent moves."
@@ -570,23 +574,21 @@ export default function CheckTicker() {
             <p>Long term reads months to years, Mid weeks to months, Short days to two weeks.</p>
             <p>Under 30 is the buy zone, 30 to 70 is hold, and 70 and up is the sell zone. It describes how stretched price is, not where it goes next. Not financial advice.</p>
           </InfoTip>
-          <button className="btn !min-h-10 !min-w-10 !px-2" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh">
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          </button>
+          <RefreshButton what="holdings" busy={loading} onClick={load} />
         </div>
       </div>
-      {searchErr && <p role="alert" className="px-4 pb-2 text-[12px] text-down">Couldn&apos;t find &ldquo;{q.trim().toUpperCase()}&rdquo;. Check the symbol and try again.</p>}
+      {searchErr && <p role="alert" className="px-4 pb-2 text-note text-down">Couldn&apos;t find &ldquo;{q.trim().toUpperCase()}&rdquo;. Check the symbol and try again.</p>}
 
       {loading && !data && (
         <div className="p-3 space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-[220px] w-full" /></div>
       )}
-      {failed && !data && <p className="px-3 py-6 text-center text-dim text-xs">Couldn&apos;t load your holdings. Try refresh, or search for a ticker.</p>}
+      {failed && !data && <Empty retry={load}>Couldn&apos;t load your holdings. You can still search for a ticker.</Empty>}
 
       {(data || failed) && (
         <>
           {/* Holdings quick-pick */}
           {holdings.length > 0 && (
-            <div className="px-3 pb-2 border-b border-edge">
+            <div className="px-4 pb-3 border-b border-edge">
               <div className="flex gap-1.5 overflow-x-auto pr-6 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" data-noswipe>
                 {holdings.map((h) => {
                   const on = sel?.symbol === h.symbol && sel.kind === h.kind;
@@ -596,7 +598,7 @@ export default function CheckTicker() {
                       key={`${h.kind}-${h.symbol}`}
                       onClick={() => { haptic(); choose({ kind: h.kind, symbol: h.symbol }); }}
                       aria-pressed={on}
-                      className={`shrink-0 h-10 px-3 inline-flex items-center gap-1.5 rounded-md border text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim"}`}
+                      className="chip"
                     >
                       {h.symbol}
                       <span className={`w-2 h-2 rounded-full ${z ? ZONE_BG[z] : "bg-faint"}`} aria-hidden />
@@ -608,15 +610,15 @@ export default function CheckTicker() {
           )}
 
           {!sel ? (
-            <p className="px-3 py-8 text-center text-dim text-xs">Search a stock or crypto to see if it&apos;s a good time to buy.</p>
+            <Empty>Search a stock or crypto to see if it&apos;s a good time to buy.</Empty>
           ) : (
             <>
               {/* Hero */}
-              <div className="px-4 pt-3 pb-2 space-y-1.5">
+              <div className="px-4 pt-4 pb-3 space-y-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-extrabold text-txt text-lg shrink-0">{sel.symbol}</span>
-                  {whyFresh?.name && <span className="min-w-0 truncate text-[13px] text-dim">{whyFresh.name}</span>}
-                  <span className="ml-auto tabular-nums text-sm font-semibold text-txt shrink-0">{price != null ? usd(price) : "—"}</span>
+                  <span className="font-extrabold text-txt text-title shrink-0">{sel.symbol}</span>
+                  {whyFresh?.name && <span className="min-w-0 truncate text-body text-dim">{whyFresh.name}</span>}
+                  <span className="ml-auto tabular-nums text-head font-semibold text-txt shrink-0">{price != null ? usd(price) : "—"}</span>
                   <StarButton symbol={sel.symbol} kind={sel.kind} size={14} />
                 </div>
                 <div className="flex items-center gap-3 min-w-0">
@@ -624,25 +626,16 @@ export default function CheckTicker() {
                     {risk != null ? fmtRisk(risk) : "—"}
                   </span>
                   {verdict && zone ? (
-                    <span className="inline-flex items-center rounded-full border px-3 py-1 text-[13px] font-bold text-txt" style={{ borderColor: ZONE_COLOR[zone], background: `color-mix(in srgb, ${ZONE_COLOR[zone]} 14%, transparent)` }}>
+                    <span className="inline-flex items-center rounded-full border px-3 py-1 text-body font-bold text-txt" style={{ borderColor: ZONE_COLOR[zone], background: `color-mix(in srgb, ${ZONE_COLOR[zone]} 14%, transparent)` }}>
                       {verdict.label}
                     </span>
                   ) : (
-                    <span className="text-[12px] text-faint">{chartLoading ? "Reading…" : noLongYet && hasReads ? "" : noLongYet ? "Needs about a year of price history" : "No reading yet"}</span>
+                    <span className="text-note text-faint">{chartLoading ? "Reading…" : noLongYet && hasReads ? "" : noLongYet ? "Needs about a year of price history" : "No reading yet"}</span>
                   )}
                 </div>
-                {hasReads ? (
-                  <ul aria-label="Risk by time horizon" className="space-y-0.5">
-                    {reads.map((r) => (
-                      <li key={r.key} className={`text-[13px] leading-snug ${r.key === horizon ? "text-txt" : "text-dim"}`}>
-                        <span className={r.key === horizon ? "font-bold" : "font-semibold"}>{r.label}:</span>{" "}
-                        {r.text ?? (r.key === "long" && sel.kind === "crypto" ? "needs about a year of history" : "no reading yet")}
-                      </li>
-                    ))}
-                  </ul>
-                ) : verdict && <p className="text-[13px] text-txt leading-snug">{verdict.line}</p>}
+                {verdict && !hasReads && <p className="text-body text-txt leading-snug">{verdict.line}</p>}
                 {odds && (
-                  <p className="text-[12px] text-dim leading-snug">
+                  <p className="text-note text-dim leading-snug">
                     At this level, price was higher{" "}
                     {odds.m3 != null && <>3 months later <span className="tabular-nums font-bold text-txt">{Math.round(odds.m3)}%</span> of the time</>}
                     {odds.m3 != null && odds.y1 != null && ", "}
@@ -650,41 +643,39 @@ export default function CheckTicker() {
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button className="btn min-h-10" onClick={() => { haptic(); openAlerts({ symbol: sel.symbol, kind: sel.kind, price: price ?? undefined }); }}>Price alert</button>
-                  <button className="btn min-h-10" onClick={() => { haptic(); openTicker({ symbol: sel.symbol, kind: sel.kind }); }}>Full chart</button>
+                  <button className="btn" onClick={() => { haptic(); openAlerts({ symbol: sel.symbol, kind: sel.kind, price: price ?? undefined }); }}>Price alert</button>
+                  <button className="btn" onClick={() => { haptic(); openTicker({ symbol: sel.symbol, kind: sel.kind }); }}>Full chart</button>
                 </div>
               </div>
 
               {/* Risk chart */}
-              <div className="px-3 pb-2">
-                <div role="group" aria-label="Time horizon" className="seg flex rounded-lg border border-edge2 text-[12px] [&>button]:flex-1 sm:inline-flex sm:[&>button]:flex-none sm:[&>button]:px-5">
-                  {HORIZONS.map((hz) => (
-                    <button key={hz.key} onClick={() => chooseHorizon(hz.key)} aria-pressed={horizon === hz.key}
-                            className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "text-txt" : "text-dim hover:text-txt"}`}>
-                      {hz.label}
-                    </button>
-                  ))}
-                  <Glide />
-                </div>
+              <div className="px-4 pb-3">
+                {/* Each horizon says its own read, so all three show at once */}
+                <Seg className="sm:max-w-lg [&>button]:py-1.5 [&>button]:leading-tight" label="Time horizon" value={horizon} onChange={chooseHorizon}
+                     options={HORIZONS.map((h) => {
+                       const t = reads.find((r) => r.key === h.key)?.text?.replace(/ \(.*\)$/, "");
+                       return [h.key, <span key={h.key} className="block px-1">{h.label}<span className="block text-note font-normal text-dim truncate">{t ? cap(t) : "No reading"}</span></span>] as const;
+                     })} />
                 <div className="mt-2">
                   {!chart && chartLoading ? (
                     <Skeleton className="h-[220px] sm:h-[300px] w-full" />
                   ) : !chart || points.length < 2 ? (
-                    <p className="py-10 text-center text-dim text-xs">Not enough price history for this one yet.</p>
+                    <Empty>Not enough price history for this one yet.</Empty>
                   ) : (
                     <ZoneChart chart={chart} range={chart.range ?? range} dim={chartLoading} />
                   )}
                 </div>
-                <div role="group" aria-label="Chart range" className="mt-0.5 flex justify-center gap-1 text-[12px]">
+                <div role="group" aria-label="Chart range" className="mt-0.5 flex justify-center gap-1">
                   {RANGES.map((r) => (
                     <button key={r.key} onClick={() => chooseRange(r.key)} aria-pressed={range === r.key}
-                            className={`h-7 max-sm:h-10 px-3.5 rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${range === r.key ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+                            className={`min-h-8 max-sm:min-h-10 px-3.5 rounded-full text-note font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${range === r.key ? "text-up" : "text-dim hover:text-txt"}`}>
                       {r.label}
                     </button>
                   ))}
+                  <Glide className="rounded-full bg-up/15" />
                 </div>
                 {chartFresh && (
-                  <div className="mt-1.5 px-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-dim">
+                  <div className="mt-1.5 px-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-caption text-dim">
                     {(["buy", "hold", "sell"] as const).map((z) => (
                       <span key={z} className="inline-flex items-center gap-1.5">
                         <span className={`w-2 h-2 rounded-full ${LINE_BG[z]}`} aria-hidden />{ZONE_NAME[z]}
@@ -702,23 +693,15 @@ export default function CheckTicker() {
                 <div className="px-4 py-3 border-t border-edge">
                   <div className="flex items-center justify-between gap-3">
                     <Label>Where it could be</Label>
-                    <div role="group" aria-label="Time frame" className="seg inline-flex rounded-lg border border-edge2 text-[12px]">
-                      {([["3m", "3 months"], ["1y", "1 year"]] as const).map(([k, l]) => (
-                        <button key={k} onClick={() => { haptic(); setBand(k); }} aria-pressed={band === k}
-                                className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${band === k ? "text-txt" : "text-dim hover:text-txt"}`}>
-                          {l}
-                        </button>
-                      ))}
-                      <Glide />
-                    </div>
+                    <Seg compact label="Time frame" value={band} onChange={setBand} options={[["3m", "3 months"], ["1y", "1 year"]]} />
                   </div>
                   <div className="mt-2">
                     <RangeBar price={price} likely={bands.likely} wide={bands.wide} target={target} />
                   </div>
-                  <p className="mt-2 text-[13px] text-txt tabular-nums leading-snug">
+                  <p className="mt-2 text-body text-txt tabular-nums leading-snug">
                     Likely {usd(bands.likely[0])} – {usd(bands.likely[1])}
                   </p>
-                  <p className="mt-1 text-[11px] text-faint">Based on how much {sym} usually moves. Not a forecast.</p>
+                  <p className="mt-1 text-note text-dim">Based on how much {sym} usually moves. Not a forecast.</p>
                 </div>
               )}
 
@@ -726,8 +709,8 @@ export default function CheckTicker() {
 
               {/* Key stats */}
               {hasTiles && (
-                <div className="px-3 py-3 border-t border-edge">
-                  <div className="px-1 pb-2"><Label>Key stats</Label></div>
+                <div className="px-4 py-4 border-t border-edge">
+                  <div className="pb-2"><Label>Key stats</Label></div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {hasRange && (
                       <Tile k="52-week range" note={rangePos != null ? (
@@ -735,11 +718,11 @@ export default function CheckTicker() {
                           <span className="absolute top-1/2 w-2 h-2 -ml-1 -mt-1 rounded-full bg-txt ring-2 ring-panel2" style={{ left: `${rangePos}%` }} />
                         </span>
                       ) : undefined}>
-                        {usdShort(w!.low_52w!)} – {usdShort(w!.high_52w!)}
+                        {usdRange(w!.low_52w!)} – {usdRange(w!.high_52w!)}
                       </Tile>
                     )}
                     {w?.rsi != null && <Tile k="RSI" note={rsiNote}>{Math.round(w.rsi)}</Tile>}
-                    {vs200 != null && <Tile k="vs 200-day average" note={vs200 >= 0 ? "Above the average" : "Below the average"}>{vs200 > 0 ? "+" : ""}{vs200.toFixed(1)}%</Tile>}
+                    {vs200 != null && <Tile k="200-day average" note={vs200 >= 0 ? "Above it" : "Below it"}>{fmtPct(vs200)}</Tile>}
                     {earnings && <Tile k="Next earnings" note={w?.days_to_earnings != null ? (w.days_to_earnings === 0 ? "Today" : `in ${w.days_to_earnings} day${w.days_to_earnings === 1 ? "" : "s"}`) : undefined}>{earnDate}</Tile>}
                   </div>
                 </div>
@@ -747,18 +730,18 @@ export default function CheckTicker() {
 
               {/* Why */}
               {((w?.reasons?.length ?? 0) > 0 || signals.length > 0) && (
-                <div className="px-3 pb-3">
-                  <button onClick={() => setWhyOpen((o) => !o)} aria-expanded={whyOpen}
-                          className="min-h-10 inline-flex items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-cyan">
-                    <ChevronDown size={14} className={`motion-safe:transition-transform ${whyOpen ? "rotate-180" : ""}`} aria-hidden />
-                    Why
+                <div className="border-t border-edge">
+                  <button onClick={() => { haptic(); setWhyOpen((o) => !o); }} aria-expanded={whyOpen}
+                          className="w-full min-h-12 flex items-center justify-between px-4 text-left text-note font-semibold text-dim hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+                    Why it reads this way
+                    <Disclosure open={whyOpen} />
                   </button>
                   {whyOpen && (
-                    <div className="mt-1.5 space-y-3">
+                    <div className="px-4 pb-4 space-y-3">
                       {(w?.reasons?.length ?? 0) > 0 && (
                         <ul className="space-y-1.5">
                           {w!.reasons.map((r, i) => (
-                            <li key={i} className="flex items-start gap-2 text-[13px] text-txt leading-snug">
+                            <li key={i} className="flex items-start gap-2 text-body text-txt leading-snug">
                               <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${TONE_BG[r.tone]}`} aria-hidden />
                               <span className="min-w-0">{r.text}</span>
                             </li>
@@ -777,7 +760,7 @@ export default function CheckTicker() {
             </>
           )}
 
-          <p className="px-3 py-3 text-[10.5px] text-faint border-t border-edge">
+          <p className="px-4 py-3 text-note text-dim border-t border-edge">
             Not financial advice. Risk describes how stretched price is, not where it goes next.
           </p>
         </>

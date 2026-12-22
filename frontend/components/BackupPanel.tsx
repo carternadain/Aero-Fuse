@@ -46,12 +46,12 @@ export default function BackupPanel({ bare = false }: { bare?: boolean }) {
       <div className={bare ? "space-y-3" : "p-3 space-y-3"}>
         <div className={`grid grid-cols-1 gap-2 ${bare ? "" : "sm:grid-cols-3"}`}>
           {DL.map(({ href, label, Icon }) => (
-            <a key={href} href={href} download className="btn min-h-[44px] text-[13px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-up">
+            <a key={href} href={href} download className="btn btn-lg text-body">
               <Icon size={15} /> {label}
             </a>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-note">
           <p className="text-dim tabular-nums min-w-0">
             {st
               ? st.last
@@ -59,12 +59,12 @@ export default function BackupPanel({ bare = false }: { bare?: boolean }) {
                 : <>No automatic backup yet · one runs daily, keeping the newest {st.keep}</>
               : "Checking backups…"}
           </p>
-          <button className="btn btn-primary min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-up"
+          <button className="btn btn-primary btn-lg"
                   onClick={runNow} disabled={busy}>
             {busy ? "Backing up…" : "Back up now"}
           </button>
         </div>
-        {err && <p role="alert" className="text-[12px] text-down">{err}</p>}
+        {err && <p role="alert" className="text-note text-down">{err}</p>}
       </div>
   );
   if (bare) return body;

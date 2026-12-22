@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import type { OptionsStock } from "@/lib/types";
-import { api, fmtPrice, timeAgo } from "@/lib/api";
+import { api, fmtPrice, sentence, ago } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
 import TickerEditor from "./TickerEditor";
+import { Empty, RefreshButton } from "./ui";
+import { Radar } from "lucide-react";
+import { SkeletonRows } from "./Skeleton";
 
 export default function OptionsWatch() {
   const [stocks, setStocks] = useState<OptionsStock[]>([]);
@@ -38,10 +40,8 @@ export default function OptionsWatch() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="text-[12px] text-dim">Your options tickers and their latest signals</span>
-        <button className="icon-btn" onClick={loadData} disabled={loading} title="Refresh" aria-label="Refresh options watch">
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-        </button>
+        <span className="panel-title"><Radar size={14} />Options watch</span>
+        <RefreshButton what="options watch" busy={loading} onClick={loadData} />
       </div>
 
       <div className="px-3 py-2 border-b border-edge">
@@ -50,38 +50,34 @@ export default function OptionsWatch() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3">
         {stocks.length === 0 && (
-          <p className="col-span-full px-1 py-6 text-center text-dim text-xs">
-            {loading ? "Loading…" : "No tickers — add some above."}
-          </p>
+          <div className="col-span-full">{loading ? <SkeletonRows className="h-20" /> : <Empty>Add a ticker above to see its signals.</Empty>}</div>
         )}
         {stocks.map((s) => (
           <div key={s.symbol} className="rounded-xl border border-edge bg-panel2 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-txt text-sm">{s.symbol}</span>
+                <span className="font-bold text-txt text-head">{s.symbol}</span>
                 {s.has_confluence && (
-                  <span className="text-[11px] font-semibold text-amber">Confluence</span>
+                  <span className="text-caption font-semibold text-amber">Confluence</span>
                 )}
               </div>
-              <span className="tabular-nums text-xs text-dim">
+              <span className="tabular-nums text-note text-dim">
                 {s.price != null ? `$${fmtPrice(s.price)}` : "—"}
               </span>
             </div>
             {s.score != null && <ScoreMeter score={s.score} compact />}
-            {s.signals.length === 0 ? <p className="text-[12px] text-faint">No recent signals</p> : (
+            {s.signals.length === 0 ? <p className="text-note text-faint">No recent signals</p> : (
             <div className="space-y-1 pt-1">
               {s.signals.slice(0, 2).map((sig) => (
-                <div key={sig.id} className="flex items-center gap-2 text-[11px]">
-                  <span className={sig.direction === "buy" ? "text-up" : "text-down"}>
-                    {sig.direction === "buy" ? "▲" : "▼"}
-                  </span>
-                  <span className="text-dim font-medium">{sig.indicator}</span>
+                <div key={sig.id} className="flex items-center gap-2 text-note">
+                  <span className={sig.direction === "buy" ? "text-up" : "text-down"}>{sentence(sig.direction)}</span>
+                  <span className="text-dim font-medium">{sentence(sig.indicator)}</span>
                   {sig.ai_take != null && (
                     <span className={sig.ai_take ? "text-up" : "text-faint"}>
-                      {sig.ai_take ? "✅" : "⏭"} {sig.ai_score}/10
+                      {sig.ai_take ? "AI says yes" : "AI says skip"}, {sig.ai_score}/10
                     </span>
                   )}
-                  <span className="text-faint ml-auto">{timeAgo(sig.ts)}</span>
+                  <span className="text-faint ml-auto">{ago(sig.ts)}</span>
                 </div>
               ))}
             </div>

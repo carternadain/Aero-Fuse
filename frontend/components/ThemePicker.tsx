@@ -30,10 +30,10 @@ export default function ThemePicker() {
         return (
           <button key={t.key} role="radio" aria-checked={on} onClick={() => pick(t.key)}
                   className="w-full flex items-center gap-3 px-4 min-h-12 text-left hover:bg-panel2/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-            <t.icon size={17} className="text-dim shrink-0" aria-hidden />
+            <span className="size-7 rounded-lg bg-panel2 text-dim grid place-items-center shrink-0" aria-hidden><t.icon size={15} /></span>
             <span className="flex-1 min-w-0 py-2">
-              <span className="block text-[14px] text-txt">{t.name}</span>
-              <span className="block text-[11.5px] text-dim">{t.hint}</span>
+              <span className="block text-head text-txt">{t.name}</span>
+              <span className="block text-note text-dim">{t.hint}</span>
             </span>
             {on && <Check size={17} className="text-up shrink-0" aria-hidden />}
           </button>

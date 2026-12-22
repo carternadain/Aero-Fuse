@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { CryptoContext as Ctx } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
+import StatTile, { StatRow } from "./StatTile";
 
 function fngColor(v: number): string {
   if (v >= 75) return "var(--color-up)";      // extreme greed
@@ -19,15 +20,6 @@ function mcap(n: number | null): string {
   return `$${n}`;
 }
 
-function Cell({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col px-4 py-2 min-w-[110px]">
-      <span className="text-[9px] uppercase tracking-wide text-faint">{label}</span>
-      <span className="text-sm font-bold tabular-nums">{children}</span>
-    </div>
-  );
-}
-
 export default function CryptoContext() {
   const [c, setC] = useState<Ctx | null>(null);
 
@@ -38,31 +30,15 @@ export default function CryptoContext() {
   if (!c) return null;
 
   return (
-    <div className="panel flex flex-wrap items-center divide-x divide-edge">
-      <Cell label="Fear & Greed">
-        {c.fng_value != null ? (
-          <span className="flex items-center gap-2">
-            <span style={{ color: fngColor(c.fng_value) }}>{c.fng_value}</span>
-            <span className="text-[10px] font-semibold" style={{ color: fngColor(c.fng_value) }}>
-              {c.fng_label}
-            </span>
-          </span>
-        ) : "—"}
-      </Cell>
-      <Cell label="BTC Dominance">
-        <span className="text-txt">{c.btc_dominance != null ? `${c.btc_dominance}%` : "—"}</span>
-      </Cell>
-      <Cell label="Alt read">
-        <span className={c.alt_read === "Alts leading" ? "text-up" : "text-dim"}>{c.alt_read ?? "—"}</span>
-      </Cell>
-      <Cell label="Total Mcap">
-        <span className="text-txt">{mcap(c.total_mcap)}</span>
-      </Cell>
-      <Cell label="Mcap 24h">
-        <span className={`${(c.mcap_change_24h ?? 0) >= 0 ? "text-up" : "text-down"}`}>
-          {c.mcap_change_24h != null ? `${c.mcap_change_24h >= 0 ? "+" : ""}${c.mcap_change_24h}%` : "—"}
-        </span>
-      </Cell>
+    <div className="panel overflow-hidden">
+      <StatRow className="sm:grid-cols-5 !border-b-0">
+        <StatTile label="Fear and greed"
+                  value={c.fng_value != null ? <span style={{ color: fngColor(c.fng_value) }}>{c.fng_value} <span className="text-body font-medium">{c.fng_label}</span></span> : "—"} />
+        <StatTile label="Bitcoin share" value={c.btc_dominance != null ? `${c.btc_dominance}%` : "—"} />
+        <StatTile label="Who leads" value={c.alt_read ?? "—"} />
+        <StatTile label="All crypto" value={mcap(c.total_mcap)} />
+        <StatTile label="Today" value={c.mcap_change_24h != null ? fmtPct(c.mcap_change_24h) : "—"} tone={(c.mcap_change_24h ?? 0) >= 0 ? "up" : "down"} />
+      </StatRow>
     </div>
   );
 }

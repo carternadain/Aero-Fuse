@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Lightbulb, X } from "lucide-react";
+import { Bell, Lightbulb } from "lucide-react";
 import { openAlerts, openTicker } from "@/lib/bus";
 import StarButton from "./StarButton";
+import { SHEET_BTN, Sheet } from "./ui";
 import { api, fmtPrice } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import PriceChart, { ASSET_RANGES, ChartModeToggle, POLL_MS, PositionNote, RANGE_LABEL, RangeTabs, fmtTime, useChartMode, type ChartData, type Range } from "./PriceChart";
@@ -57,13 +58,6 @@ export default function AssetDetail({
     return () => { alive = false; if (t) clearInterval(t); };
   }, [holding.kind, holding.symbol, range, isOption, mode]);
 
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", k);
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
-  }, [onClose]);
-
   const same = all.filter((h) => h.symbol === holding.symbol && h.kind === holding.kind);
   const qty = same.reduce((t, h) => t + h.qty, 0);
   const value = same.reduce((t, h) => t + (h.value ?? 0), 0);
@@ -80,44 +74,31 @@ export default function AssetDetail({
   const days = opt ? Math.ceil((opt.expiry.getTime() - Date.now()) / 86_400_000) : null;
 
   const Stat = ({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) => (
-    <div className="py-2.5 border-b border-edge/60 flex justify-between text-[13px]">
+    <div className="py-2.5 border-b border-edge/60 flex justify-between text-body">
       <span className="text-dim">{k}</span>
       <span className={`tabular-nums font-semibold ${tone ?? "text-txt"}`}>{v}</span>
     </div>
   );
 
   return (
-    <div className="sheet-back fixed inset-0 z-[80] bg-black/60 flex items-end sm:items-center justify-center"
-         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="bg-bg sm:bg-panel w-full sm:max-w-xl h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:border-edge overflow-y-auto
-                      pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-        <div className="flex items-center justify-between px-4 pt-4">
-          <span className="text-[11px] font-bold tracking-widest text-faint uppercase flex-1">{holding.kind === "stock" ? "Stock / ETF" : holding.kind}</span>
-          {!isOption && (
-            <>
-              <StarButton symbol={holding.symbol} kind={holding.kind as "stock" | "crypto"} size={17} />
-              <button className="icon-btn" title="Price alert"
-                      onClick={() => openAlerts({ symbol: holding.symbol, kind: holding.kind as "stock" | "crypto", price: holding.price ?? undefined })}>
-                <Bell size={17} />
-              </button>
-              <button className="icon-btn" title="Why it moves: score, trend, earnings"
-                      onClick={() => { onClose(); openTicker({ symbol: holding.symbol, kind: holding.kind as "stock" | "crypto" }); }}>
-                <Lightbulb size={17} />
-              </button>
-            </>
-          )}
-          <button className="p-2 -mr-2 rounded-full hover:bg-panel2 text-dim" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-
+    <Sheet tall title={holding.display} onClose={onClose}
+           sub={holding.note || (holding.kind === "stock" ? "Stock / ETF" : holding.kind === "crypto" ? "Crypto" : "Option")}
+           actions={!isOption && <>
+             <StarButton symbol={holding.symbol} kind={holding.kind as "stock" | "crypto"} size={17} className={SHEET_BTN} />
+             <button className={SHEET_BTN} title="Price alert" aria-label="Price alert"
+                     onClick={() => openAlerts({ symbol: holding.symbol, kind: holding.kind as "stock" | "crypto", price: holding.price ?? undefined })}>
+               <Bell size={17} />
+             </button>
+             <button className={SHEET_BTN} title="Why it moves: score, trend, earnings" aria-label="Why it moves"
+                     onClick={() => { onClose(); openTicker({ symbol: holding.symbol, kind: holding.kind as "stock" | "crypto" }); }}>
+               <Lightbulb size={17} />
+             </button>
+           </>}>
         <div className="px-4">
-          <h2 className="text-xl font-extrabold text-txt">{holding.display}</h2>
-          {holding.note && <p className="text-[12px] text-dim mt-0.5">{holding.note}</p>}
-          <div className="font-display text-[40px] leading-tight text-txt [font-variant-numeric:tabular-nums] mt-1">
+          <div className="font-display text-[44px] leading-tight text-txt [font-variant-numeric:tabular-nums]">
             {shown != null ? `$${fmtPrice(shown)}` : "—"}
           </div>
-          <div className="text-[12px] h-4 tabular-nums">
+          <div className="text-note h-4 tabular-nums">
             {chg != null ? (
               <span className={chg >= 0 ? "text-up" : "text-down"}>
                 {chg >= 0 ? "▲" : "▼"} ${Math.abs(chg) >= 1 ? Math.abs(chg).toFixed(2) : fmtPrice(Math.abs(chg))} ({Math.abs(pct ?? 0).toFixed(2)}%)
@@ -127,13 +108,13 @@ export default function AssetDetail({
                 {holding.change_1d >= 0 ? "▲" : "▼"} {Math.abs(holding.change_1d).toFixed(2)}%
               </span>
             )}
-            <span className="text-faint ml-1.5">{scrub ? fmtTime(scrub.t, range) : isOption ? "Today" : RANGE_LABEL[range]}</span>
+            <span className="text-dim ml-1.5">{scrub ? fmtTime(scrub.t, range) : isOption ? "Today" : RANGE_LABEL[range]}</span>
           </div>
         </div>
 
         <div className="mt-3">
           {isOption ? (
-            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-4 text-[12px] text-dim leading-relaxed">
+            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-4 text-note text-dim leading-relaxed">
               Free data sources don&apos;t provide price history for option contracts, so there&apos;s no chart.
               The mark above is live from Yahoo, delayed up to about 15 minutes.
             </div>
@@ -149,8 +130,8 @@ export default function AssetDetail({
           )}
         </div>
 
-        <div className="px-4 mt-5 pb-8">
-          <div className="text-sm font-extrabold text-txt mb-1">Your position</div>
+        <div className="px-4 mt-5 pb-4">
+          <div className="text-head font-extrabold text-txt mb-1">Your position</div>
           {opt && (
             <>
               <Stat k="Contract" v={`$${opt.strike} ${opt.right}`} />
@@ -175,7 +156,6 @@ export default function AssetDetail({
             <Stat k="Account" v={holding.label || "—"} />
           )}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }

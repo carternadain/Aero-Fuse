@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { LayoutGrid } from "lucide-react";
 import type { SwingIdea } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { tileColor } from "./PortfolioHeatmap";
 import Skeleton from "./Skeleton";
-import Glide from "./Glide";
+import { Seg } from "./ui";
 
 type P = "chg_1d" | "chg_1w" | "chg_1m" | "chg_3m";
 const PERIODS: [P, string][] = [["chg_1d", "1D"], ["chg_1w", "1W"], ["chg_1m", "1M"], ["chg_3m", "3M"]];
@@ -37,13 +37,8 @@ export default function SectorMap() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><LayoutGrid size={14} />Sector Map</span>
-        <div className="seg flex rounded-lg border border-edge2 text-[10px]">
-          {PERIODS.map(([k, l]) => (
-            <button key={k} aria-pressed={p === k} onClick={() => setP(k)} className={`px-2.5 py-1 font-bold ${p === k ? "text-up" : "text-dim hover:text-txt"}`}>{l}</button>
-          ))}
-          <Glide />
-        </div>
+        <span className="panel-title"><LayoutGrid size={14} />Sectors</span>
+        <Seg compact label="Time range" value={p} onChange={setP} options={PERIODS} />
       </div>
       {!rows ? (
         <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-3">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div>
@@ -52,10 +47,10 @@ export default function SectorMap() {
           {sectors.map((s) => (
             <div key={s.name} className="rounded-xl border border-edge bg-panel2/30 p-2.5">
               <div className="flex items-baseline justify-between mb-2 px-0.5">
-                <span className="text-[12px] font-extrabold text-txt">{s.name}</span>
-                <span className="text-[11px] tabular-nums">
+                <span className="text-note font-extrabold text-txt">{s.name}</span>
+                <span className="text-caption tabular-nums">
                   <span className="text-faint mr-1.5">{s.up}/{s.n} up</span>
-                  <b className={(s.avg ?? 0) >= 0 ? "text-up" : "text-down"}>{s.avg != null ? `${s.avg >= 0 ? "+" : ""}${s.avg.toFixed(1)}%` : "—"}</b>
+                  <b className={(s.avg ?? 0) >= 0 ? "text-up" : "text-down"}>{s.avg != null ? fmtPct(s.avg) : "—"}</b>
                 </span>
               </div>
               <div className="grid grid-cols-4 sm:grid-cols-5 gap-1">
@@ -66,8 +61,8 @@ export default function SectorMap() {
                             title={x.name}
                             className="rounded-md px-1 py-1.5 text-center hover:brightness-125 active:brightness-150 transition-[filter]"
                             style={{ background: tileColor(v != null ? (v / SCALE[p]) * 5 : null) }}>
-                      <div className="text-[11px] font-extrabold text-txt leading-tight truncate">{x.symbol}</div>
-                      <div className="text-[9.5px] tabular-nums text-txt/80">{v != null ? `${v >= 0 ? "+" : ""}${v.toFixed(1)}%` : "—"}</div>
+                      <div className="text-caption font-extrabold text-txt leading-tight truncate">{x.symbol}</div>
+                      <div className="text-caption tabular-nums text-txt">{v != null ? fmtPct(v) : "—"}</div>
                     </button>
                   );
                 })}

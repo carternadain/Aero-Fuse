@@ -1,22 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, RefreshCw, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import type { EarningsRow } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
+import { openTicker } from "@/lib/bus";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, MoreButton, RefreshButton } from "./ui";
 
-const BIAS_STYLE: Record<string, string> = {
-  bullish: "bg-up/15 text-up border-up/40",
-  bearish: "bg-down/15 text-down border-down/40",
-  neutral: "bg-edge text-dim border-edge2",
-};
+const FIRST = 8; // rows shown before "Show more"
 
 function fmtDate(d: string | null) {
-  if (!d) return "TBD";
+  if (!d) return "No date yet";
   const dt = new Date(d + "T00:00:00");
   if (isNaN(dt.getTime())) return d;
-  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 function daysUntil(d: string | null): string {
@@ -25,12 +23,13 @@ function daysUntil(d: string | null): string {
   if (diff < 0) return "reported";
   if (diff === 0) return "today";
   if (diff === 1) return "tomorrow";
-  return `in ${diff}d`;
+  return `in ${diff} days`;
 }
 
 export default function EarningsCalendar() {
   const [rows, setRows] = useState<EarningsRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [all, setAll] = useState(false);
 
   const load = () => {
     setLoading(true);
@@ -48,47 +47,39 @@ export default function EarningsCalendar() {
       <div className="panel-head">
         <span className="panel-title">
           <CalendarClock size={14} /> Earnings
-          <span className="panel-sub text-[10px] text-faint font-medium ml-1">next calls · analyst bias</span>
+          <span className="panel-sub text-note text-dim font-normal ml-1">Next report, and what analysts expect</span>
         </span>
-        <button className="btn !py-1.5 !px-2" onClick={load} disabled={loading} title="Refresh">
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-        </button>
+        <RefreshButton what="earnings" busy={loading} onClick={load} />
       </div>
 
-      <div className="overflow-y-auto max-h-[640px]" tabIndex={0} role="region" aria-label="Upcoming earnings">
+      <div role="region" aria-label="Upcoming earnings">
         {rows.length === 0 && (
-          loading ? <SkeletonRows /> : <p className="p-4 text-[13px] text-dim">No earnings dates came back. Try refreshing.</p>
+          loading ? <SkeletonRows /> : <Empty retry={load}>No earnings dates came back.</Empty>
         )}
-        {rows.map((r) => {
-          const Icon =
-            r.bias === "bullish" ? TrendingUp : r.bias === "bearish" ? TrendingDown : Minus;
+        {(all ? rows : rows.slice(0, FIRST)).map((r) => {
+          const gap = r.price && r.target_mean ? (r.target_mean / r.price - 1) * 100 : null;
           return (
-            <div key={r.symbol} className="px-3 py-2.5 border-b border-edge hover:bg-panel2 transition-colors">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-txt text-sm w-14">{r.symbol}</span>
-                <span className="text-xs text-dim tabular-nums">{fmtDate(r.next_earnings)}</span>
-                <span className="text-[10px] text-faint">{daysUntil(r.next_earnings)}</span>
-                <span
-                  className={`ml-auto shrink-0 inline-flex items-center gap-1 px-1.5 py-px rounded-md border text-[9px] font-bold uppercase ${
-                    BIAS_STYLE[r.bias] ?? BIAS_STYLE.neutral
-                  }`}
-                >
-                  <Icon size={9} strokeWidth={2.5} />
-                  {r.bias}
+            <button key={r.symbol} onClick={() => openTicker({ symbol: r.symbol, kind: "stock" })}
+                    className="w-full min-h-[60px] flex items-center gap-3 px-4 py-2.5 text-left border-b border-edge last:border-b-0 hover:bg-panel2/60 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+              <span className="min-w-0 flex-1">
+                <span className="block text-head font-semibold text-txt">{r.symbol}</span>
+                <span className="block text-note text-dim tabular-nums">{[fmtDate(r.next_earnings), daysUntil(r.next_earnings)].filter(Boolean).join(" · ")}</span>
+              </span>
+              {gap != null && (
+                <span className="shrink-0 text-right tabular-nums">
+                  <span className={`block text-head font-semibold ${r.bias === "bullish" ? "text-up" : r.bias === "bearish" ? "text-down" : "text-txt"}`}>
+                    {gap >= 0 ? "+" : "−"}{Math.abs(gap).toFixed(0)}%
+                  </span>
+                  <span className="block text-note text-dim">to ${fmtPrice(r.target_mean!)}</span>
                 </span>
-              </div>
-              <p className="mt-1 text-[11px] text-dim leading-snug">{r.projection}</p>
-              {r.price != null && r.target_mean != null && (
-                <p className="mt-0.5 text-[10px] text-faint tabular-nums">
-                  ${fmtPrice(r.price)} now → ${fmtPrice(r.target_mean)} target
-                </p>
               )}
-            </div>
+            </button>
           );
         })}
+        {rows.length > FIRST && <MoreButton open={all} more={`Show all ${rows.length}`} onClick={() => setAll(!all)} />}
       </div>
-      <p className="px-3 py-2 text-[10px] text-faint border-t border-edge">
-        Bias is derived from analyst consensus targets vs current price (Yahoo Finance). Informational only.
+      <p className="px-3 py-2 text-note text-dim border-t border-edge">
+        Targets are the analyst average from Yahoo Finance, compared with today&apos;s price.
       </p>
     </section>
   );

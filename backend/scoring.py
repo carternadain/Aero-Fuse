@@ -63,7 +63,7 @@ def _label(score: float) -> str:
         return "Neutral"
     if score >= 25:
         return "Overbought"
-    return "Extremely overbought"
+    return "Very overbought"
 
 
 def long_term_score(closes: list[float]) -> dict | None:

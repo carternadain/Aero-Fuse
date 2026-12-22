@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, ChevronDown, FileUp, Trash2, X } from "lucide-react";
+import { Camera, FileUp, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { catLabel, curMonth, errorText, kindFor, localToday, monthLabel, monthShift } from "@/lib/categories";
 import { isImageFile, MAX_IMAGE_BYTES, recognizeImages } from "@/lib/ocr";
 import ImportRow, { type PreviewRow, type Row, shortDate } from "./ImportRow";
+import { Disclosure } from "./ui";
 
 interface Preview {
   rows: PreviewRow[];
@@ -224,8 +225,8 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
       <button type="button" aria-pressed={on} onClick={() => setCountIn(value)}
               className={`flex-1 min-w-0 min-h-12 px-3 py-1.5 rounded-xl border text-left focus-visible:outline-2 focus-visible:outline-up
                           ${on ? "border-up bg-up/10" : "border-edge2 hover:bg-panel2"}`}>
-        <span className="block text-[13px] font-semibold text-txt">{title}</span>
-        <span className="block text-[11px] text-dim truncate">{sub}</span>
+        <span className="block text-body font-semibold text-txt">{title}</span>
+        <span className="block text-caption text-dim truncate">{sub}</span>
       </button>
     );
   };
@@ -234,10 +235,10 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
     <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="import-title"
-           className="bg-bg sm:bg-panel w-full sm:max-w-2xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl sm:border sm:border-edge
-                      flex flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+           className="bg-panel w-full sm:max-w-2xl h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge
+                      flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-2 border-b border-edge">
-          <h2 id="import-title" className="flex-1 text-base font-extrabold text-txt">Import transactions</h2>
+          <h2 id="import-title" className="flex-1 text-title font-bold text-txt">Import transactions</h2>
           <button ref={closeRef} onClick={onClose} aria-label="Close"
                   className="h-10 w-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2
                              focus-visible:outline-2 focus-visible:outline-up">
@@ -248,54 +249,54 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="p-4 space-y-3">
             {!rows.length && (
-              <p className="text-[12px] text-dim leading-snug">
+              <p className="text-note text-dim leading-snug">
                 Add screenshots of your card&apos;s transactions, or a statement (CSV, OFX, QFX or PDF).
                 You&apos;ll check everything before it&apos;s saved.
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="btn btn-primary !min-h-10 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
+              <label className="btn btn-primary cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
                 <Camera size={14} />Screenshots
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={pickShots} />
               </label>
-              <label className="btn !min-h-10 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
+              <label className="btn cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
                 <FileUp size={14} />Statement
                 <input type="file" accept=".csv,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf,text/plain" className="sr-only" onChange={pickFile} />
               </label>
-              {(shots || file) && <span className="text-[12px] text-dim truncate min-w-0 flex-1">{shots ?? file?.name}</span>}
+              {(shots || file) && <span className="text-note text-dim truncate min-w-0 flex-1">{shots ?? file?.name}</span>}
             </div>
             {file && !shots && flip !== null && (
-              <label className="flex items-center gap-3 min-h-10 text-[13px] text-txt cursor-pointer">
+              <label className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
                 <input type="checkbox" className="h-5 w-5 accent-up shrink-0" checked={flip}
                        onChange={(e) => toggleFlip(e.target.checked)} />
                 <span className="min-w-0">
                   Charges are listed as positive numbers
-                  {autoFlip && <span className="block text-[11px] text-dim">Most card statements do this, so I turned it on.</span>}
+                  {autoFlip && <span className="block text-caption text-dim">Most card statements do this, so I turned it on.</span>}
                 </span>
               </label>
             )}
 
             {error && (
-              <p role="alert" className="text-[12px] text-down bg-panel2 border border-edge rounded-lg px-3 py-2">{error}</p>
+              <p role="alert" className="text-note text-down bg-panel2 border border-edge rounded-lg px-3 py-2">{error}</p>
             )}
             {ocrPct !== null && (
-              <p role="status" className="text-[12px] text-dim tabular-nums">Reading screenshot… {Math.round(ocrPct * 100)}%</p>
+              <p role="status" className="text-note text-dim tabular-nums">Reading screenshot… {Math.round(ocrPct * 100)}%</p>
             )}
             {busy && ocrPct === null && (
-              <p role="status" className="text-[12px] text-dim">{shots ? "Finding transactions…" : "Reading your file…"}</p>
+              <p role="status" className="text-note text-dim">{shots ? "Finding transactions…" : "Reading your file…"}</p>
             )}
 
             {counts && !busy && (
-              <div className="text-[13px] text-txt tabular-nums">
+              <div className="text-body text-txt tabular-nums">
                 <b>{countParts[0]}</b>{countParts.slice(1).map((p) => <span key={p}> · {p}</span>)}
-                {rangeText && <span className="block text-[11px] text-dim">{rangeText}</span>}
+                {rangeText && <span className="block text-caption text-dim">{rangeText}</span>}
               </div>
             )}
             {shots && rows.length > 0 && !busy && (
-              <p className="text-[12px] text-dim">Screenshots can misread a letter or digit, so check names and amounts.</p>
+              <p className="text-note text-dim">Screenshots can misread a letter or digit, so check names and amounts.</p>
             )}
             {guessedCount > 0 && !busy && (
-              <p className="text-[12px] text-amber bg-panel2 border border-edge rounded-lg px-3 py-2">
+              <p className="text-note text-amber bg-panel2 border border-edge rounded-lg px-3 py-2">
                 {guessedCount === 1 ? "1 transaction had no date" : `${guessedCount} transactions had no date`}, so
                 {guessedCount === 1 ? " it's" : " they're"} set to today. Check the dates marked below.
               </p>
@@ -303,7 +304,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
 
             {months.main && !busy && (
               <fieldset className="space-y-1.5">
-                <legend className="text-[12px] font-semibold text-txt">Count in budget for</legend>
+                <legend className="text-note font-semibold text-txt">Count in budget for</legend>
                 <div className="flex gap-2">
                   {multi
                     ? chip(null, "Purchase dates", `${monthLabel(months.list[0], { bare: true })} – ${monthLabel(months.list[months.list.length - 1])}`)
@@ -311,15 +312,15 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
                   {multi && chip(months.main, monthLabel(months.main), "All in one month")}
                   {next && chip(next, monthLabel(next), "When you pay the card")}
                 </div>
-                <p className="text-[11px] text-dim">Purchase dates stay as they are either way.</p>
+                <p className="text-note text-dim">Purchase dates stay as they are either way.</p>
               </fieldset>
             )}
 
             {changedList.length > 0 && (
               <div className="rounded-lg border border-edge bg-panel2 p-3 space-y-1">
-                <div className="text-[12px] font-semibold text-txt">Remember these choices?</div>
+                <div className="text-note font-semibold text-txt">Remember these choices?</div>
                 {changedList.map(([merchant, v]) => (
-                  <label key={merchant} className="flex items-center gap-3 min-h-10 text-[13px] text-txt cursor-pointer">
+                  <label key={merchant} className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
                     <input type="checkbox" className="h-5 w-5 accent-up shrink-0" checked={v.remember}
                            onChange={(e) => setChanged((c) => ({ ...c, [merchant]: { ...v, remember: e.target.checked } }))} />
                     <span className="min-w-0">Always file <b className="break-words">{merchant}</b> as {catLabel(v.category)}</span>
@@ -340,7 +341,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
               ))}
               {rows.length > shown && (
                 <li className="p-3">
-                  <button className="btn w-full !min-h-10" onClick={() => setShown(shown + PAGE)}>
+                  <button className="btn w-full" onClick={() => setShown(shown + PAGE)}>
                     Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} left)
                   </button>
                 </li>
@@ -349,22 +350,22 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
           )}
 
           <div className="border-t border-edge">
-            <button className="w-full flex items-center gap-2 px-4 min-h-12 text-left text-[13px] font-semibold text-txt
+            <button className="w-full flex items-center gap-2 px-4 min-h-12 text-left text-body font-semibold text-txt
                                focus-visible:outline-2 focus-visible:outline-up"
                     aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>
               <span className="flex-1">Your category rules <span className="text-faint font-normal tabular-nums">({rules.length})</span></span>
-              <ChevronDown size={16} className={`text-faint transition-transform ${rulesOpen ? "" : "-rotate-90"}`} />
+              <Disclosure open={rulesOpen} />
             </button>
             {rulesOpen && (
               <div className="px-4 pb-3">
                 {rules.length === 0 ? (
-                  <p className="text-[12px] text-dim">
+                  <p className="text-note text-dim">
                     No rules yet. When you change a category here, I can remember it for next time.
                   </p>
                 ) : (
                   <ul>
                     {rules.map((r) => (
-                      <li key={r.id} className="flex items-center gap-2 min-h-10 text-[13px] border-t border-edge first:border-t-0">
+                      <li key={r.id} className="flex items-center gap-2 min-h-10 text-body border-t border-edge first:border-t-0">
                         <span className="min-w-0 flex-1 truncate text-txt">{r.pattern}</span>
                         <span className="text-dim">→ {catLabel(r.category)}</span>
                         <button className="icon-btn h-10 w-10 justify-center focus-visible:outline-2 focus-visible:outline-up"
@@ -380,9 +381,8 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
           </div>
         </div>
 
-        <div className="flex gap-2 p-3 border-t border-edge bg-bg sm:bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button className="btn !min-h-11 flex-1 sm:flex-none sm:px-6" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary !min-h-11 flex-[2] disabled:opacity-50" disabled={!selected.length || saving || busy || ocrPct !== null}
+        {rows.length > 0 && <div className="px-4 pt-3 border-t border-edge pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button className="btn btn-primary btn-lg w-full" disabled={!selected.length || saving || busy || ocrPct !== null}
                   onClick={commit}>
             {saving ? "Importing…" : !selected.length ? "Import" : (
               <span className="truncate">
@@ -391,7 +391,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
               </span>
             )}
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

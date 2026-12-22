@@ -15,7 +15,7 @@ function countdown(d: string): string {
   const diff = Math.round((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000);
   if (diff <= 0) return "today";
   if (diff === 1) return "tomorrow";
-  return `in ${diff}d`;
+  return `in ${diff} days`;
 }
 
 export default function EconCalendar() {
@@ -29,44 +29,35 @@ export default function EconCalendar() {
       .finally(() => setLoading(false));
   }, []);
 
-  const soonest = events[0];
-
   return (
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <CalendarDays size={14} /> Macro calendar
-          <span className="panel-sub text-[10px] text-faint font-medium ml-1">high-impact US macro</span>
+          <CalendarDays size={14} /> Economy
+          <span className="panel-sub text-note text-dim font-normal ml-1">reports that move the market</span>
         </span>
-        {soonest && (
-          <span className="text-[10px] text-amber font-semibold">
-            next: {soonest.event.split(" ")[0]} {countdown(soonest.date)}
-          </span>
-        )}
       </div>
       <div className="divide-y divide-edge">
         {events.length === 0 && (
-          loading ? <SkeletonRows /> : <p className="p-4 text-[13px] text-dim">No high-impact events in the next 45 days.</p>
+          loading ? <SkeletonRows /> : <p className="p-4 text-body text-dim">No high-impact events in the next 45 days.</p>
         )}
         {events.map((e, i) => (
-          <div key={`${e.date}-${i}`} className="flex items-center gap-3 px-3 py-2.5">
-            <span className="w-2 h-2 rounded-full shrink-0 bg-down" />
+          <div key={`${e.date}-${i}`} className="flex items-center gap-3 px-4 py-3 min-h-[60px]">
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-txt">
-                {e.event} {e.approx && <span className="text-[9px] text-faint font-normal">(approx)</span>}
+              <div className="text-head font-semibold text-txt">
+                {e.event} {e.approx && <span className="text-caption text-faint font-normal">about this date</span>}
               </div>
-              <div className="text-[10px] text-faint">{e.note}</div>
+              <div className="text-note text-dim">{e.note}</div>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-[11px] text-dim tabular-nums">{fmtDate(e.date)}</div>
-              <div className="text-[10px] text-amber">{countdown(e.date)}</div>
+              <div className="text-body text-txt tabular-nums">{fmtDate(e.date)}</div>
+              <div className="text-note text-dim">{countdown(e.date)}</div>
             </div>
           </div>
         ))}
       </div>
-      <p className="px-3 py-2 text-[10px] text-faint border-t border-edge">
-        Don&apos;t open new swings right into a red event — volatility spikes blow through stops. FOMC dates exact;
-        CPI approximate (~mid-month).
+      <p className="px-3 py-2 text-note text-dim border-t border-edge">
+        Prices can jump on these days, so be careful opening a new trade right before one. CPI dates are estimates.
       </p>
     </section>
   );

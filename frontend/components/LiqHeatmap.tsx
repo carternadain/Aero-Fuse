@@ -2,10 +2,10 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
+import { Flame } from "lucide-react";
+import { api, fmtPct } from "@/lib/api";
 import Skeleton from "./Skeleton";
-import Glide from "./Glide";
+import { RefreshButton, Seg } from "./ui";
 
 interface Liq {
   range: string; source: string; fallback?: boolean; step: number; error?: string;
@@ -153,7 +153,7 @@ export default function LiqHeatmap() {
     ctx.fillStyle = css.getPropertyValue("--color-panel").trim() || "#222";
     ctx.fillRect(W, 0, AXIS_W, size.h);
     ctx.fillRect(0, H, size.w, TIME_H);
-    ctx.font = "10px ui-sans-serif, system-ui";
+    ctx.font = "11px ui-sans-serif, system-ui";
     ctx.fillStyle = faint; ctx.textBaseline = "middle";
     const span = d.price_hi - d.price_lo;
     const stepP = [100, 250, 500, 1000, 2000, 2500, 5000, 10000].find((s) => span / s <= 9) ?? 10000;
@@ -162,11 +162,11 @@ export default function LiqHeatmap() {
       ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(0, Math.round(y(p)), W, 1); ctx.fillStyle = faint;
     }
     ctx.fillStyle = "#fde725"; ctx.fillRect(W, py - 8, AXIS_W, 16);
-    ctx.fillStyle = "#111"; ctx.font = "bold 10px ui-sans-serif, system-ui";
+    ctx.fillStyle = "#111"; ctx.font = "bold 11px ui-sans-serif, system-ui";
     ctx.fillText(Math.round(d.price).toLocaleString("en-US"), W + 4, py);
 
     // time axis
-    ctx.font = "10px ui-sans-serif, system-ui"; ctx.fillStyle = faint; ctx.textBaseline = "top";
+    ctx.font = "11px ui-sans-serif, system-ui"; ctx.fillStyle = faint; ctx.textBaseline = "top";
     const labels = Math.max(2, Math.floor(W / 90));
     for (let k = 0; k < labels; k++) {
       const i = Math.round((k / (labels - 1)) * (cols - 1));
@@ -201,7 +201,7 @@ export default function LiqHeatmap() {
       <div className="panel-head flex-wrap gap-2">
         <span className="panel-title">
           <Flame size={14} /> BTC liquidation heatmap
-          <span className="panel-sub text-[10px] text-faint font-medium ml-1 inline-flex items-center gap-1">where leveraged positions get wiped
+          <span className="panel-sub text-note text-dim font-normal ml-1 inline-flex items-center gap-1">Where borrowed bets get wiped out
           <InfoTip topic="the liquidation heatmap" title="How this is estimated">
             <p>{d ? `Estimated from ${d.source} open interest, candles and taker buy/sell volume` : "Estimated from open interest, candles and taker buy/sell volume"}: new positions are spread over 5–100× leverage and removed once price trades through their liquidation price. Like every public heatmap it&apos;s a model of one exchange, not actual orders.</p>
             {d && <p>Updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>}
@@ -209,20 +209,12 @@ export default function LiqHeatmap() {
           </span>
         </span>
         <div className="flex items-center gap-2">
-          <div className="seg flex rounded-lg border border-edge2 text-[11px]">
-            {RANGES.map(([k, l]) => (
-              <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}
-                      className={`px-3 py-1.5 font-bold ${range === k ? "text-up" : "text-dim hover:text-txt"}`}>{l}</button>
-            ))}
-            <Glide />
-          </div>
-          <button className="btn !py-1.5 !px-2" onClick={() => load(range)} disabled={loading} title="Refresh">
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          </button>
+          <Seg compact label="Time range" value={range} onChange={setRange} options={RANGES} />
+          <RefreshButton what="the heatmap" busy={loading} onClick={() => load(range)} />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-edge text-[11px] text-dim">
+      <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-edge text-caption text-dim">
         <div className="flex gap-1.5 max-sm:gap-1">
           {Object.entries(MAPS).map(([k, stops]) => (
             <button key={k} onClick={() => setMap(k)} title={k}
@@ -231,16 +223,16 @@ export default function LiqHeatmap() {
           ))}
         </div>
         <label className="flex items-center gap-2 flex-1 min-w-[min(180px,100%)]">
-          <span className="whitespace-nowrap">Threshold <b className="text-txt tabular-nums">{thr.toFixed(2)}</b></span>
+          <span className="whitespace-nowrap">Hide smaller than <b className="text-txt tabular-nums">{Math.round(thr * 100)}%</b></span>
           <input type="range" min={0} max={1} step={0.01} value={thr} onChange={(e) => setThr(+e.target.value)}
                  className="flex-1 min-w-0 accent-[var(--color-up)]" />
         </label>
       </div>
 
-      <div ref={box} className="relative touch-none select-none" data-noswipe style={{ height: size.h || 380 }}
+      <div ref={box} className="relative touch-pan-y select-none" data-noswipe style={{ height: size.h || 380 }}
            onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
         {!d ? <Skeleton className="absolute inset-2" /> : d.error ? (
-          <p className="absolute inset-0 flex items-center justify-center text-xs text-dim">{d.error}</p>
+          <p className="absolute inset-0 flex items-center justify-center text-note text-dim">{d.error}</p>
         ) : (
           <>
             <canvas ref={cv} className="absolute inset-0 w-full h-full" />
@@ -248,7 +240,7 @@ export default function LiqHeatmap() {
               <>
                 <div className="absolute pointer-events-none border-l border-dashed border-white/40" style={{ left: hover.x, top: 0, height: size.h - TIME_H }} />
                 <div className="absolute pointer-events-none border-t border-dashed border-white/40" style={{ top: hover.y, left: 0, width: size.w - AXIS_W }} />
-                <div className="absolute pointer-events-none rounded-lg bg-black/85 border border-white/10 px-3 py-2 text-[11.5px] text-white shadow-xl"
+                <div className="absolute pointer-events-none rounded-lg bg-black/85 border border-white/10 px-3 py-2 text-note text-white shadow-xl"
                      style={{ left: Math.min(hover.x + 12, size.w - AXIS_W - 190), top: Math.max(4, Math.min(hover.y + 12, size.h - TIME_H - 90)) }}>
                   <div className="font-bold mb-1">{hv.t.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
                   <div className="flex justify-between gap-4"><span className="text-white/60">Price level</span><span className="tabular-nums">{px(hv.price)}</span></div>
@@ -262,23 +254,23 @@ export default function LiqHeatmap() {
       </div>
 
       {d && !d.error && (
-        <div className="grid grid-cols-2 gap-3 p-3 border-t border-edge">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 p-4 border-t border-edge">
           {([["Biggest above (shorts)", d.above, "text-down"], ["Biggest below (longs)", d.below, "text-up"]] as const).map(([title, rows, tone]) => (
             <div key={title}>
-              <div className="text-[10px] font-bold tracking-widest text-faint uppercase mb-1">{title}</div>
+              <div className="text-note font-semibold text-dim mb-1">{title}</div>
               {rows.map((c) => (
-                <div key={c.price} className="flex justify-between text-[12px] py-0.5 tabular-nums">
+                <div key={c.price} className="flex justify-between text-note py-0.5 tabular-nums">
                   <span className="font-bold text-txt">{px(c.price)}</span>
-                  <span className={tone}>{c.dist_pct > 0 ? "+" : ""}{c.dist_pct.toFixed(1)}%</span>
+                  <span className={tone}>{fmtPct(c.dist_pct)}</span>
                   <span className="text-dim">{usdShort(c.usd)}</span>
                 </div>
               ))}
             </div>
           ))}
           {d.fallback && (
-            <p className="col-span-2 text-[11px] text-warn">Binance data isn&apos;t reachable right now, so this map uses OKX instead.</p>
+            <p className="sm:col-span-2 text-note text-dim">Binance data isn&apos;t reachable right now, so this map uses OKX instead.</p>
           )}
-          <p className="col-span-2 text-[10px] text-faint">
+          <p className="sm:col-span-2 text-note text-faint">
             Model of {d.source}, updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
           </p>
         </div>

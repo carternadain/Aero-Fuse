@@ -57,23 +57,23 @@ export default function RiskRating() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Gauge size={14} />Risk Rating</span>
-        <span className="flex items-center gap-1 text-[10px] text-faint">how much could swing hard or go to $0
+        <span className="panel-title"><Gauge size={14} />Risk rating</span>
+        <span className="flex items-center gap-1 text-caption text-faint">How much could swing hard
           <InfoTip topic="the risk rating"><p>Rules of thumb computed from your own numbers, not financial advice.</p></InfoTip>
         </span>
       </div>
 
       {!r || r.score == null ? (
-        <p className="p-4 text-xs text-dim">Add holdings or accounts to Net Worth to get a rating.</p>
+        <p className="p-4 text-note text-dim">Add accounts or holdings to get a rating.</p>
       ) : (
         <div className="p-4 space-y-4">
           {/* Score */}
           <div className="flex items-end gap-4">
             <div>
-              <div className="font-display text-[40px] leading-none" style={{ color: riskColor(r.score) }}>
+              <div className="font-display text-[44px] leading-none" style={{ color: riskColor(r.score) }}>
                 {r.label}
               </div>
-              <div className="text-[10px] text-faint mt-1">
+              <div className="text-caption text-faint mt-1">
                 Risk score <span className="tabular-nums text-dim font-bold">{r.score}</span>/100
               </div>
             </div>
@@ -83,13 +83,13 @@ export default function RiskRating() {
             <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-bg bg-txt"
                  style={{ left: `${r.score}%` }} />
           </div>
-          <div className="flex justify-between text-[9px] text-faint -mt-2">
-            <span>Conservative</span><span>Moderate</span><span>Aggressive</span><span>High</span><span>Very high</span>
+          <div className="flex justify-between text-note text-dim -mt-2">
+            <span>Steady</span><span>Very risky</span>
           </div>
 
           {/* Allocation */}
           <div>
-            <div className="text-[10px] font-bold tracking-widest text-dim mb-1.5">WHERE YOUR MONEY IS</div>
+            <div className="text-body font-semibold text-txt mb-2">Where your money is</div>
             <div className="flex h-3 rounded-md overflow-hidden">
               {r.buckets.map((b) => (
                 <div key={b.key} title={`${b.label}: ${b.pct}%`}
@@ -101,23 +101,23 @@ export default function RiskRating() {
                      }} />
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 mt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 mt-3">
               {r.buckets.map((b) => (
-                <div key={b.key} className="flex items-center gap-1.5 text-[11px]">
-                  <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: BUCKET_COLORS[b.key] }} />
+                <div key={b.key} className="flex items-center gap-2 text-note">
+                  <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: BUCKET_COLORS[b.key] }} />
                   <span className="text-dim truncate">{b.label}{b.speculative && <span className="text-faint"> *</span>}</span>
                   <span className="ml-auto tabular-nums text-txt">{b.pct.toFixed(0)}%</span>
-                  <span className="tabular-nums text-faint w-14 text-right">{fmtUsd(b.value)}</span>
+                  <span className="tabular-nums text-dim w-16 text-right">{fmtUsd(b.value)}</span>
                 </div>
               ))}
             </div>
-            <p className="text-[9px] text-faint mt-1.5">* striped = speculative ({r.speculative_pct?.toFixed(0)}% of your assets)</p>
+            <p className="text-note text-dim mt-1.5">* Striped means speculative: {r.speculative_pct?.toFixed(0)}% of your assets.</p>
           </div>
 
           {/* Findings */}
           <ul className="space-y-1.5">
             {r.findings.map((f, i) => (
-              <li key={i} className="flex gap-2 text-[11.5px] text-dim leading-snug">
+              <li key={i} className="flex gap-2 text-note text-dim leading-snug">
                 {LEVEL_ICON[f.level]}
                 <span>{f.text}</span>
               </li>

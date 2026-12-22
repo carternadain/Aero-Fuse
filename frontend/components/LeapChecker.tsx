@@ -44,15 +44,15 @@ function riskRead(r: number | null): { text: string; tone: string } | null {
 }
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[10px] font-bold tracking-widest text-faint uppercase">{children}</div>
+  <div className="text-note font-semibold text-dim">{children}</div>
 );
 
 function Tile({ k, children, note }: { k: string; children: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div className="rounded-lg bg-panel2/60 px-2.5 py-2 min-w-0">
-      <div className="text-[11px] text-faint truncate">{k}</div>
-      <div className="mt-0.5 font-bold tabular-nums text-txt text-[14px] truncate">{children}</div>
-      {note != null && <div className="mt-0.5 text-[11px] text-dim leading-snug tabular-nums">{note}</div>}
+      <div className="text-note text-dim truncate">{k}</div>
+      <div className="mt-0.5 font-bold tabular-nums text-txt text-head truncate">{children}</div>
+      {note != null && <div className="mt-0.5 text-caption text-dim leading-snug tabular-nums">{note}</div>}
     </div>
   );
 }
@@ -118,11 +118,11 @@ function PayoffLine({ c, spot, symbol, expiry }: { c: Contract; spot: number; sy
         <div className="absolute top-0 bottom-0 w-px bg-faint/50" style={{ left: `${xPct(spot)}%` }} aria-hidden />
         <div className={`absolute inset-0 pointer-events-none motion-safe:transition-opacity ${x != null ? "opacity-0" : ""}`} aria-hidden>
           <span className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-txt ring-2 ring-panel" style={{ left: `${beLeft}%`, top: `${zeroY}%` }} />
-          <span className="absolute whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-[10px] leading-none text-dim tabular-nums"
-                style={{ left: `${beLeft}%`, top: `${zeroY}%`, transform: `translate(${beLeft > 70 ? "-100%" : "-50%"}, calc(-100% - 6px))` }}>
+          <span className="absolute whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-dim tabular-nums"
+                style={{ left: `${beLeft}%`, top: `${zeroY}%`, transform: `translate(${beLeft > 35 ? "calc(-100% - 2px)" : "-50%"}, calc(-100% - 6px))` }}>
             Breakeven {usd(c.breakeven)}
           </span>
-          <span className="absolute left-0 whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-[10px] leading-none text-dim tabular-nums" style={{ top: `${yPct(yMin)}%`, transform: "translateY(calc(-100% - 5px))" }}>
+          <span className="absolute left-0 whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-dim tabular-nums" style={{ top: `${yPct(yMin)}%`, transform: "translateY(calc(-100% - 5px))" }}>
             Max loss {usdWhole(-c.cost)}
           </span>
         </div>
@@ -134,12 +134,12 @@ function PayoffLine({ c, spot, symbol, expiry }: { c: Contract; spot: number; sy
         )}
       </div>
       {x != null && pl != null && (
-        <div className={`absolute top-1 z-10 pointer-events-none rounded-lg bg-panel/90 px-2 py-1 text-[12px] leading-tight tabular-nums ${side}`} aria-hidden>
+        <div className={`absolute top-1 z-10 pointer-events-none rounded-lg bg-panel/90 px-2 py-1 text-note leading-tight tabular-nums ${side}`} aria-hidden>
           <div className="text-dim">{symbol} at <span className="font-bold text-txt">{usd(x)}</span></div>
           <div className="mt-0.5 font-bold text-txt">{signedUsd(pl)} <span className="font-normal text-dim">({pl >= 0 ? "+" : "−"}{Math.abs(Math.round((pl / c.cost) * 100))}%)</span></div>
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 h-5 flex items-end justify-between text-[11px] text-faint tabular-nums" aria-hidden>
+      <div className="absolute inset-x-0 bottom-0 h-5 flex items-end justify-between text-caption text-faint tabular-nums" aria-hidden>
         <span>{usdWhole(x0)}</span>
         <span className="absolute -translate-x-1/2" style={{ left: `${xPct(spot)}%` }}>Today</span>
         <span>{usdWhole(x1)}</span>
@@ -195,7 +195,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
   const sameMonth = (d: string) => expiries.filter((e) => e.date.slice(0, 7) === d.slice(0, 7)).length > 1;
   const read = riskRead(longRisk);
   const chip = (on: boolean) =>
-    `shrink-0 min-h-10 px-3 rounded-md border text-[12px] font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"}`;
+    `shrink-0 min-h-10 rounded-xl border text-note font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/60 bg-up/15 text-txt" : "border-edge2 text-dim hover:text-txt"}`;
 
   return (
     <div id="sec-leap" className="px-4 py-3 border-t border-edge scroll-mt-28">
@@ -213,7 +213,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
       {!fresh && loading ? (
         <div className="mt-2 space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-[150px] w-full" /></div>
       ) : !fresh?.available || !c || spot == null ? (
-        <p className="mt-2 text-[13px] text-dim">Option data unavailable right now.</p>
+        <p className="mt-2 text-body text-dim">Option data unavailable right now.</p>
       ) : (
         <div className={`mt-2 space-y-3 motion-safe:transition-opacity ${loading ? "opacity-60" : ""}`}>
           {/* Expiry + strike pickers */}
@@ -222,7 +222,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
               {expiries.map((e) => (
                 <button key={e.date} aria-pressed={e.date === fresh.expiry} aria-label={`Expires ${fmtLong(e.date)}`}
                         onClick={() => { if (e.date !== fresh.expiry) { haptic(); setExpiry(e.date); } }}
-                        className={chip(e.date === fresh.expiry)}>
+                        className="chip">
                   {fmtChip(e.date, sameMonth(e.date))}
                 </button>
               ))}
@@ -231,9 +231,9 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
               {contracts.map((k) => (
                 <button key={k.strike} aria-pressed={k === c} aria-label={`Strike ${usdStrike(k.strike)}, ${LABEL_NAME[k.label] ?? k.label}`}
                         onClick={() => { haptic(); setPick(k.label); }}
-                        className={`${chip(k === c)} !px-1 sm:!px-4 min-h-11 flex flex-col items-center justify-center leading-tight`}>
-                  <span className="text-[13px]">{usdStrike(k.strike)}</span>
-                  <span className={`text-[10px] font-medium ${k === c ? "text-up" : "text-faint"}`}>{LABEL_NAME[k.label] ?? k.label}</span>
+                        className={`${chip(k === c)} px-1 sm:px-4 min-h-12 flex flex-col items-center justify-center leading-tight`}>
+                  <span className="text-body">{usdStrike(k.strike)}</span>
+                  <span className="text-note font-normal text-dim">{LABEL_NAME[k.label] ?? k.label}</span>
                 </button>
               ))}
             </div>
@@ -241,14 +241,14 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
 
           {/* Breakeven hero */}
           <div>
-            <div className="text-[11px] text-faint">Breakeven at expiry</div>
-            <div className="font-display text-[32px] leading-tight font-bold tabular-nums text-txt">{usd(c.breakeven)}</div>
-            <p className="text-[13px] text-dim tabular-nums">
+            <div className="text-note text-dim">Breakeven at expiry</div>
+            <div className="font-display text-[34px] leading-tight font-bold tabular-nums text-txt">{usd(c.breakeven)}</div>
+            <p className="text-body text-dim tabular-nums">
               {c.move_pct > 0
                 ? <>Needs <span className="font-bold text-txt">+{c.move_pct.toFixed(1)}%</span> by {fmtLong(fresh.expiry!)}</>
                 : <>Already above it. Expires {fmtLong(fresh.expiry!)}</>}
             </p>
-            {!fresh.is_leap && <p className="mt-0.5 text-[11px] text-amber">Under 9 months out, so not a true LEAP.</p>}
+            {!fresh.is_leap && <p className="mt-0.5 text-caption text-amber">Under 9 months out, so not a true LEAP.</p>}
           </div>
 
           <div className="grid grid-cols-3 gap-2 sm:max-w-xl">
@@ -260,17 +260,17 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
           </div>
 
           {c.open_interest != null && c.open_interest < 100 && (
-            <p className="-mt-1 text-[12px] text-amber tabular-nums">Thinly traded: {compact(c.open_interest)} open contracts, so the spread may be wide.</p>
+            <p className="-mt-1 text-note text-amber tabular-nums">Thinly traded: {compact(c.open_interest)} open contracts, so the spread may be wide.</p>
           )}
 
           {/* Payoff at expiry */}
           <div>
-            <div className="text-[11px] text-faint mb-0.5">Profit at expiry, per contract</div>
+            <div className="text-note text-dim mb-1">Profit at expiry, per contract</div>
             <PayoffLine c={c} spot={spot} symbol={fresh.symbol} expiry={fresh.expiry!} />
           </div>
 
           {read && (
-            <p className="flex items-start gap-2 text-[13px] text-txt leading-snug">
+            <p className="flex items-start gap-2 text-body text-txt leading-snug">
               <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${read.tone}`} aria-hidden />
               <span className="min-w-0">{read.text}</span>
             </p>

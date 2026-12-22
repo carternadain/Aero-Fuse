@@ -37,13 +37,12 @@ export default function TodayBrief() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Sparkles size={14} />Today&apos;s Brief</span>
-        <span className="text-[10px] text-faint">what matters right now</span>
+        <span className="panel-title"><Sparkles size={14} />Today&apos;s brief</span>
       </div>
       {!d ? (
         <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}</div>
       ) : !d.items.length ? (
-        <p className="px-4 py-4 text-[12.5px] text-dim">Quiet day. Nothing stretched, expiring or alerting.</p>
+        <p className="px-4 py-4 text-note text-dim">Quiet day. Nothing stretched, expiring or alerting.</p>
       ) : (
         <div>
           {d.items.map((it, i) => {
@@ -51,11 +50,11 @@ export default function TodayBrief() {
             const act = () => { haptic(); if (it.ticker) openTicker(it.ticker); else if (it.go) navigate(it.go); };
             return (
               <button key={i} onClick={act}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 border-t border-edge/50 first:border-t-0 text-left hover:bg-panel2/50 active:bg-panel2">
-                <span className={`rounded-lg p-1.5 shrink-0 ${TONE[it.tone]}`}><Icon size={14} /></span>
+                      className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 border-t border-edge/50 first:border-t-0 text-left hover:bg-panel2/50 active:bg-panel2">
+                <span className={`rounded-lg p-2 shrink-0 ${TONE[it.tone]}`}><Icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] text-txt leading-snug">{it.money ? mask(it.text) : it.text}</span>
-                  {it.sub && <span className="block text-[10.5px] text-faint">{it.sub}</span>}
+                  <span className="block text-body text-txt leading-snug">{it.money ? mask(it.text) : it.text}</span>
+                  {it.sub && <span className="block text-note text-dim">{it.sub}</span>}
                 </span>
                 <ChevronRight size={14} className="text-faint shrink-0" />
               </button>

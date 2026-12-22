@@ -139,7 +139,7 @@ export default function CommandPalette() {
     for (const t of index?.tickers ?? []) {
       out.push({
         id: `t:${t.kind}:${t.symbol}`, group: "Tickers", label: t.symbol, icon: starSet.has(t.symbol) ? Star : Hash,
-        hint: [t.name, t.sector, t.owned ? "you own this" : null, t.kind === "crypto" ? "crypto" : null].filter(Boolean).join(" · "),
+        hint: [t.name, t.sector, t.owned ? "You own this" : null, t.kind === "crypto" ? "Crypto" : null].filter(Boolean).join(" · "),
         keywords: `${t.name ?? ""} ${t.sector ?? ""}`, rank: (t.owned ? 3 : 0) + (starSet.has(t.symbol) ? 2 : 0),
         run: () => openTicker({ symbol: t.symbol, kind: t.kind }),
       });
@@ -150,7 +150,7 @@ export default function CommandPalette() {
                  icon: ArrowRight, keywords: kw, run: () => navigate({ tab, sub, anchor }) });
     }
     for (const a of index?.accounts ?? []) {
-      out.push({ id: `a:${a}`, group: "Accounts", label: a, icon: Wallet, hint: "jump to account",
+      out.push({ id: `a:${a}`, group: "Accounts", label: a, icon: Wallet, hint: "Account",
                  run: () => navigate({ tab: "home", anchor: accountAnchor(a) }) });
     }
     out.push(
@@ -221,7 +221,7 @@ export default function CommandPalette() {
           <Search size={16} className="text-faint shrink-0" />
           <input ref={input} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)}
                  placeholder="Search tickers, accounts, sections…" aria-label="Search"
-                 className="no-search-cancel flex-1 min-w-0 bg-transparent py-4 text-base sm:text-[15px] text-txt placeholder:text-faint outline-none"
+                 className="no-search-cancel flex-1 min-w-0 bg-transparent py-4 text-head sm:text-head text-txt placeholder:text-faint outline-none"
                  onKeyDown={(e) => {
                    if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(results.length - 1, s + 1)); }
                    else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
@@ -236,8 +236,8 @@ export default function CommandPalette() {
         <div ref={list} className="overflow-y-auto py-1 flex-1">
           {results.length === 0 && (
             <div className="px-6 py-10 text-center">
-              <p className="text-[14px] font-semibold text-txt">No matches for “{q.trim()}”</p>
-              <p className="mt-1 text-[12px] text-dim">Try a ticker like AAPL, an account name, or a section like budget.</p>
+              <p className="text-head font-semibold text-txt">No matches for “{q.trim()}”</p>
+              <p className="mt-1 text-note text-dim">Try a ticker like AAPL, an account name, or a section like budget.</p>
             </div>
           )}
           {results.map((r, idx) => {
@@ -245,15 +245,15 @@ export default function CommandPalette() {
             const Icon = r.icon;
             return (
               <div key={r.id}>
-                {head && <div className="px-4 pt-3 pb-1 text-[10px] font-bold tracking-widest text-faint uppercase">{head}</div>}
+                {head && <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">{head}</div>}
                 <button data-idx={idx} onMouseEnter={() => setSel(idx)} onClick={() => pick(r)}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 text-left ${idx === sel ? "bg-panel2" : ""}`}>
                   <span className={`rounded-lg p-1.5 shrink-0 ${r.group === "Tickers" ? "bg-up/10 text-up" : "bg-bg/60 text-amber"}`}>
                     <Icon size={14} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-bold text-txt truncate">{r.label}</span>
-                    {r.hint && <span className="block text-[11px] text-faint truncate">{r.hint}</span>}
+                    <span className="block text-head font-bold text-txt truncate">{r.label}</span>
+                    {r.hint && <span className="block text-note text-dim truncate">{r.hint}</span>}
                   </span>
                   {idx === sel && <CornerDownLeft size={13} className="text-faint hidden sm:block" />}
                 </button>

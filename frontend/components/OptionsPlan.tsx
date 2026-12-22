@@ -2,11 +2,13 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useState } from "react";
-import { ChevronDown, Hourglass, Plus, RefreshCw, Target, Trash2 } from "lucide-react";
-import { api, fmtPrice } from "@/lib/api";
+import { Hourglass, Plus, Target, Trash2 } from "lucide-react";
+import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { haptic, navigate, openTicker } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
+import { fmtUsd } from "./NetWorth";
 import Skeleton from "./Skeleton";
+import { Disclosure, Empty, RefreshButton, Sheet, SheetActions } from "./ui";
 
 interface Sig { name: string; value: string; heat: number | null; note: string }
 interface Heat {
@@ -41,7 +43,7 @@ function heatColor(h: number | null): string {
 function Bar({ h, label }: { h: number | null; label: string }) {
   return (
     <div className="min-w-0">
-      <div className="flex justify-between text-[10px]"><span className="text-faint">{label}</span>
+      <div className="flex justify-between text-note"><span className="text-dim">{label}</span>
         <span className="font-bold tabular-nums" style={{ color: heatColor(h) }}>{h != null ? h.toFixed(0) : "—"}</span></div>
       <div className="h-1.5 rounded-full bg-edge mt-1 relative overflow-hidden"
            style={{ background: "linear-gradient(90deg, var(--color-cyan), var(--color-up) 35%, var(--color-dim) 52%, var(--color-amber) 66%, var(--color-down))", opacity: 0.35 }} />
@@ -55,12 +57,12 @@ function Bar({ h, label }: { h: number | null; label: string }) {
 }
 
 const PRESETS: [string, Rule][] = [
-  ["Ladder 50/100/200", { tp: [{ pct: 50, trim: 25 }, { pct: 100, trim: 25 }, { pct: 200, trim: 25 }], stop: -35 }],
-  ["Swing 20/40 + stop", { tp: [{ pct: 20, trim: 33 }, { pct: 40, trim: 33 }], stop: -15, trail: 12 }],
-  ["Options 100% + decay", { tp: [{ pct: 100, trim: 50 }], stop: -50, heat: 80 }],
+  ["Sell in thirds", { tp: [{ pct: 50, trim: 25 }, { pct: 100, trim: 25 }, { pct: 200, trim: 25 }], stop: -35 }],
+  ["Quick swing", { tp: [{ pct: 20, trim: 33 }, { pct: 40, trim: 33 }], stop: -15, trail: 12 }],
+  ["Half at double", { tp: [{ pct: 100, trim: 50 }], stop: -50, heat: 80 }],
 ];
 
-function RuleEditor({ row, onSaved }: { row: Row; onSaved: () => void }) {
+function RuleEditor({ row, onClose, onSaved }: { row: Row; onClose: () => void; onSaved: () => void }) {
   const [r, setR] = useState<Rule>(row.rule ?? { tp: [] });
   const save = async (rule: Rule | null) => {
     await api.put("/api/exits/rule", { key: row.key, rule });
@@ -69,74 +71,72 @@ function RuleEditor({ row, onSaved }: { row: Row; onSaved: () => void }) {
   };
   const num = (v: string) => (v === "" ? undefined : Number(v));
   return (
-    <div className="mt-3 rounded-xl border border-edge bg-panel2/30 p-3 space-y-2 text-[12px]">
-      <div className="text-[10px] font-bold tracking-widest text-faint">YOUR SELL PLAN</div>
-      <div className="flex flex-wrap gap-1.5">
+    <Sheet title={`Sell plan for ${row.display}`} onClose={onClose}>
+    <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); save(r); }}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ready-made plans">
         {PRESETS.map(([n, p]) => (
-          <button key={n} onClick={() => setR(p)} className="chip-tap min-h-10 px-3 rounded-md border border-edge2 text-[11px] font-semibold text-dim hover:text-txt">{n}</button>
+          <button key={n} type="button" onClick={() => setR(p)} className="chip">{n}</button>
         ))}
       </div>
-      {r.tp.map((t, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <span className="text-dim w-8 sm:w-20 shrink-0"><span className="sm:hidden">TP{i + 1}</span><span className="hidden sm:inline">Take profit</span></span>
-          <span className="text-faint"><span className="hidden sm:inline">at </span>+</span>
-          <input className="field !py-1 max-sm:flex-1 sm:w-16 min-w-0" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={t.pct}
-                 onChange={(e) => setR({ ...r, tp: r.tp.map((x, j) => (j === i ? { ...x, pct: Number(e.target.value) } : x)) })} />
-          <span className="text-faint whitespace-nowrap">% trim</span>
-          <input className="field !py-1 max-sm:flex-1 sm:w-14 min-w-0" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={t.trim}
-                 onChange={(e) => setR({ ...r, tp: r.tp.map((x, j) => (j === i ? { ...x, trim: Number(e.target.value) } : x)) })} />
-          <span className="text-faint">%</span>
-          <button className="icon-btn ml-auto h-10 w-10" aria-label="Remove level" onClick={() => setR({ ...r, tp: r.tp.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>
-        </div>
-      ))}
-      <button className="min-h-10 text-[11px] text-up font-semibold flex items-center gap-1"
-              onClick={() => setR({ ...r, tp: [...r.tp, { pct: (r.tp.at(-1)?.pct ?? 0) + 50, trim: 25 }] })}>
-        <Plus size={12} /> add take-profit level
-      </button>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        <label className="field-wrap"><span className="field-label">Stop at −%</span>
-          <input className="field !py-1 w-full" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.stop != null ? Math.abs(r.stop) : ""} onChange={(e) => setR({ ...r, stop: num(e.target.value) })} /></label>
-        <label className="field-wrap"><span className="field-label">Trail % off high</span>
-          <input className="field !py-1 w-full" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.trail ?? ""} onChange={(e) => setR({ ...r, trail: num(e.target.value) })} /></label>
-        <label className="field-wrap max-sm:col-span-2"><span className="field-label">Flag heat ≥</span>
-          <input className="field !py-1 w-full" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={r.heat ?? ""} onChange={(e) => setR({ ...r, heat: num(e.target.value) })} /></label>
+      <div className="space-y-2">
+        {r.tp.length > 0 && (
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 field-label" aria-hidden><span>When it&apos;s up (%)</span><span>Sell (%)</span><span /></div>
+        )}
+        {r.tp.map((t, i) => (
+          <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 items-center">
+            <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={t.pct} aria-label={`Level ${i + 1}: gain in percent`}
+                   onChange={(e) => setR({ ...r, tp: r.tp.map((x, j) => (j === i ? { ...x, pct: Number(e.target.value) } : x)) })} />
+            <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={t.trim} aria-label={`Level ${i + 1}: percent to sell`}
+                   onChange={(e) => setR({ ...r, tp: r.tp.map((x, j) => (j === i ? { ...x, trim: Number(e.target.value) } : x)) })} />
+            <button type="button" className="icon-btn !m-0 h-10 w-10 rounded-lg focus-visible:outline-2 focus-visible:outline-cyan" aria-label={`Remove level ${i + 1}`} onClick={() => setR({ ...r, tp: r.tp.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>
+          </div>
+        ))}
+        <button type="button" className="btn" onClick={() => setR({ ...r, tp: [...r.tp, { pct: (r.tp.at(-1)?.pct ?? 0) + 50, trim: 25 }] })}><Plus size={14} aria-hidden />Add level</button>
       </div>
-      <div className="flex gap-2 justify-end pt-1">
-        {row.rule && <button className="btn min-h-10" onClick={() => save(null)}>Remove plan</button>}
-        <button className="btn btn-primary min-h-10" onClick={() => save(r)}>Save plan</button>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="field-wrap"><span className="field-label">Stop loss (% down)</span>
+          <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.stop != null ? Math.abs(r.stop) : ""} onChange={(e) => setR({ ...r, stop: num(e.target.value) })} /></label>
+        <label className="field-wrap"><span className="field-label">Trailing stop (%)</span>
+          <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.trail ?? ""} onChange={(e) => setR({ ...r, trail: num(e.target.value) })} /></label>
+        <label className="field-wrap col-span-2"><span className="field-label">Tell me when heat reaches (0 to 100)</span>
+          <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={r.heat ?? ""} onChange={(e) => setR({ ...r, heat: num(e.target.value) })} /></label>
       </div>
-      <p className="text-[10px] text-faint">Checked every 10 minutes. When a level hits you get a push notification (if on), once per hit.</p>
-    </div>
+      <p className="text-note text-dim leading-snug">Checked every 10 minutes. You get one notification each time a level is reached.</p>
+      <SheetActions submit="Save plan" del={row.rule ? { label: "Remove plan", run: () => save(null) } : undefined} />
+    </form>
+    </Sheet>
   );
 }
 
-function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
-  const [open, setOpen] = useState(false);
+function RowCard({ row, only, onSaved }: { row: Row; only: boolean; onSaved: () => void }) {
+  // One option on a big screen: there is room, so show everything
+  const [open, setOpen] = useState(() => only && window.matchMedia("(min-width: 1024px)").matches);
   const [edit, setEdit] = useState(false);
   const h = row.heat;
   const o = row.option;
   const target = row.kind === "option" && o ? { symbol: o.underlying, kind: "stock" as const } : { symbol: row.symbol, kind: row.kind as "crypto" | "stock" };
   return (
     <div className="border-t border-edge/60 first:border-t-0">
-      <button className="w-full text-left px-4 py-3 min-h-10" onClick={() => setOpen(!open)}>
+      <button aria-expanded={open} className="w-full text-left px-4 py-3 min-h-10 hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan" onClick={() => setOpen(!open)}>
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 border"
                style={{ borderColor: heatColor(h.overall), background: `color-mix(in srgb, ${heatColor(h.overall)} 12%, transparent)` }}>
-            <span className="text-[16px] font-extrabold tabular-nums leading-none" style={{ color: heatColor(h.overall) }}>{h.overall?.toFixed(0) ?? "—"}</span>
-            <span className="text-[8px] font-bold uppercase text-faint mt-0.5">heat</span>
+            <span className="text-head font-extrabold tabular-nums leading-none text-txt">{h.overall?.toFixed(0) ?? "—"}</span>
+            <span className="text-caption font-semibold text-dim mt-0.5">heat</span>
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-[14px] font-bold text-txt truncate">{row.display}</span>
-              <span className="text-[10px] font-bold" style={{ color: heatColor(h.overall) }}>{h.labels?.overall}</span>
+              <span className="text-head font-bold text-txt truncate">{row.display}</span>
+              <span className="text-caption font-bold" style={{ color: heatColor(h.overall) }}>{h.labels?.overall}</span>
             </div>
-            <div className="text-[11px] text-faint truncate tabular-nums">
-              {fmtCents(row.value)} · {row.weight_pct}% of holdings
-              {row.gain_pct != null && <> · <span className={row.gain_pct >= 0 ? "text-up" : "text-down"}>{row.gain_pct >= 0 ? "+" : ""}{row.gain_pct.toFixed(1)}%</span></>}
-              {row.from_high_pct != null && <> · {row.from_high_pct.toFixed(0)}% off 3M high</>}
+            <div className="text-note text-dim tabular-nums">
+              {fmtCents(row.value)}
+              {row.gain_pct != null && <> · <span className={row.gain_pct >= 0 ? "text-up" : "text-down"}>{fmtPct(row.gain_pct)}</span></>}
+              {" · "}{row.weight_pct}% of holdings
+              {row.from_high_pct != null && <> · {Math.abs(row.from_high_pct).toFixed(0)}% below its 3-month high</>}
             </div>
           </div>
-          <ChevronDown size={16} className={`text-faint transition-transform shrink-0 ${open ? "" : "-rotate-90"}`} />
+          <Disclosure open={open} />
         </div>
         <div className="grid grid-cols-3 gap-3 mt-3">
           <Bar h={h.short} label="Short" />
@@ -146,7 +146,7 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
         {row.hits.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {row.hits.map((x) => (
-              <span key={x.id} className={`text-[10.5px] font-bold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
+              <span key={x.id} className={`text-caption font-bold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
                 <Target size={10} className="inline -mt-0.5 mr-1" />{x.text}
               </span>
             ))}
@@ -158,46 +158,48 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
         <div className="px-4 pb-4">
           {o && (
             <div className="rounded-xl border border-edge bg-panel2/30 p-3 mb-3">
-              <div className="text-[10px] font-bold tracking-widest text-faint mb-2 flex items-center gap-1"><Hourglass size={11} /> OPTION CLOCK</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
-                <Cell k="Expires" v={`${new Date(o.expiry + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" })} · ${o.dte}d`}
+              <div className="text-note font-semibold text-dim mb-2">What time is costing you</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-note">
+                <Cell k="Expires" v={`${new Date(o.expiry + "T12:00:00").toLocaleDateString([], { month: "short", year: "numeric" })} · ${o.dte}d`}
                       tone={o.dte < 60 ? "text-down" : o.dte < 150 ? "text-amber" : undefined} />
-                <Cell k={`${o.underlying} vs $${o.strike} strike`} v={o.moneyness_pct != null ? `${o.moneyness_pct >= 0 ? "+" : ""}${o.moneyness_pct.toFixed(1)}% ${o.itm ? "ITM" : "OTM"}` : "—"} />
-                <Cell k="Breakeven at expiry" v={o.breakeven != null ? `$${fmtPrice(o.breakeven)} (${(o.to_breakeven_pct ?? 0) >= 0 ? "+" : ""}${o.to_breakeven_pct?.toFixed(1)}%)` : "—"} />
-                <Cell k="Time value (of price)" v={o.time_value_share != null ? `${o.time_value_share.toFixed(0)}% · ${isHidden() ? "•••" : fmtCents(o.time_value ?? 0)}` : "—"} />
-                <Cell k="Fades in next 30d" v={o.fade_30d != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.fade_30d)}`) : "—"} tone="text-amber" />
-                <Cell k="Decay per day now" v={o.per_day_now != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.per_day_now)}`) : "—"} />
+                <Cell k={`From $${o.strike} strike`} v={o.moneyness_pct != null ? `${fmtPct(o.moneyness_pct)} ${o.itm ? "ITM" : "OTM"}` : "—"} />
+                <Cell k="Breakeven at expiry" v={o.breakeven != null ? `$${fmtPrice(o.breakeven)} (${fmtPct(o.to_breakeven_pct ?? 0)})` : "—"} />
+                <Cell k="Time value" v={o.time_value_share != null ? `${isHidden() ? "•••" : fmtUsd(o.time_value ?? 0)} (${o.time_value_share.toFixed(0)}%)` : "—"} />
+                <Cell k="Fades in 30 days" v={o.fade_30d != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.fade_30d)}`) : "—"} tone="text-amber" />
+                <Cell k="Fades each day" v={o.per_day_now != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.per_day_now)}`) : "—"} />
               </div>
-              <p className="text-[10.5px] text-faint mt-2 leading-relaxed">
+              <p className="text-note text-dim mt-2 leading-relaxed">
                 If {o.underlying} doesn&apos;t move, the time-value part of the price shrinks, slowly now and faster in the last ~60 days.
                 Estimates use the square-root-of-time rule, not a full options model.
               </p>
             </div>
           )}
+          <div className="grid gap-x-8 gap-y-3 lg:grid-cols-3">
           {(["short", "mid", "long"] as const).map((hz) => (
-            <div key={hz} className="mb-2">
-              <div className="text-[10px] font-bold tracking-widest text-faint uppercase">
+            <div key={hz}>
+              <div className="text-note font-semibold text-dim">
                 {hz === "short" ? "Short term" : hz === "mid" ? "Mid term" : "Long term"} · <span style={{ color: heatColor(h[hz]) }}>{h.labels?.[hz]}</span>
               </div>
               {h.signals[hz].map((s) => (
                 <div key={s.name} className="flex items-start gap-2 py-1.5 border-b border-edge/40 last:border-b-0">
                   <span className="mt-1 w-2 h-2 rounded-full shrink-0" style={{ background: heatColor(s.heat) }} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-2 text-[12px]"><span className="text-txt font-semibold">{s.name}</span>
-                      <span className="tabular-nums text-dim">{s.value}</span></div>
-                    <div className="text-[10.5px] text-faint leading-snug">{s.note}</div>
+                    <div className="flex justify-between gap-2 text-note"><span className="text-txt font-semibold">{s.name}</span>
+                      <span className="tabular-nums text-dim">{String(s.value).replace(/-(?=\d)/g, "−")}</span></div>
+                    <div className="text-note text-dim leading-snug">{s.note}</div>
                   </div>
                 </div>
               ))}
             </div>
           ))}
-          <div className="flex gap-2 mt-2">
-            <button className="btn min-h-10" onClick={() => openTicker(target)}>Chart & details</button>
-            <button className={`min-h-10 btn ${edit ? "" : "btn-primary"}`} onClick={() => setEdit(!edit)}>
+          </div>
+          <div className="flex flex-wrap gap-2 mt-4">
+            <button className="btn" onClick={() => openTicker(target)}>Full chart</button>
+            <button className="btn btn-primary" onClick={() => setEdit(true)}>
               <Target size={12} /> {row.rule ? "Edit sell plan" : "Set sell plan"}
             </button>
           </div>
-          {edit && <RuleEditor row={row} onSaved={() => { setEdit(false); onSaved(); }} />}
+          {edit && <RuleEditor row={row} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); onSaved(); }} />}
         </div>
       )}
     </div>
@@ -207,7 +209,7 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
 function Cell({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) {
   return (
     <div className="rounded-lg bg-panel/60 px-2.5 py-1.5 min-w-0">
-      <div className="text-[10px] text-faint truncate">{k}</div>
+      <div className="text-note text-dim truncate">{k}</div>
       <div className={`font-bold tabular-nums truncate ${tone ?? "text-txt"}`}>{v}</div>
     </div>
   );
@@ -226,28 +228,27 @@ export default function OptionsPlan() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="text-[12px] text-dim">Options you hold</span>
-        <div className="flex items-center gap-1">
+        <span className="panel-title"><Hourglass size={14} />Options you hold</span>
+        <div className="flex items-center gap-2">
           <InfoTip topic="options you hold" title="Reading your options">
             <p>Heat is 0-100 for the stock behind the option: under 30 = washed out, 45-58 = neutral, over 70 = stretched, over 82 = overheated. It describes how stretched price is, not where it goes next.</p>
             <p>The option clock shows what time is costing you: days to expiry, breakeven, and how much of the price is time value that fades if the stock doesn&apos;t move.</p>
             <p>Sell plans are checked every 10 minutes. When a level hits you get a push notification (if on), once per hit.</p>
           </InfoTip>
-          <button className="btn min-h-10 min-w-10 !px-2" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh"><RefreshCw size={14} className={loading ? "animate-spin" : ""} /></button>
+          <RefreshButton what="options" busy={loading} onClick={load} />
         </div>
       </div>
 
-      <p className="px-4 pt-2 text-[10.5px] text-faint">Tap a row for the data behind it.</p>
 
       {!d ? (
         <div className="p-3 space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : (
         <>
-          {rows.map((r) => <RowCard key={r.key} row={r} onSaved={load} />)}
-          {!rows.length && <p className="px-4 py-5 text-[12px] text-dim">No options held right now.</p>}
-          <div className="px-4 py-3 border-t border-edge text-[10.5px] text-faint leading-relaxed space-y-1">
+          {rows.map((r) => <RowCard key={r.key} row={r} only={rows.length === 1} onSaved={load} />)}
+          {!rows.length && <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>You don&apos;t hold any options right now.</Empty>}
+          <div className="px-4 py-3 border-t border-edge text-note text-dim leading-relaxed space-y-1">
             {noCost > 0 && <p>{noCost} {noCost === 1 ? "option has" : "options have"} no cost basis, so gains and % rules can&apos;t be checked.{" "}
-              <button className="text-up font-semibold min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth →</button></p>}
+              <button className="text-up font-semibold min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth</button></p>}
             <p>Not financial advice. The decision is yours; this is the data and your own plan side by side.</p>
           </div>
         </>

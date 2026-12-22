@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, ChevronRight, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarClock, ChevronRight, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
 import { fmtUsd } from "./NetWorth";
-import Glide from "./Glide";
+import { Empty, FieldError, Seg, Sheet, SheetActions } from "./ui";
 
 interface Contribution {
   id: number;
@@ -31,7 +31,6 @@ interface PlanResponse {
 const FREQ_LABEL: Record<string, string> = {
   weekly: "/ week", biweekly: "/ 2 weeks", semimonthly: "twice a month", monthly: "/ month",
 };
-const BUCKETS = ["retirement", "brokerage", "cash", "crypto"] as const;
 
 /** Future value of today's balance plus a monthly deposit, compounded monthly. */
 function project(start: number, monthly: number, annualPct: number, years: number): number {
@@ -82,10 +81,6 @@ function check(f: FormState) {
 const niceError = (e: unknown) =>
   String(e instanceof Error ? e.message : e).replace(/^\d+:\s*/, "").replace(/^\{"detail":"(.*)"\}$/, "$1") || "Something went wrong.";
 
-function FieldError({ id, msg }: { id: string; msg?: string | null }) {
-  return msg ? <p id={id} role="alert" className="text-[13px] leading-snug text-down">{msg}</p> : null;
-}
-
 /** Bottom sheet (centered dialog on desktop) for adding or editing one contribution. */
 function ContributionSheet({
   title, initial, saveLabel, onClose, onSubmit, onDelete,
@@ -101,20 +96,6 @@ function ContributionSheet({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  const first = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") closeRef.current(); };
-    window.addEventListener("keydown", k);
-    document.body.style.overflow = "hidden";
-    const t = !initial.account ? setTimeout(() => first.current?.focus(), 50) : undefined;
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; if (t) clearTimeout(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const { errors, ok, payload } = check(f);
   const set = (patch: Partial<FormState>) => setF((cur) => ({ ...cur, ...patch }));
   const e = (k: keyof typeof errors) => (tried ? errors[k] : null);
@@ -135,21 +116,11 @@ function ContributionSheet({
   };
 
   return (
-    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
-         onMouseDown={(ev) => { if (ev.target === ev.currentTarget && !busy) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="sp-sheet-h"
-           className="bg-panel w-full sm:max-w-md max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
-                      pb-[max(16px,env(safe-area-inset-bottom))]">
-        <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
-          <h2 id="sp-sheet-h" className="flex-1 text-[17px] font-bold text-txt">{title}</h2>
-          <button type="button" className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"
-                  onClick={onClose} aria-label="Close"><X size={18} /></button>
-        </div>
-
-        <form className="px-4 space-y-4" noValidate onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
+    <Sheet title={title} onClose={() => { if (!busy) onClose(); }}>
+        <form className="sheet-form" noValidate onSubmit={(ev) => { ev.preventDefault(); submit(); }}>
           <div className="field-wrap">
             <label htmlFor="sp-account" className="field-label">Account</label>
-            <input id="sp-account" ref={first} className="field" placeholder="e.g. Roth IRA" autoComplete="off" enterKeyHint="next"
+            <input id="sp-account" autoFocus={!initial.account} className="field" placeholder="e.g. Roth IRA" autoComplete="off" enterKeyHint="next"
                    value={f.account} aria-invalid={!!e("account")} aria-describedby={e("account") ? "sp-account-err" : undefined}
                    onChange={(ev) => set({ account: ev.target.value })} />
             <FieldError id="sp-account-err" msg={e("account")} />
@@ -171,7 +142,7 @@ function ContributionSheet({
               <FieldError id="sp-match-err" msg={e("employer_match")} />
             </div>
           </div>
-          <p className="-mt-2 text-[12px] text-dim leading-snug">Both amounts are per payment, on the schedule below.</p>
+          <p className="-mt-2 text-note text-dim leading-snug">Both amounts are per payment, on the schedule below.</p>
 
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
             <label className="field-wrap">
@@ -211,35 +182,14 @@ function ContributionSheet({
                      aria-describedby={e("match_max") ? "sp-max-err" : "sp-max-hint"}
                      onChange={(ev) => set({ match_max: ev.target.value })} />
               <FieldError id="sp-max-err" msg={e("match_max")} />
-              {!e("match_max") && <span id="sp-max-hint" className="text-[12px] text-dim leading-snug">The most your employer will add per payment, if you know it.</span>}
+              {!e("match_max") && <span id="sp-max-hint" className="text-note text-dim leading-snug">The most your employer will add per payment, if you know it.</span>}
             </div>
           )}
 
-          {err && <p role="alert" className="text-[13px] leading-snug text-down">{err}</p>}
-
-          <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">
-            {busy && !confirmDel ? "Saving…" : saveLabel}
-          </button>
+          <SheetActions error={err} busy={busy} submit={saveLabel}
+                        del={onDelete ? { label: "Delete contribution", ask: "Delete this from your savings plan?", run: del } : undefined} />
         </form>
-
-        {onDelete && (
-          <div className="px-4 pt-4">
-            {!confirmDel ? (
-              <button type="button" onClick={() => setConfirmDel(true)} disabled={busy}
-                      className="btn w-full !min-h-11 !text-down">Delete contribution</button>
-            ) : (
-              <div role="group" aria-labelledby="sp-del-h" className="rounded-xl border border-edge2 p-3 space-y-2">
-                <p id="sp-del-h" className="text-[14px] text-txt">Remove this from your savings plan?</p>
-                <button type="button" disabled={busy} className="btn w-full !min-h-11 !bg-down !border-down !text-bg" onClick={del}>
-                  {busy ? "Deleting…" : "Delete"}
-                </button>
-                <button type="button" disabled={busy} className="btn w-full !min-h-10" onClick={() => setConfirmDel(false)}>Cancel</button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -294,51 +244,45 @@ export default function SavingsPlan() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarClock size={14} />Savings Plan</span>
-        <button className="btn btn-primary !py-1 !px-2" onClick={openNew} aria-label="Add a recurring contribution">
-          <Plus size={12} strokeWidth={3} />
+        <span className="panel-title"><CalendarClock size={14} />Savings plan</span>
+        <button className="btn btn-primary btn-icon" onClick={openNew} aria-label="Add a contribution">
+          <Plus size={16} />
         </button>
       </div>
 
-      <div className="px-4 pt-3">
+      {monthlyTotal > 0 && <div className="px-4 pt-3">
         <div className="font-display text-[34px] leading-none text-txt tabular-nums">
-          {fmtUsd(monthlyTotal)}<span className="text-base text-faint"> / month</span>
+          {fmtUsd(monthlyTotal)}<span className="text-head text-faint"> / month</span>
         </div>
-        <div className="text-[13px] text-dim mt-1.5 tabular-nums">
+        <div className="text-body text-dim mt-1.5 tabular-nums">
           {fmtUsd(plan?.monthly_you ?? 0)} from you
           {(plan?.monthly_match ?? 0) > 0 && <> + <span className="text-cyan">{fmtUsd(plan!.monthly_match)} free employer match</span></>}
           {" · "}{fmtUsd(monthlyTotal * 12)} a year
         </div>
-      </div>
+      </div>}
 
-      <div className="mt-3 border-t border-edge">
+      <div className={monthlyTotal > 0 ? "mt-3 border-t border-edge" : ""}>
         {failed && !plan && (
-          <div className="p-4">
-            <p className="text-[13px] text-dim">Couldn&apos;t load your savings plan.</p>
-            <button className="btn min-h-10 mt-2" onClick={refresh}>Try again</button>
-          </div>
+          <Empty retry={refresh}>Couldn&apos;t load your savings plan.</Empty>
         )}
         {plan?.contributions.length === 0 && (
-          <div className="p-4 space-y-3">
-            <p className="text-[13px] text-dim leading-snug">Add what you put away each paycheck or month: 401(k), Roth, brokerage, savings.</p>
-            <button className="btn btn-primary" onClick={openNew}><Plus size={14} strokeWidth={3} />Add contribution</button>
-          </div>
+          <Empty action={{ label: "Add a contribution", onClick: openNew }}>Add what you put away each paycheck or month: 401(k), Roth, brokerage, savings.</Empty>
         )}
         {plan?.contributions.map((c) => (
           <button key={c.id} onClick={() => startEdit(c)}
                   className="w-full min-h-[60px] text-left flex items-center gap-3 px-4 py-2.5 border-t border-edge first:border-t-0 transition-colors
                              active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-txt leading-tight truncate">{c.account}</span>
-              <span className="block text-[13px] text-dim leading-snug mt-0.5 tabular-nums">
+              <span className="block text-head font-semibold text-txt leading-tight truncate">{c.account}</span>
+              <span className="block text-body text-dim leading-snug mt-0.5 tabular-nums">
                 {fmtUsd(c.amount)} {FREQ_LABEL[c.frequency]}
                 {c.employer_match > 0 && <span className="text-cyan"> + {fmtUsd(c.employer_match)} match</span>}
                 <span className="capitalize"> · {c.bucket}</span>
               </span>
             </span>
             <span className="text-right tabular-nums shrink-0">
-              <span className="block text-[15px] font-semibold text-txt">{fmtUsd(c.monthly + c.monthly_match)}</span>
-              <span className="block text-[12px] text-faint">per month</span>
+              <span className="block text-head font-semibold text-txt">{fmtUsd(c.monthly + c.monthly_match)}</span>
+              <span className="block text-note text-faint">per month</span>
             </span>
             <ChevronRight size={16} className="shrink-0 text-faint" />
           </button>
@@ -348,27 +292,19 @@ export default function SavingsPlan() {
       {/* Projection */}
       <div className="border-t border-edge p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <span className="text-[12px] font-bold tracking-wider text-dim">IF YOU KEEP THIS UP</span>
-          <div className="seg flex rounded-lg border border-edge2 text-[13px]" role="radiogroup" aria-label="Average yearly return">
-            {[4, 7, 10].map((p) => (
-              <button key={p} role="radio" aria-checked={ret === p} onClick={() => setRet(p)}
-                      className={`chip-tap px-3 py-1 font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${ret === p ? "text-up" : "text-dim hover:text-txt"}`}>
-                {p}%/yr
-              </button>
-            ))}
-            <Glide />
-          </div>
+          <span className="text-head font-semibold text-txt">{monthlyTotal > 0 ? "If you keep this up" : "What you have now could grow to"}</span>
+          <Seg compact label="Average yearly return" value={ret} onChange={setRet} options={[[4, "4%"], [7, "7%"], [10, "10%"]]} />
         </div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {proj.map(({ y, v }) => (
-            <div key={y} className="rounded-lg bg-panel2/60 px-1 py-2 text-center min-w-0">
-              <div className="text-[12px] text-dim">{y} {y === 1 ? "year" : "years"}</div>
-              <div className="text-[14px] font-bold tabular-nums text-txt truncate">{fmtUsd(v)}</div>
+            <div key={y} className="rounded-xl bg-panel2/60 px-3 py-2.5 min-w-0">
+              <div className="text-note text-dim">In {y} {y === 1 ? "year" : "years"}</div>
+              <div className="text-title font-semibold tabular-nums text-txt truncate">{fmtUsd(v)}</div>
             </div>
           ))}
         </div>
-        <p className="text-[12px] text-dim leading-snug mt-3">
-          Starts from today&apos;s net worth and adds your monthly total at an average {ret}% a year. Real markets go up and down.
+        <p className="text-note text-dim leading-snug mt-3">
+          Starts from today&apos;s net worth{monthlyTotal > 0 ? " and adds your monthly total" : ""} at an average {ret}% a year. Real markets go up and down.
         </p>
       </div>
 

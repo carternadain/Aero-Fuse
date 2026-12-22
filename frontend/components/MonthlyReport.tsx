@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, FileBarChart, PiggyBank, TrendingDown, TrendingUp, X } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { on, openReport } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import { SHEET_BTN } from "./ui";
 
 interface Mover { symbol: string; pct: number; usd: number }
 interface Report {
@@ -48,26 +49,26 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
 
   const up = (r?.change ?? 0) >= 0;
   const Row = ({ m, tone }: { m: Mover; tone: "up" | "down" }) => (
-    <div className="flex items-center justify-between py-1.5 text-[13px]">
+    <div className="flex items-center justify-between py-1.5 text-body">
       <span className="font-bold text-txt">{m.symbol}</span>
-      <span className="tabular-nums text-dim">{m.pct >= 0 ? "+" : ""}{m.pct.toFixed(1)}%</span>
+      <span className="tabular-nums text-dim">{fmtPct(m.pct)}</span>
       <span className={`tabular-nums font-bold w-24 text-right ${tone === "up" ? "text-up" : "text-down"}`}>{signed(m.usd)}</span>
     </div>
   );
 
   return (
-    <div className="sheet-back fixed inset-0 z-[86] bg-black/70 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-edge2
+      <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-edge
                       bg-gradient-to-b from-panel2 via-panel to-bg pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 px-3 pt-3">
-          <button className="icon-btn" aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
+          <button className={SHEET_BTN} aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
           <div className="flex-1 text-center">
-            <div className="text-[10px] font-bold tracking-[0.2em] text-faint">MONTHLY REPORT</div>
-            <div className="font-display text-[26px] leading-tight text-txt">{r?.label ?? new Date(month + "-15").toLocaleDateString([], { month: "long", year: "numeric" })}</div>
+            <div className="text-note font-semibold text-dim">Monthly report</div>
+            <div className="font-display text-[28px] leading-tight text-txt">{r?.label ?? new Date(month + "-15").toLocaleDateString([], { month: "long", year: "numeric" })}</div>
           </div>
-          <button className="icon-btn" aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} /></button>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className={SHEET_BTN} aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} /></button>
+          <button className={SHEET_BTN} onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
 
         {!r ? (
@@ -78,10 +79,10 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
               <div className={`font-display text-[52px] leading-none ${up ? "text-up" : "text-down"}`}>
                 {(r.change_pct ?? 0) >= 0 ? "+" : "−"}{Math.abs(r.change_pct ?? 0).toFixed(2)}%
               </div>
-              <div className="text-[13px] text-dim mt-1 tabular-nums">
+              <div className="text-body text-dim mt-1 tabular-nums">
                 {r.change != null && signed(r.change)} · {r.nw_start != null && fmtCents(r.nw_start).replace(/\.\d\d$/, "")} → {r.nw_end != null && fmtCents(r.nw_end).replace(/\.\d\d$/, "")}
               </div>
-              {!r.complete && <div className="text-[10px] text-amber mt-1">Month in progress</div>}
+              {!r.complete && <div className="text-caption text-amber mt-1">Month in progress</div>}
             </div>
 
             {r.series.length > 1 && (
@@ -105,23 +106,23 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
             <div className="grid grid-cols-2 gap-2 mt-3">
               {r.best_day && (
                 <div className="rounded-xl bg-panel2/60 p-3">
-                  <div className="text-[10px] text-faint flex items-center gap-1"><TrendingUp size={11} /> Best day</div>
-                  <div className="text-[15px] font-extrabold text-up tabular-nums">{signed(r.best_day.usd)}</div>
-                  <div className="text-[10px] text-faint">{day(r.best_day.t)}</div>
+                  <div className="text-caption text-faint flex items-center gap-1"><TrendingUp size={11} /> Best day</div>
+                  <div className="text-head font-extrabold text-up tabular-nums">{signed(r.best_day.usd)}</div>
+                  <div className="text-note text-dim">{day(r.best_day.t)}</div>
                 </div>
               )}
               {r.worst_day && (
                 <div className="rounded-xl bg-panel2/60 p-3">
-                  <div className="text-[10px] text-faint flex items-center gap-1"><TrendingDown size={11} /> Worst day</div>
-                  <div className="text-[15px] font-extrabold text-down tabular-nums">{signed(r.worst_day.usd)}</div>
-                  <div className="text-[10px] text-faint">{day(r.worst_day.t)}</div>
+                  <div className="text-caption text-faint flex items-center gap-1"><TrendingDown size={11} /> Worst day</div>
+                  <div className="text-head font-extrabold text-down tabular-nums">{signed(r.worst_day.usd)}</div>
+                  <div className="text-note text-dim">{day(r.worst_day.t)}</div>
                 </div>
               )}
             </div>
 
             {(r.top.length > 0 || r.bottom.length > 0) && (
               <div className="mt-4">
-                <div className="text-[10px] font-bold tracking-widest text-faint">WHAT MOVED YOU</div>
+                <div className="text-note font-semibold text-dim">What moved you</div>
                 {r.top.filter((m) => m.usd > 0).map((m) => <Row key={m.symbol} m={m} tone="up" />)}
                 {r.bottom.length > 0 && <div className="border-t border-edge/60 my-1" />}
                 {r.bottom.map((m) => <Row key={m.symbol} m={m} tone="down" />)}
@@ -130,14 +131,14 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
 
             <div className="mt-4 rounded-xl border border-edge bg-panel/60 p-3 flex items-center gap-3">
               <PiggyBank size={18} className="text-cyan shrink-0" />
-              <div className="flex-1 text-[12px] text-dim">
+              <div className="flex-1 text-note text-dim">
                 Plan put away <b className="text-txt">{isHidden() ? "•••" : fmtCents(r.planned_in)}</b>
                 {r.match_in > 0 && <> incl. <span className="text-cyan">{isHidden() ? "•••" : fmtCents(r.match_in)}</span> free match</>}
                 {r.spent != null && <> · spent <b className="text-txt">{isHidden() ? "•••" : fmtCents(r.spent)}</b></>}
               </div>
             </div>
 
-            <p className="text-[10px] text-faint text-center mt-3">
+            <p className="text-note text-dim text-center mt-3">
               {r.estimated ? "Start/end values estimated from what you hold now (no snapshot those days). " : ""}
               Aero · {r.complete ? "final" : "so far"}
             </p>
@@ -174,7 +175,7 @@ export function ReportBanner() {
   return (
     <div className="panel flex items-center gap-3 px-4 py-3 border-amber/40">
       <FileBarChart size={18} className="text-amber shrink-0" />
-      <button className="flex-1 text-left text-[13px] text-txt font-semibold" onClick={() => { dismiss(); openReport(ym(prev)); }}>
+      <button className="flex-1 text-left text-body text-txt font-semibold" onClick={() => { dismiss(); openReport(ym(prev)); }}>
         Your {prev.toLocaleDateString([], { month: "long" })} report is ready →
       </button>
       <button className="icon-btn" onClick={dismiss} aria-label="Dismiss"><X size={14} /></button>

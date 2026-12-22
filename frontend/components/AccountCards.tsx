@@ -67,12 +67,12 @@ export default function AccountCards() {
               <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full opacity-15" style={{ background: SECTION_COLOR[c.section] }} />
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full" style={{ background: SECTION_COLOR[c.section] }} />
-                <span className="text-[10px] font-bold tracking-widest text-faint uppercase">{SECTION_LABEL[c.section]}</span>
+                <span className="text-note font-semibold text-dim">{SECTION_LABEL[c.section]}</span>
               </div>
-              <div className="text-[13px] font-bold text-txt truncate mt-1">{c.name}</div>
+              <div className="text-body font-bold text-txt truncate mt-1">{c.name}</div>
               <div className="text-[22px] font-extrabold text-txt tabular-nums leading-tight mt-0.5">{fmtCents(c.total)}</div>
               <div className="flex items-end justify-between gap-3 mt-1 h-[34px]">
-                <span className={`min-w-0 text-[11px] leading-tight tabular-nums ${c.manual ? "text-faint" : up ? "text-up" : "text-down"}`}>
+                <span className={`min-w-0 text-caption leading-tight tabular-nums ${c.manual ? "text-faint" : up ? "text-up" : "text-down"}`}>
                   {c.manual ? "Entered by hand" : chg != null ? <>
                     {!isHidden() && <span className="block truncate">{up ? "▲" : "▼"} {fmtCents(Math.abs(chg))}</span>}
                     <span className="block truncate">{isHidden() ? (up ? "▲ " : "▼ ") : ""}{Math.abs(c.spark?.change_pct ?? 0).toFixed(2)}% today</span>
