@@ -180,7 +180,7 @@ export default function PriceChart({
   if (n < 2) {
     return (
       data ? (
-        <div className="flex items-center justify-center text-[11px] text-faint" style={{ height }}>No chart data for this range</div>
+        <div className="flex items-center justify-center text-caption text-faint" style={{ height }}>No chart data for this range</div>
       ) : (
         <Skeleton className="mx-1" style={{ height }} />
       )
@@ -232,7 +232,7 @@ export default function PriceChart({
       )}
       {avg != null && inScale(avg) && (
         <div className="absolute left-0 right-0 border-t border-dashed border-dim/70 pointer-events-none" style={{ top: yOf(avg) }}>
-          <span className="absolute left-1 -top-[15px] px-1 rounded bg-bg/80 text-[10px] leading-[14px] text-dim tabular-nums">
+          <span className="absolute left-1 -top-[15px] px-1 rounded bg-bg/80 text-caption leading-[14px] text-dim tabular-nums">
             avg cost ${fmtPrice(avg)}
           </span>
         </div>
@@ -249,7 +249,7 @@ export default function PriceChart({
           <div className="absolute top-0 bottom-0 w-px bg-dim/70 pointer-events-none" style={{ left: `${xPct}%` }} />
           <div className="absolute w-2.5 h-2.5 -ml-[5px] -mt-[5px] rounded-full pointer-events-none ring-2 ring-bg"
                style={{ left: `${xPct}%`, top: yPx, background: dotColor }} />
-          <div className="absolute -top-1 -translate-x-1/2 px-1.5 rounded text-[10px] text-dim tabular-nums whitespace-nowrap pointer-events-none bg-bg/80 text-center"
+          <div className="absolute -top-1 -translate-x-1/2 px-1.5 rounded text-caption text-dim tabular-nums whitespace-nowrap pointer-events-none bg-bg/80 text-center"
                style={{ left: `clamp(${bar || hit.length ? 84 : 32}px, ${xPct}%, calc(100% - ${bar || hit.length ? 84 : 32}px))` }}>
             {fmtTime(pts[idx].t, range)}
             {bar && <div>O {fmtPrice(bar.o)} · H {fmtPrice(bar.h)} · L {fmtPrice(bar.l)} · C {fmtPrice(bar.c)}</div>}
@@ -280,7 +280,7 @@ export function RangeTabs({ value, onChange, ranges = ASSET_RANGES }: {
     <div className="flex justify-between sm:justify-start sm:gap-1">
       {ranges.map((r) => (
         <button key={r} aria-pressed={value === r} onClick={() => onChange(r)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 ${
+                className={`px-3 py-1.5 rounded-full text-caption font-bold transition-colors flex items-center gap-1 ${
                   value === r ? "text-up" : "text-dim hover:text-txt"
                 }`}>
           {r === "LIVE" && <span className={`w-1.5 h-1.5 rounded-full bg-down ${value === r ? "live-dot" : ""}`} />}
@@ -326,7 +326,7 @@ export function PositionNote({ data, price }: { data: ChartData | null; price: n
   if (avg == null && !buys) return null;
   const pct = avg && price != null ? (price / avg - 1) * 100 : null;
   return (
-    <p className="px-4 mt-2 text-[11.5px] text-dim tabular-nums">
+    <p className="px-4 mt-2 text-note text-dim tabular-nums">
       {avg != null && <>Your average cost is <span className="text-txt font-semibold">${fmtPrice(avg)}</span></>}
       {pct != null && <>, so you&apos;re {pct >= 0 ? "up" : "down"} <span className="text-txt font-semibold">{Math.abs(pct).toFixed(1)}%</span></>}
       {avg != null && "."}

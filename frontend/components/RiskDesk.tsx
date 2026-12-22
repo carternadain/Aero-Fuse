@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { fmtPct } from "@/lib/api";
 import { Calculator, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Trade } from "@/lib/types";
 
@@ -72,74 +73,72 @@ export default function RiskDesk({ trades }: { trades: Trade[] }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Calculator size={14} /> Position Sizing</span>
-        <div className="flex items-center gap-2 text-[10px] text-faint">
-          <label className="flex items-center gap-1">acct $
-            <input className="field !w-20 max-sm:!w-24 !py-0.5 !px-1.5 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={s.account}
-              onChange={(e) => save({ ...s, account: num(e.target.value) })} />
-          </label>
-          <label className="flex items-center gap-1">risk %
-            <input className="field !w-12 max-sm:!w-20 !py-0.5 !px-1.5 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={s.riskPct}
-              onChange={(e) => save({ ...s, riskPct: num(e.target.value) })} />
-          </label>
-        </div>
+        <span className="panel-title"><Calculator size={14} /> Position sizing</span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-edge">
         {/* Position sizer */}
-        <div className="p-3 space-y-2">
-          <p className="text-[10px] uppercase tracking-wide text-faint font-semibold">Position size</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div className="p-4 space-y-3">
+          <p className="text-body text-txt font-semibold">New trade</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="field-wrap"><span className="field-label">Account size ($)</span>
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={s.account}
+                onChange={(e) => save({ ...s, account: num(e.target.value) })} />
+            </label>
+            <label className="field-wrap"><span className="field-label">Risk per trade (%)</span>
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={s.riskPct}
+                onChange={(e) => save({ ...s, riskPct: num(e.target.value) })} />
+            </label>
             <label className="field-wrap"><span className="field-label">Entry</span>
-              <input className="field !py-1 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="0" />
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={entry} onChange={(e) => setEntry(e.target.value)} placeholder="0" />
             </label>
             <label className="field-wrap"><span className="field-label">Stop</span>
-              <input className="field !py-1 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={stop} onChange={(e) => setStop(e.target.value)} placeholder="0" />
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={stop} onChange={(e) => setStop(e.target.value)} placeholder="0" />
             </label>
-            <label className="field-wrap max-sm:col-span-2"><span className="field-label">Target</span>
-              <input className="field !py-1 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="optional" />
+            <label className="field-wrap col-span-2"><span className="field-label">Target</span>
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="Optional" />
             </label>
           </div>
-          <div className="grid grid-cols-2 gap-y-1 text-xs pt-1">
+          <div className="grid grid-cols-2 gap-y-2 text-body pt-1">
             <span className="text-dim">Risk</span>
             <span className="text-right tabular-nums text-txt">${calc.riskDollars.toFixed(0)} <span className="text-faint">({s.riskPct}%)</span></span>
             <span className="text-dim">Position size</span>
             <span className="text-right tabular-nums font-bold text-up">{calc.size ? calc.size.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "—"}</span>
             <span className="text-dim">Position value</span>
             <span className="text-right tabular-nums text-txt">{calc.value ? `$${calc.value.toLocaleString("en-US", { maximumFractionDigits: 0 })}` : "—"}</span>
-            <span className="text-dim">R:R to target</span>
+            <span className="text-dim">Reward for the risk</span>
             <span className={`text-right tabular-nums font-bold ${rrColor}`}>{calc.rr ? `${calc.rr.toFixed(2)}R` : "—"}</span>
           </div>
           {calc.rr > 0 && calc.rr < 2 && (
-            <p className="text-[10px] text-amber">⚠ Below your 2:1 minimum — skip or move the target.</p>
+            <p className="text-note text-amber">Below your 2 to 1 minimum. Skip it or move the target.</p>
           )}
         </div>
 
         {/* Risk monitor */}
-        <div className="p-3 space-y-2">
-          <p className="text-[10px] uppercase tracking-wide text-faint font-semibold">Today&apos;s risk</p>
-          <div className="grid grid-cols-2 gap-y-1.5 text-xs">
+        <div className="p-4 space-y-3">
+          <p className="text-body text-txt font-semibold">Today&apos;s risk</p>
+          <div className="grid grid-cols-2 gap-y-2 text-body">
             <span className="text-dim">Open trades</span>
             <span className="text-right tabular-nums text-txt">{monitor.openCount}</span>
             <span className="text-dim">Open risk</span>
             <span className={`text-right tabular-nums ${monitor.openRisk > s.riskPct * 3 ? "text-down" : "text-txt"}`}>{monitor.openRisk.toFixed(1)}%</span>
             <span className="text-dim">Realized today</span>
             <span className={`text-right tabular-nums font-bold ${monitor.realizedToday > 0 ? "text-up" : monitor.realizedToday < 0 ? "text-down" : "text-txt"}`}>
-              {monitor.realizedToday > 0 ? "+" : ""}{monitor.realizedToday.toFixed(2)}%
+              {fmtPct(monitor.realizedToday, 2)}
             </span>
             <span className="text-dim">Loss streak</span>
             <span className={`text-right tabular-nums ${monitor.streak >= 3 ? "text-down" : "text-txt"}`}>{monitor.streak}</span>
           </div>
           {monitor.limitHit ? (
-            <div className="flex items-center gap-2 rounded-lg border border-down/50 bg-down/10 px-2.5 py-2 text-down text-[11px] font-bold">
-              <ShieldAlert size={14} /> Daily loss limit hit ({s.dailyLossPct}%) — STOP TRADING TODAY.
+            <div className="flex items-center gap-2 rounded-lg border border-down/50 bg-down/10 px-2.5 py-2 text-down text-note font-bold">
+              <ShieldAlert size={14} /> Daily loss limit hit ({s.dailyLossPct}%). Stop trading for today.
             </div>
           ) : (
-            <div className="flex items-center gap-2 rounded-lg border border-up/30 bg-up/5 px-2.5 py-2 text-up text-[11px] font-semibold">
+            <div className="flex items-center gap-2 rounded-lg border border-up/30 bg-up/5 px-2.5 py-2 text-up text-note font-semibold">
               <ShieldCheck size={14} /> Within limits ({Math.abs(s.dailyLossPct + monitor.realizedToday).toFixed(1)}% buffer left)
             </div>
           )}
-          <label className="flex items-center justify-between text-[10px] text-faint">
+          <label className="flex items-center justify-between text-body text-dim">
             Daily loss limit
             <span className="flex items-center gap-1">
               <input className="field !w-14 max-sm:!w-20 !py-0.5 !px-1.5 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={s.dailyLossPct}

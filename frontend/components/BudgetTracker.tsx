@@ -14,6 +14,7 @@ import ImportStatement, { type ImportResult } from "./ImportStatement";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { askConfirm } from "./DialogHost";
 import Glide from "./Glide";
+import StatTile, { StatRow } from "./StatTile";
 
 interface Tx {
   id: number;
@@ -43,7 +44,7 @@ interface BudgetSummary {
 }
 
 const PIE_COLORS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `var(--color-cat-${n})`); // theme tokens, see globals.css
-const FIRST_ROWS = 25;
+const FIRST_ROWS = 10;
 
 const isMoved = (t: Tx) => !!t.budget_month && t.budget_month !== t.date.slice(0, 7);
 const isPlus = (t: Tx) => t.kind === "income" || t.amount < 0; // income, or a refund (negative spending)
@@ -103,7 +104,7 @@ function AddForm({ month, recent, onClose, onAdded }: {
 
   return (
     <form onSubmit={submit} className="p-3 border-b border-edge space-y-3 bg-panel2" aria-label="Add a transaction">
-      <div role="group" aria-label="Type" className="seg flex rounded-lg border border-edge2 text-[13px] bg-panel">
+      <div role="group" aria-label="Type" className="seg flex rounded-lg border border-edge2 text-body bg-panel">
         {ADD_KINDS.map((x) => (
           <button key={x.key} type="button" aria-pressed={kind === x.key} onClick={() => { setKind(x.key); setError(null); }}
                   className={`flex-1 h-10 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up
@@ -113,13 +114,13 @@ function AddForm({ month, recent, onClose, onAdded }: {
         ))}
         <Glide />
       </div>
-      {k.hint && <p className="text-[12px] text-dim -mt-1">{k.hint}</p>}
+      {k.hint && <p className="text-note text-dim -mt-1">{k.hint}</p>}
 
       {kind === "income" && recent.length > 0 && (
         <div className="flex gap-2 overflow-x-auto -mx-3 px-3 pb-0.5" aria-label="Same as before">
           {recent.map((r) => (
             <button key={r.name} type="button"
-                    className="shrink-0 min-h-10 px-3 rounded-full border border-edge2 bg-panel text-[12px] text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"
+                    className="shrink-0 min-h-10 px-3 rounded-full border border-edge2 bg-panel text-note text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"
                     onClick={() => { setName(r.name); setAmount(String(r.amount)); setError(null); }}>
               {r.name} <span className="tabular-nums text-up">{fmtCents(r.amount)}</span>
             </button>
@@ -152,7 +153,7 @@ function AddForm({ month, recent, onClose, onAdded }: {
         )}
       </div>
 
-      {error && <p role="alert" className="text-[12px] text-down">{error}</p>}
+      {error && <p role="alert" className="text-note text-down">{error}</p>}
       <div className="flex gap-2">
         <button type="button" className="btn !min-h-10 flex-1" onClick={onClose}>Cancel</button>
         <button type="submit" className="btn btn-primary !min-h-10 flex-[2] disabled:opacity-50" disabled={saving}>
@@ -249,7 +250,7 @@ function TxEditor({ t, batchSize, onSaved, onCancel, onDelete, onDeleteBatch }: 
           </select></label>
       </div>
       {monthChanged && t.import_batch && batchSize > 1 && (
-        <label className="flex items-center gap-3 min-h-10 text-[13px] text-txt cursor-pointer">
+        <label className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
           <input type="checkbox" className="h-5 w-5 accent-up shrink-0" checked={wholeImport}
                  onChange={(e) => setWholeImport(e.target.checked)} />
           Move everything from this import
@@ -257,13 +258,13 @@ function TxEditor({ t, batchSize, onSaved, onCancel, onDelete, onDeleteBatch }: 
       )}
       {catChanged && t.merchant && (
         <>
-          <label className="flex items-center gap-3 min-h-10 text-[13px] text-txt cursor-pointer">
+          <label className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
             <input type="checkbox" className="h-5 w-5 accent-up shrink-0" checked={remember}
                    onChange={(e) => setRemember(e.target.checked)} />
             <span className="min-w-0">Always file {t.merchant} as {catLabel(category)}</span>
           </label>
           {remember && (
-            <label className="flex items-center gap-3 min-h-10 text-[13px] text-txt cursor-pointer">
+            <label className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
               <input type="checkbox" className="h-5 w-5 accent-up shrink-0" checked={existing}
                      onChange={(e) => setExisting(e.target.checked)} />
               Change past ones too
@@ -271,18 +272,18 @@ function TxEditor({ t, batchSize, onSaved, onCancel, onDelete, onDeleteBatch }: 
           )}
         </>
       )}
-      {error && <p role="alert" className="text-[12px] text-down">{error}</p>}
+      {error && <p role="alert" className="text-note text-down">{error}</p>}
       <div className="flex gap-2">
         <button className="btn !min-h-10 flex-1" onClick={onCancel}>Cancel</button>
         <button className="btn btn-primary !min-h-10 flex-[2] disabled:opacity-50" disabled={busy} onClick={save}>Save</button>
       </div>
       <div className="flex flex-wrap gap-x-4">
-        <button className="min-h-10 inline-flex items-center gap-1.5 text-[13px] font-semibold text-down rounded focus-visible:outline-2 focus-visible:outline-up"
+        <button className="min-h-10 inline-flex items-center gap-1.5 text-body font-semibold text-down rounded focus-visible:outline-2 focus-visible:outline-up"
                 onClick={onDelete}>
           <Trash2 size={14} aria-hidden />Delete
         </button>
         {t.import_batch && batchSize > 1 && (
-          <button className="min-h-10 text-[13px] text-dim hover:text-txt rounded focus-visible:outline-2 focus-visible:outline-up"
+          <button className="min-h-10 text-body text-dim hover:text-txt rounded focus-visible:outline-2 focus-visible:outline-up"
                   onClick={onDeleteBatch}>
             Delete everything from this import
           </button>
@@ -411,7 +412,7 @@ export default function BudgetTracker() {
                   onClick={() => setMonth(monthShift(month, -1))}>
             <ChevronLeft size={14} />
           </button>
-          <span className="min-w-[4.5rem] text-center text-[13px] font-semibold text-txt tabular-nums" aria-live="polite">{monthLabel(month)}</span>
+          <span className="min-w-[4.5rem] text-center text-body font-semibold text-txt tabular-nums" aria-live="polite">{monthLabel(month)}</span>
           <button className="btn !min-h-10 !min-w-10 !px-2" aria-label="Next month"
                   onClick={() => setMonth(monthShift(month, 1))}>
             <ChevronRight size={14} />
@@ -419,7 +420,7 @@ export default function BudgetTracker() {
         </div>
         <div className="flex items-center gap-1.5">
           <button className="btn !min-h-10" onClick={() => setImporting(true)}>
-            <FileUp size={13} />Import
+            <FileUp size={14} aria-hidden /><span className="max-[400px]:sr-only">Import</span>
           </button>
           <button className="btn btn-primary !min-h-10" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             <Plus size={13} strokeWidth={3} />Add
@@ -432,43 +433,22 @@ export default function BudgetTracker() {
       )}
 
       {/* Month verdict */}
-      <div className="grid grid-cols-4 divide-x divide-edge border-b border-edge text-center">
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">In</div>
-          <div className="text-sm font-bold text-up tabular-nums">{fmtUsd(income)}</div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Out</div>
-          <div className="text-sm font-bold text-down tabular-nums">{fmtUsd(sum?.expenses ?? 0)}</div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Net</div>
-          <div className={`text-sm font-bold tabular-nums ${(sum?.net ?? 0) >= 0 ? "text-up" : "text-down"}`}>
-            {fmtUsd(sum?.net ?? 0)}
-          </div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Saved</div>
-          {income > 0 ? (
-            <div className={`text-sm font-bold tabular-nums ${
-              (sum?.savings_rate ?? 0) >= 50 ? "text-up" : (sum?.savings_rate ?? 0) >= 20 ? "text-amber" : "text-down"
-            }`}>
-              {sum?.savings_rate ?? 0}%
-            </div>
-          ) : (
-            <div className="text-sm font-bold text-faint" title="No income this month">—</div>
-          )}
-        </div>
-      </div>
+      <StatRow>
+        <StatTile label="In" value={sum ? fmtUsd(income) : "—"} />
+        <StatTile label="Out" value={sum ? fmtUsd(sum.expenses) : "—"} />
+        <StatTile label="Left over" value={sum ? fmtUsd(sum.net) : "—"} tone={!sum ? undefined : sum.net < 0 ? "down" : "up"} />
+        <StatTile label="Saved" value={income > 0 ? `${sum?.savings_rate ?? 0}%` : "—"}
+                  tone={income > 0 && (sum?.savings_rate ?? 0) < 0 ? "down" : undefined} />
+      </StatRow>
 
       {pieData.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
           <div className="w-[190px] h-[190px] mx-auto">
             <Ring items={pieData.map((d, i) => ({ key: d.name, v: d.value, color: PIE_COLORS[i % PIE_COLORS.length] }))}
                   active={slice?.name ?? null} onHover={setSliceKey} onPick={(k) => setSliceKey(sliceKey === k ? null : k)}>
-              <span className="text-[11.5px] text-dim max-w-full truncate">{slice ? slice.name : "Spent"}</span>
+              <span className="text-note text-dim max-w-full truncate">{slice ? slice.name : "Spent"}</span>
               <span className="font-display text-[22px] leading-tight text-txt tabular-nums">{fmtUsd(slice ? slice.value : pieTotal)}</span>
-              {slice && <span className="text-[11.5px] text-dim tabular-nums">{((slice.value / pieTotal) * 100).toFixed(0)}%</span>}
+              {slice && <span className="text-note text-dim tabular-nums">{((slice.value / pieTotal) * 100).toFixed(0)}%</span>}
             </Ring>
           </div>
 
@@ -477,11 +457,11 @@ export default function BudgetTracker() {
             {(sum?.categories ?? []).filter((c) => c.spent > 0).map((c, i) => {
               const over = c.limit !== null && c.spent > c.limit;
               return (
-                <li key={c.category} className="flex items-center gap-2 text-[12px] min-w-0 min-h-6">
+                <li key={c.category} className="flex items-center gap-2 text-body min-w-0 min-h-7">
                   <span className="h-2 w-2 rounded-full shrink-0" aria-hidden
                         style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
                   <span className="min-w-0 flex-1 truncate text-txt">{catLabel(c.category)}</span>
-                  {over && <span className="shrink-0 text-[10px] text-down font-bold">Over</span>}
+                  {over && <span className="shrink-0 text-caption text-down font-bold">Over</span>}
                   <span className={`shrink-0 tabular-nums ${over ? "text-down font-bold" : "text-dim"}`}>{fmtUsd(c.spent)}</span>
                 </li>
               );
@@ -491,12 +471,12 @@ export default function BudgetTracker() {
       )}
 
       {/* Transactions */}
-      <div className="flex items-center justify-between gap-2 pl-3 pr-1 min-h-11 border-t border-edge">
-        <h2 className="text-[13px] font-semibold text-txt">
+      <div className="flex items-center justify-between gap-2 pl-4 pr-1 min-h-12 border-t border-edge">
+        <h2 className="text-body font-semibold text-txt">
           Transactions {sum && <span className="text-faint font-normal tabular-nums">{txs.length}</span>}
         </h2>
         {txs.length > 0 && (
-          <button className="min-h-10 px-3 text-[13px] font-semibold text-up rounded focus-visible:outline-2 focus-visible:outline-up"
+          <button className="min-h-10 px-3 text-body font-semibold text-up rounded focus-visible:outline-2 focus-visible:outline-up"
                   aria-expanded={manage} onClick={() => { setManage(!manage); setEditId(null); }}>
             {manage ? "Done" : "Edit"}
           </button>
@@ -516,8 +496,8 @@ export default function BudgetTracker() {
             </label>
             <button className="btn !min-h-10 shrink-0" onClick={moveAll}>Move</button>
           </div>
-          <p className="text-[11px] text-dim">For a card bill you pay next month. Purchase dates stay the same.</p>
-          <button className="min-h-10 inline-flex items-center gap-1.5 text-[13px] font-semibold text-down rounded focus-visible:outline-2 focus-visible:outline-up"
+          <p className="text-note text-dim">For a card bill you pay next month. Purchase dates stay the same.</p>
+          <button className="min-h-10 inline-flex items-center gap-1.5 text-body font-semibold text-down rounded focus-visible:outline-2 focus-visible:outline-up"
                   onClick={deleteAll}>
             <Trash2 size={14} aria-hidden />Delete all {txs.length} in {monthLabel(month, { bare: true })}
           </button>
@@ -525,7 +505,7 @@ export default function BudgetTracker() {
       )}
 
       {sum && txs.length === 0 && (
-        <p className="px-3 pb-4 pt-1 text-[12px] text-dim">
+        <p className="px-3 pb-4 pt-1 text-note text-dim">
           Nothing in {monthLabel(month, { long: true })} yet. Add one, or import a statement or screenshots.
         </p>
       )}
@@ -540,17 +520,17 @@ export default function BudgetTracker() {
             <li key={t.id} className="border-t border-edge">
               <SwipeRow label={`Delete ${t.merchant}`} onDelete={() => remove(t)}
                         className="flex items-center hover:bg-panel2">
-                <button className="flex-1 min-w-0 flex items-center gap-3 pl-3 pr-3 [@media(hover:hover)]:pr-1 py-2 min-h-[52px] text-left
+                <button className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-4 [@media(hover:hover)]:pr-1 py-2 min-h-[56px] text-left
                                    focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up"
                         aria-expanded={open} onClick={() => setEditId(open ? null : t.id)}>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] text-txt truncate">{t.merchant || "—"}</span>
-                    <span className="block text-[11px] text-dim truncate tabular-nums">
+                    <span className="block text-body text-txt truncate">{t.merchant || "—"}</span>
+                    <span className="block text-note text-dim truncate tabular-nums">
                       {sub.join(" · ")}
                       {isMoved(t) && <span className="text-cyan"> · counted in {monthLabel(t.month, { bare: true })}</span>}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${plus ? "text-up" : "text-txt"}`}>
+                  <span className={`shrink-0 text-body font-semibold tabular-nums ${plus ? "text-up" : "text-txt"}`}>
                     {plus ? "+" : ""}{fmtCents(Math.abs(t.amount))}
                   </span>
                 </button>
@@ -571,7 +551,7 @@ export default function BudgetTracker() {
         })}
       </ul>
       {txs.length > shownTxs.length && (
-        <button className="min-h-11 border-t border-edge text-[13px] text-up font-semibold focus-visible:outline-2 focus-visible:outline-up"
+        <button className="min-h-11 border-t border-edge text-body text-up font-semibold focus-visible:outline-2 focus-visible:outline-up"
                 onClick={() => setShowAll(true)}>
           Show all {txs.length}
         </button>

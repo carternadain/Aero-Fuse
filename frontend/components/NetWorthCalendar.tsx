@@ -59,8 +59,8 @@ export default function NetWorthCalendar() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarDays size={14} />Net Worth Calendar</span>
-        <span className="text-[10px] text-faint">each square is a day · last 6 months</span>
+        <span className="panel-title"><CalendarDays size={14} />Net worth calendar</span>
+        <span className="text-caption text-faint">Last 6 months, one square a day</span>
       </div>
       <div className="p-4 space-y-3">
         <div ref={grid} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -77,9 +77,9 @@ export default function NetWorthCalendar() {
           </div>
         </div>
         {tracked < 2 ? (
-          <p className="text-[11px] text-dim">A square lights up each day your net worth is saved.</p>
+          <p className="text-note text-dim">A square lights up each day your net worth is saved.</p>
         ) : (
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-dim">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-dim">
             <span>{tracked} days tracked</span>
             {best && <span>Best day: <span className="text-up font-bold">+{fmtUsd(best[1].usd)}</span> ({short(best[0])})</span>}
             {worst && worst[1].usd < 0 && <span>Worst day: <span className="text-down font-bold">−{fmtUsd(Math.abs(worst[1].usd))}</span> ({short(worst[0])})</span>}

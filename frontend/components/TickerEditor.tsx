@@ -23,7 +23,7 @@ export default function TickerEditor({
       {symbols.map((s) => (
         <span
           key={s}
-          className="inline-flex items-center gap-1 px-2 py-0.5 max-sm:min-h-8 max-sm:gap-3 rounded-md bg-panel2 border border-edge2 text-[11px] font-semibold text-dim"
+          className="inline-flex items-center gap-1 px-2 py-0.5 max-sm:min-h-8 max-sm:gap-3 rounded-md bg-panel2 border border-edge2 text-caption font-semibold text-dim"
         >
           {s}
           <button
@@ -37,7 +37,7 @@ export default function TickerEditor({
       ))}
       <div className="inline-flex items-center gap-1">
         <input
-          className="field !w-20 max-sm:!w-28 !py-1 !px-2 sm:text-[11px] uppercase"
+          className="field !w-20 max-sm:!w-28 !py-1 !px-2 sm:text-caption uppercase"
           placeholder="TICKER" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="go"
           value={adding}
           onChange={(e) => setAdding(e.target.value)}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarRange, Flame, PiggyBank, Share, TrendingDown, TrendingUp } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { haptic, toast } from "@/lib/bus";
 import { shareWeekCard } from "@/lib/shareCard";
 import { fmtCents, isHidden } from "@/lib/privacy";
@@ -42,20 +42,20 @@ export default function WeekRecap() {
     <div className="flex items-center gap-3 py-2 border-t border-edge/60 first:border-t-0">
       <span className="rounded-lg bg-panel2 p-1.5 text-dim shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] text-faint">{k}</div>
-        {sub && <div className="text-[12px] text-dim truncate">{sub}</div>}
+        <div className="text-note text-dim">{k}</div>
+        {sub && <div className="text-note text-dim truncate">{sub}</div>}
       </div>
-      <div className={`text-[14px] font-bold tabular-nums ${tone ?? "text-txt"}`}>{v}</div>
+      <div className={`text-head font-bold tabular-nums ${tone ?? "text-txt"}`}>{v}</div>
     </div>
   );
 
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarRange size={14} />Your Week</span>
+        <span className="panel-title"><CalendarRange size={14} />Your week</span>
         {r && (
           <span className="flex items-center gap-1">
-            <span className="text-[10px] text-faint">{r.up_count} up · {r.down_count} down</span>
+            <span className="text-caption text-faint">{r.up_count} up · {r.down_count} down</span>
             <button type="button" onClick={share} aria-label="Share your week as an image" title="Share (percentages only)"
                     className="w-10 h-10 -my-2 -mr-2 grid place-items-center rounded-full text-dim hover:text-txt hover:bg-panel2 transition-colors focus-visible:outline-2 focus-visible:outline-up">
               <Share size={16} aria-hidden />
@@ -66,7 +66,7 @@ export default function WeekRecap() {
       <div className="px-4 py-3">
         {!r && failed ? (
           <div className="py-2">
-            <p className="text-[13px] text-dim">Couldn&apos;t load your week.</p>
+            <p className="text-body text-dim">Couldn&apos;t load your week.</p>
             <button className="btn min-h-10 mt-2" onClick={load}>Try again</button>
           </div>
         ) : !r ? (
@@ -80,11 +80,11 @@ export default function WeekRecap() {
               <span className={`font-display text-[34px] leading-none ${(r.nw_change ?? 0) >= 0 ? "text-up" : "text-down"}`}>
                 {(r.nw_change_pct ?? 0) >= 0 ? "+" : "−"}{Math.abs(r.nw_change_pct ?? 0).toFixed(2)}%
               </span>
-              {r.nw_change != null && <span className="text-[12px] text-dim tabular-nums">{signed(r.nw_change)} this week</span>}
+              {r.nw_change != null && <span className="text-note text-dim tabular-nums">{signed(r.nw_change)} this week</span>}
             </div>
             <div className="mt-3">
               {r.best && r.best.usd > 0 && (
-                <Row icon={<TrendingUp size={14} />} k="Carried you" sub={`${r.best.display} ${r.best.pct >= 0 ? "+" : ""}${r.best.pct.toFixed(1)}%`}
+                <Row icon={<TrendingUp size={14} />} k="Carried you" sub={`${r.best.display} ${fmtPct(r.best.pct)}`}
                      v={signed(r.best.usd)} tone="text-up" />
               )}
               {r.worst && r.worst.usd < 0 && (

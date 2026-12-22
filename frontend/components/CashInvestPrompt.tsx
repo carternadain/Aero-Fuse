@@ -40,15 +40,15 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
       <div className="flex items-start gap-3">
         <span className="shrink-0 size-9 rounded-[10px] flex items-center justify-center bg-up/15 text-up"><CircleDollarSign size={19} strokeWidth={2.2} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-semibold text-txt leading-tight tabular-nums">{entry.name}: {money(entry.balance)} waiting</h2>
-          <p className="text-[13px] text-dim mt-1 leading-snug">
+          <h2 className="text-head font-semibold text-txt leading-tight tabular-nums">{entry.name}: {money(entry.balance)} waiting</h2>
+          <p className="text-body text-dim mt-1 leading-snug">
             Did you invest it?{entry.last_deposit ? <span className="text-faint"> Last deposit {dayLabel(entry.last_deposit)}.</span> : null}
           </p>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-3.5 sm:max-w-sm">
-        <button className="btn btn-primary !min-h-11 !text-[15px]" onClick={() => { haptic(); setSheet(true); }}>Yes, log it</button>
-        <button className="btn !min-h-11 !text-[15px]" disabled={busy} onClick={snooze}>{busy ? "One moment…" : "Not yet"}</button>
+        <button className="btn btn-primary !min-h-11 !text-head" onClick={() => { haptic(); setSheet(true); }}>Yes, log it</button>
+        <button className="btn !min-h-11 !text-head" disabled={busy} onClick={snooze}>{busy ? "One moment…" : "Not yet"}</button>
       </div>
       <FieldError msg={err} />
       {sheet && <LogSheet entry={entry} onClose={() => setSheet(false)} onDone={(p) => { setSheet(false); onDone(p); }} />}
@@ -58,7 +58,7 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
 
 function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => void; onDone: (p?: CashPayload) => void }) {
   usePrivacy();
-  const [symbol, setSymbol] = useState(""); // what was typed; shown uppercase by CSS, normalised only on use
+  const [symbol, setSymbol] = useState(""); // what was typed; shown by CSS, normalised only on use
   const [manualKind, setManualKind] = useState<AssetKind>("stock");
   const [amount, setAmount] = useState(String(Math.round(entry.balance * 100) / 100));
   const [price, setPrice] = useState("");
@@ -117,7 +117,7 @@ function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => 
   return (
     <Sheet title="Log your buy" onClose={onClose}>
       <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="text-[13px] text-dim leading-snug">What did you buy with the {money(entry.balance)} in {entry.name}?</p>
+        <p className="text-body text-dim leading-snug">What did you buy with the {money(entry.balance)} in {entry.name}?</p>
 
         <div className="space-y-2">
           <label className="field-wrap relative">
@@ -135,9 +135,9 @@ function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => 
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => { setSymbol(m.symbol); setManualKind(m.kind as AssetKind); setFocus(false); }}
                           className="w-full min-h-10 flex items-center gap-2 px-3 py-1.5 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-                    <span className="text-[14px] font-semibold text-txt w-16 shrink-0">{m.symbol}</span>
-                    <span className="text-[12px] text-dim truncate flex-1">{m.name ?? ""}</span>
-                    <span className="text-[11px] text-faint shrink-0">{m.kind === "crypto" ? "Crypto" : "Stock"}</span>
+                    <span className="text-head font-semibold text-txt w-16 shrink-0">{m.symbol}</span>
+                    <span className="text-note text-dim truncate flex-1">{m.name ?? ""}</span>
+                    <span className="text-caption text-faint shrink-0">{m.kind === "crypto" ? "Crypto" : "Stock"}</span>
                   </button>
                 </li>
               ))}
@@ -162,7 +162,7 @@ function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => 
         {tried && <FieldError msg={errs.amount ?? errs.price} />}
         <FieldError msg={err} />
 
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">
+        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-head disabled:opacity-40">
           {busy ? "Saving…" : "Add to my holdings"}
         </button>
       </form>

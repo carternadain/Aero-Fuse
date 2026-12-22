@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { Bitcoin, RefreshCw } from "lucide-react";
 import type { CryptoCoin } from "@/lib/types";
-import { api, fmtPrice } from "@/lib/api";
-import ScoreMeter from "./ScoreMeter";
+import { api, fmtPct, fmtPrice } from "@/lib/api";
+import ScoreMeter, { bandColor } from "./ScoreMeter";
 import Sparkline from "./Sparkline";
 import { openTicker } from "@/lib/bus";
 import StarButton from "./StarButton";
@@ -14,8 +14,7 @@ function pct(n: number | null | undefined) {
   if (n == null) return <span className="text-faint">—</span>;
   return (
     <span className={n >= 0 ? "text-up" : "text-down"}>
-      {n >= 0 ? "+" : ""}
-      {n.toFixed(1)}%
+      {fmtPct(n)}
     </span>
   );
 }
@@ -47,33 +46,62 @@ export default function CryptoScreener() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <Bitcoin size={14} /> Crypto Screener
-          <span className="panel-sub hidden sm:inline text-[10px] text-faint font-medium ml-1">top 15 · 1-year score</span>
+          <Bitcoin size={14} /> Coins
+          <span className="panel-sub hidden sm:inline text-caption text-faint font-medium ml-1">higher score = cheaper than its own past year</span>
         </span>
         <button className="btn !min-h-10 !min-w-10 !px-2" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh coins">
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
         </button>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
+      {/* Phones: one roomy row per coin. A six-column table doesn't fit a phone. */}
+      <ul className="sm:hidden divide-y divide-edge">
+        {coins.length === 0 && (loading ? <SkeletonRows rows={5} className="h-14" />
+          : <li className="p-4 text-body text-dim">Couldn&apos;t load coin prices. Try again in a minute.</li>)}
+        {coins.map((c) => (
+          <li key={c.id} className="flex items-center">
+            <button onClick={() => openTicker({ symbol: c.symbol.toUpperCase(), kind: "crypto", cgId: c.id })}
+                    className="flex-1 min-w-0 min-h-[64px] flex items-center gap-3 px-4 py-2 text-left active:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+              {c.score && (
+                <span className="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center text-head font-semibold tabular-nums"
+                      style={{ color: bandColor(c.score.score), background: `color-mix(in srgb, ${bandColor(c.score.score)} 10%, transparent)` }}>
+                  {Math.round(c.score.score)}
+                </span>
+              )}
+              <span className="flex-1 min-w-0">
+                <span className="block text-head font-semibold text-txt truncate">{c.name}</span>
+                <span className="block text-note text-dim truncate">{c.score?.label?.replace("Extremely", "Very") ?? c.symbol}</span>
+              </span>
+              <Sparkline data={c.sparkline} width={56} height={28} />
+              <span className="shrink-0 w-[76px] text-right tabular-nums">
+                <span className="block text-head font-semibold text-txt">${fmtPrice(c.price)}</span>
+                <span className="block text-note">{pct(c.change_24h)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden sm:block overflow-x-auto">
+        <table className="w-full text-note">
           <thead>
-            <tr className="text-[10px] text-faint uppercase tracking-wide">
+            <tr className="text-caption text-faint">
               <th className="text-left font-semibold px-3 py-2">Coin</th>
               <th className="text-right font-semibold px-2">Price</th>
               <th className="text-right font-semibold px-2 hidden sm:table-cell">24h</th>
               <th className="text-right font-semibold px-2 hidden md:table-cell">7d</th>
               <th className="text-right font-semibold px-2 hidden lg:table-cell">1y</th>
               <th className="text-center font-semibold px-2 hidden sm:table-cell">7d trend</th>
-              <th className="text-left font-semibold px-3 w-[160px]">1-year score</th>
+              <th className="text-left font-semibold px-3 w-[190px]">1-year score</th>
+              <th><span className="sr-only">Star</span></th>
             </tr>
           </thead>
           <tbody>
             {coins.length === 0 && (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={8}>
                   {loading ? <SkeletonRows rows={5} className="h-14" />
-                    : <p className="px-3 py-6 text-center text-[13px] text-dim">Couldn&apos;t load coin prices. Try again in a minute.</p>}
+                    : <p className="px-3 py-6 text-center text-body text-dim">Couldn&apos;t load coin prices. Try again in a minute.</p>}
                 </td>
               </tr>
             )}
@@ -91,8 +119,8 @@ export default function CryptoScreener() {
                     {c.image && <img src={c.image} alt="" className="w-5 h-5 rounded-full" />}
                     <div className="leading-tight">
                       <div className="font-bold text-txt flex items-center gap-1">{c.symbol}
-                        <StarButton symbol={c.symbol.toUpperCase()} kind="crypto" size={13} className="ml-0.5 !p-1 !min-h-0 !min-w-0" /></div>
-                      <div className="text-[10px] text-faint">{mcap(c.market_cap)}</div>
+                      </div>
+                      <div className="text-note text-dim">{mcap(c.market_cap)}</div>
                     </div>
                   </div>
                 </td>
@@ -106,16 +134,17 @@ export default function CryptoScreener() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5">
-                  <ScoreMeter score={c.score} />
+                  <ScoreMeter score={c.score} compact />
                 </td>
+                <td className="pr-3 w-9"><StarButton symbol={c.symbol.toUpperCase()} kind="crypto" size={15} className="p-1.5" /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="px-3 py-2 text-[10px] text-faint border-t border-edge">
-        Tap a row for its chart and score history. The 1-year score blends RSI(14), distance from the 200-day average and 52-week range:
-        higher is cheaper, lower is more stretched. For where a coin sits in the 4-year cycle, search it in Check. Not financial advice.
+      <p className="px-3 py-2 text-note text-dim border-t border-edge">
+        The number is a 1-year score: higher means cheaper than usual, lower means stretched. For the 4-year cycle, look a coin up in Check.
+        Not financial advice.
       </p>
     </section>
   );

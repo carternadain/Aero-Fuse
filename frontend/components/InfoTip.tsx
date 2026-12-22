@@ -67,10 +67,10 @@ export default function InfoTip({ topic, title, children, className = "" }: {
               <span className="h-1 w-9 rounded-full bg-edge2" />
             </div>
             <div className="flex items-center justify-between gap-2 px-4 pt-2 sm:pt-3">
-              <h3 id={id} className="text-[14px] font-bold text-txt first-letter:uppercase">{title ?? topic}</h3>
+              <h3 id={id} className="text-head font-bold text-txt first-letter:uppercase">{title ?? topic}</h3>
               <button type="button" onClick={close} aria-label="Close" className="icon-btn text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-up rounded"><X size={16} /></button>
             </div>
-            <div className="px-4 pt-2 pb-2 text-[13px] text-dim leading-relaxed space-y-2">{children}</div>
+            <div className="px-4 pt-2 pb-2 text-body text-dim leading-relaxed space-y-2">{children}</div>
           </div>
         </div>,
         document.body,

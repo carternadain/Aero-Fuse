@@ -80,7 +80,7 @@ export default function AssetDetail({
   const days = opt ? Math.ceil((opt.expiry.getTime() - Date.now()) / 86_400_000) : null;
 
   const Stat = ({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) => (
-    <div className="py-2.5 border-b border-edge/60 flex justify-between text-[13px]">
+    <div className="py-2.5 border-b border-edge/60 flex justify-between text-body">
       <span className="text-dim">{k}</span>
       <span className={`tabular-nums font-semibold ${tone ?? "text-txt"}`}>{v}</span>
     </div>
@@ -92,7 +92,7 @@ export default function AssetDetail({
       <div className="bg-bg sm:bg-panel w-full sm:max-w-xl h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:border-edge overflow-y-auto
                       pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center justify-between px-4 pt-4">
-          <span className="text-[11px] font-bold tracking-widest text-faint uppercase flex-1">{holding.kind === "stock" ? "Stock / ETF" : holding.kind}</span>
+          <span className="text-caption font-semibold text-faint flex-1">{holding.kind === "stock" ? "Stock / ETF" : holding.kind}</span>
           {!isOption && (
             <>
               <StarButton symbol={holding.symbol} kind={holding.kind as "stock" | "crypto"} size={17} />
@@ -112,12 +112,12 @@ export default function AssetDetail({
         </div>
 
         <div className="px-4">
-          <h2 className="text-xl font-extrabold text-txt">{holding.display}</h2>
-          {holding.note && <p className="text-[12px] text-dim mt-0.5">{holding.note}</p>}
-          <div className="font-display text-[40px] leading-tight text-txt [font-variant-numeric:tabular-nums] mt-1">
+          <h2 className="text-[20px] font-extrabold text-txt">{holding.display}</h2>
+          {holding.note && <p className="text-note text-dim mt-0.5">{holding.note}</p>}
+          <div className="font-display text-[44px] leading-tight text-txt [font-variant-numeric:tabular-nums] mt-1">
             {shown != null ? `$${fmtPrice(shown)}` : "—"}
           </div>
-          <div className="text-[12px] h-4 tabular-nums">
+          <div className="text-note h-4 tabular-nums">
             {chg != null ? (
               <span className={chg >= 0 ? "text-up" : "text-down"}>
                 {chg >= 0 ? "▲" : "▼"} ${Math.abs(chg) >= 1 ? Math.abs(chg).toFixed(2) : fmtPrice(Math.abs(chg))} ({Math.abs(pct ?? 0).toFixed(2)}%)
@@ -133,7 +133,7 @@ export default function AssetDetail({
 
         <div className="mt-3">
           {isOption ? (
-            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-4 text-[12px] text-dim leading-relaxed">
+            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-4 text-note text-dim leading-relaxed">
               Free data sources don&apos;t provide price history for option contracts, so there&apos;s no chart.
               The mark above is live from Yahoo, delayed up to about 15 minutes.
             </div>
@@ -150,7 +150,7 @@ export default function AssetDetail({
         </div>
 
         <div className="px-4 mt-5 pb-8">
-          <div className="text-sm font-extrabold text-txt mb-1">Your position</div>
+          <div className="text-head font-extrabold text-txt mb-1">Your position</div>
           {opt && (
             <>
               <Stat k="Contract" v={`$${opt.strike} ${opt.right}`} />

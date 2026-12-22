@@ -60,9 +60,9 @@ export default function DialogHost() {
         onSubmit={(e) => { e.preventDefault(); close(true); }}
         onKeyDown={(e) => { if (e.key === "Escape") close(false); }}
       >
-        <p id="dialog-msg" className="text-sm text-txt leading-snug">{req.message}</p>
+        <p id="dialog-msg" className="text-head text-txt leading-snug">{req.message}</p>
         {req.kind === "text" && (
-          <input ref={inputRef} className="field !py-2.5 sm:!text-sm" value={text} inputMode="decimal" enterKeyHint="done" autoComplete="off"
+          <input ref={inputRef} className="field !py-2.5 sm:!text-head" value={text} inputMode="decimal" enterKeyHint="done" autoComplete="off"
                  onChange={(e) => setText(e.target.value)} />
         )}
         <div className="flex gap-2">

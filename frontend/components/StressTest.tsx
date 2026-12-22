@@ -100,8 +100,8 @@ export default function StressTest() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Zap size={14} />Stress Test</span>
-        <span className="flex items-center gap-1 text-[10px] text-faint">replay a crash on what you own today
+        <span className="panel-title"><Zap size={14} />Crash test</span>
+        <span className="flex items-center gap-1 text-caption text-faint">Replay a crash on what you own today
           <InfoTip topic="the stress test" title="How the stress test works">
             <p>Approximate peak-to-bottom drops from each event, applied to your current mix. Real losses depend on exactly what you hold and when you sell. Selling at the bottom is how paper losses become real ones.</p>
             <p>Options move about 3× the market and leveraged ETFs about 2.5×. Altcoins fall harder than BTC.</p>
@@ -112,7 +112,7 @@ export default function StressTest() {
       <div className="flex flex-wrap gap-1.5 px-3 py-2.5 border-b border-edge">
         {[...SCENARIOS.map((s) => ({ key: s.key, name: s.name })), { key: "custom", name: "Custom" }].map((s) => (
           <button key={s.key} onClick={() => setPick(s.key)}
-                  className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors ${
+                  className={`px-2.5 py-1 rounded-md border text-caption font-semibold transition-colors ${
                     pick === s.key ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"
                   }`}>
             {s.name}
@@ -121,22 +121,22 @@ export default function StressTest() {
       </div>
 
       {!risk || risk.buckets.length === 0 ? (
-        <p className="p-4 text-xs text-dim">Add holdings or accounts to run a stress test.</p>
+        <p className="p-4 text-note text-dim">Add holdings or accounts to run a stress test.</p>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
           <div className="space-y-3">
             {scenario ? (
               <div>
-                <div className="text-[10px] text-faint">{scenario.when}</div>
-                <p className="text-xs text-dim leading-snug mt-0.5">{scenario.story}</p>
+                <div className="text-note text-dim">{scenario.when}</div>
+                <p className="text-note text-dim leading-snug mt-0.5">{scenario.story}</p>
               </div>
             ) : (
               <div className="space-y-2.5">
                 {([["Stock market drop", stockDrop, setStockDrop], ["Crypto drop", cryptoDrop, setCryptoDrop]] as const).map(
                   ([label, v, set]) => (
                     <div key={label}>
-                      <div className="flex justify-between text-[10px] mb-0.5">
-                        <span className="text-dim uppercase tracking-wider">{label}</span>
+                      <div className="flex justify-between text-caption mb-0.5">
+                        <span className="text-dim">{label}</span>
                         <span className="text-amber font-bold tabular-nums">−{v}%</span>
                       </div>
                       <input type="range" aria-label={`${label} drop, percent`} min={0} max={90} step={5} value={v}
@@ -149,19 +149,19 @@ export default function StressTest() {
 
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-lg bg-panel2/60 p-3">
-                <div className="text-[10px] text-faint">Net worth today</div>
-                <div className="font-display text-[30px] leading-tight text-txt">{fmtUsd(result.before)}</div>
+                <div className="text-note text-dim">Net worth today</div>
+                <div className="font-display text-[28px] leading-tight text-txt">{fmtUsd(result.before)}</div>
               </div>
               <div className="rounded-lg bg-panel2/60 p-3">
-                <div className="text-[10px] text-faint">At the bottom</div>
-                <div className="font-display text-[30px] leading-tight text-down">{fmtUsd(result.after)}</div>
+                <div className="text-note text-dim">At the bottom</div>
+                <div className="font-display text-[28px] leading-tight text-down">{fmtUsd(result.after)}</div>
               </div>
             </div>
-            <div className="text-sm text-txt">
+            <div className="text-head text-txt">
               You&apos;d be down <span className="font-bold text-down tabular-nums">{fmtUsd(result.lost)}</span>{" "}
               <span className="text-dim">({lostPct.toFixed(0)}%)</span>.
             </div>
-            <ul className="space-y-1.5 text-[11.5px] text-dim leading-snug">
+            <ul className="space-y-1.5 text-note text-dim leading-snug">
               {result.lost > 0 && (
                 <li>
                   <span className="text-txt font-bold">{((result.specLost / result.lost) * 100).toFixed(0)}%</span> of that loss comes
@@ -182,11 +182,11 @@ export default function StressTest() {
           </div>
 
           <div>
-            <div className="text-[10px] font-bold tracking-widest text-dim mb-2">WHAT EACH PART WOULD DO</div>
+            <div className="text-caption font-semibold text-dim mb-2">What each part would do</div>
             <div className="space-y-2">
               {result.rows.map((r) => (
                 <div key={r.key}>
-                  <div className="flex justify-between text-[11px] mb-0.5">
+                  <div className="flex justify-between text-caption mb-0.5">
                     <span className="text-dim">{r.label}</span>
                     <span className="tabular-nums">
                       <span className="text-faint">{fmtUsd(r.value)} → </span>

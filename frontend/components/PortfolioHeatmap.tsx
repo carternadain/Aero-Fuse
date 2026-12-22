@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fmtPct } from "@/lib/api";
 import { LayoutGrid } from "lucide-react";
 import { useLive } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
@@ -50,7 +51,7 @@ export function tileColor(pct: number | null): string {
   if (pct == null) return "color-mix(in srgb, var(--color-panel2) 100%, transparent)";
   const k = Math.min(1, Math.abs(pct) / 5);
   const c = pct >= 0 ? "var(--color-up)" : "var(--color-down)";
-  return `color-mix(in srgb, ${c} ${Math.round(14 + k * 58)}%, var(--color-panel))`;
+  return `color-mix(in srgb, ${c} ${Math.round(12 + k * 34)}%, var(--color-panel))`;
 }
 
 export default function PortfolioHeatmap() {
@@ -89,14 +90,14 @@ export default function PortfolioHeatmap() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><LayoutGrid size={14} />Today&apos;s Map</span>
-        <span className="text-[10px] text-faint">size = how much you hold · color = today&apos;s move</span>
+        <span className="panel-title"><LayoutGrid size={14} />Today&apos;s map</span>
+        <span className="text-note text-dim">Bigger means you hold more</span>
       </div>
       <div ref={box} className="relative m-2" style={{ height: H }}>
         {!holdings ? (
           <Skeleton className="absolute inset-0" />
         ) : W > 0 && rects.length === 0 ? (
-          <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-[13px] text-dim">
+          <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-body text-dim">
             {holdings.length ? "Prices aren't available right now, so there's nothing to map yet." : "Add holdings in Wealth to see them mapped here."}
           </p>
         ) : (
@@ -106,17 +107,17 @@ export default function PortfolioHeatmap() {
               <button key={r.key} onClick={() => setDetail(r.rep)}
                       className="absolute overflow-hidden rounded-[6px] text-left transition-[filter] hover:brightness-125 active:brightness-150"
                       style={{ left: r.x + 1, top: r.y + 1, width: Math.max(0, r.w - 2), height: Math.max(0, r.h - 2), background: tileColor(r.pct) }}
-                      title={`${r.label} · ${r.pct != null ? `${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(2)}%` : "no change data"}`}>
+                      title={`${r.label} · ${r.pct != null ? fmtPct(r.pct, 2) : "no change data"}`}>
                 {mid && (
                   <div className="p-1.5 leading-tight">
-                    <div className={`font-extrabold text-txt truncate ${big ? "text-[13px]" : "text-[10px]"}`}>{r.label}</div>
+                    <div className={`font-extrabold text-txt truncate ${big ? "text-body" : "text-caption"}`}>{r.label}</div>
                     {r.pct != null && (
-                      <div className={`tabular-nums text-txt/85 ${big ? "text-[11px]" : "text-[9px]"}`}>
-                        {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(2)}%
+                      <div className={`tabular-nums text-txt text-caption`}>
+                        {fmtPct(r.pct, 2)}
                       </div>
                     )}
                     {big && r.h > 64 && !isHidden() && (
-                      <div className="text-[10px] text-txt/60 tabular-nums mt-0.5">{fmtCents(r.value)}</div>
+                      <div className="text-caption text-txt tabular-nums mt-0.5">{fmtCents(r.value)}</div>
                     )}
                   </div>
                 )}

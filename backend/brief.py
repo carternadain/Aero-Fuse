@@ -56,7 +56,7 @@ def build(holdings: list[dict], goals: list[dict]) -> dict:
         names = ", ".join(f"{r['display']} ({r['heat']['overall']:.0f})" for r in hot[:3])
         items.append({"prio": 80, "icon": "flame", "tone": "amber",
                       "text": f"Running hot: {names}" + (f" +{len(hot) - 3} more" if len(hot) > 3 else ""),
-                      "sub": "Running hot: stretched vs. its own history", "go": {"tab": "markets", "sub": "mine", "anchor": "sec-exits"}})
+                      "sub": "Stretched compared with its own history", "go": {"tab": "markets", "sub": "mine", "anchor": "sec-exits"}})
     cold = [r for r in desk["rows"] if r["heat"]["overall"] is not None and r["heat"]["overall"] < 25]
     if cold:
         items.append({"prio": 40, "icon": "snow", "tone": "cyan",

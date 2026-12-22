@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { onBudgetChanged, toast } from "@/lib/bus";
 import { catLabel, errorText } from "@/lib/categories";
+import StatTile, { StatRow } from "./StatTile";
 
 type Cadence = "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
 
@@ -94,20 +95,20 @@ export default function RecurringBills() {
     return (
       <div key={it.merchant + it.kind} className="border-t border-edge first:border-t-0">
         <button
-          className={`w-full flex items-center gap-2 px-3 min-h-12 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up ${dim ? "opacity-60" : ""}`}
+          className={`w-full flex items-center gap-3 px-4 min-h-[56px] py-1.5 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up ${dim ? "opacity-60" : ""}`}
           aria-expanded={expanded} onClick={() => setOpen(expanded ? null : it.merchant)}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12px] text-txt">{it.merchant}</span>
-            <span className="block truncate text-[10px] text-dim">
+            <span className="block truncate text-body text-txt">{it.merchant}</span>
+            <span className="block truncate text-note text-dim">
               {dim ? `no charge since ${fmtDay(it.last_date)}` : `${CADENCE_LABEL[it.cadence]} · ${it.next_date < new Date().toLocaleDateString("en-CA") ? "was due" : "next"} ${fmtDay(it.next_date)}`}
               {it.override === "confirmed" ? " · kept" : ""}
             </span>
           </span>
           <span className="shrink-0 text-right">
-            <span className={`block text-[12px] font-bold tabular-nums ${it.kind === "income" ? "text-up" : "text-txt"}`}>
+            <span className={`block text-body font-semibold tabular-nums ${it.kind === "income" ? "text-up" : "text-txt"}`}>
               {usd(it.amount)}
             </span>
-            <span className="block text-[10px] text-dim tabular-nums">
+            <span className="block text-note text-dim tabular-nums">
               {it.cadence === "monthly" ? "per month" : `${usd(it.monthly_cost)}/mo`}
             </span>
           </span>
@@ -115,7 +116,7 @@ export default function RecurringBills() {
         </button>
         {expanded && (
           <div className="px-3 pb-3 pt-1 bg-panel2 space-y-2">
-            <p className="text-[11px] text-dim tabular-nums">
+            <p className="text-note text-dim tabular-nums">
               {catLabel(it.category)} · seen {it.occurrences} times · about {usd(it.annual_cost)} a year
             </p>
             <div className="flex gap-2">
@@ -142,38 +143,29 @@ export default function RecurringBills() {
 
       {failed && !data && (
         <div className="p-3">
-          <p className="text-[13px] text-dim">Couldn&apos;t load your bills.</p>
+          <p className="text-body text-dim">Couldn&apos;t load your bills.</p>
           <button className="btn min-h-10 mt-2" onClick={() => { setFailed(false); refresh(); }}>Try again</button>
         </div>
       )}
 
       {data && visible.length === 0 && hidden.length === 0 && (
-        <p className="p-4 text-[12px] text-dim text-center">
+        <p className="p-4 text-note text-dim text-center">
           Import a few months of statements and your bills and subscriptions show up here.
         </p>
       )}
 
       {data && (visible.length > 0 || hidden.length > 0) && (
         <>
-          <div className="grid grid-cols-3 divide-x divide-edge border-b border-edge text-center">
-            <div className="py-2">
-              <div className="text-[9px] text-dim uppercase tracking-widest">Monthly</div>
-              <div className="text-sm font-bold text-txt tabular-nums">{fmtUsd(t?.monthly ?? 0)}</div>
-            </div>
-            <div className="py-2">
-              <div className="text-[9px] text-dim uppercase tracking-widest">Yearly</div>
-              <div className="text-sm font-bold text-txt tabular-nums">{fmtUsd(t?.annual ?? 0)}</div>
-            </div>
-            <div className="py-2">
-              <div className="text-[9px] text-dim uppercase tracking-widest">Bills</div>
-              <div className="text-sm font-bold text-txt tabular-nums">{t?.count ?? 0}</div>
-            </div>
-          </div>
+          <StatRow className="grid-cols-3 max-sm:[&>:first-child]:!col-span-1">
+            <StatTile label="A month" value={fmtUsd(t?.monthly ?? 0)} />
+            <StatTile label="A year" value={fmtUsd(t?.annual ?? 0)} />
+            <StatTile label="Bills" value={t?.count ?? 0} />
+          </StatRow>
 
           {(data.price_hikes ?? []).length > 0 && (
             <div className="px-3 py-2 border-b border-edge space-y-1" role="status">
               {data.price_hikes.map((h) => (
-                <p key={h.merchant} className="flex items-start gap-2 text-[12px] text-amber">
+                <p key={h.merchant} className="flex items-start gap-2 text-note text-amber">
                   <TrendingUp size={14} className="shrink-0 mt-0.5" />
                   <span className="min-w-0">
                     {h.merchant} went {h.delta > 0 ? "up" : "down"} {usd(Math.abs(h.delta))} to{" "}
@@ -185,29 +177,28 @@ export default function RecurringBills() {
           )}
 
           <div className="border-b border-edge">
-            <div className="flex items-baseline justify-between px-3 pt-3 pb-1">
-              <h2 className="text-[10px] text-dim uppercase tracking-widest">Next 30 days</h2>
+            <div className="flex items-baseline justify-between px-4 pt-4 pb-1.5">
+              <h2 className="text-body font-semibold text-txt">Next 30 days</h2>
               {(t?.upcoming_count ?? 0) > 0 && (
-                <span className="text-[10px] text-dim tabular-nums">{t?.upcoming_count} bills · {fmtUsd(t?.upcoming_total ?? 0)}</span>
+                <span className="text-note text-dim tabular-nums">{t?.upcoming_count} bills · {fmtUsd(t?.upcoming_total ?? 0)}</span>
               )}
             </div>
             {soon.length === 0 ? (
-              <p className="px-3 pb-3 text-[11px] text-dim">Nothing due in the next 30 days.</p>
+              <p className="px-3 pb-3 text-note text-dim">Nothing due in the next 30 days.</p>
             ) : (
-              <div className="max-h-64 overflow-y-auto pb-1" tabIndex={0} role="region" aria-label="Bills due in the next 30 days">
+              <div className="pb-1">
                 {Object.entries(byDate).map(([date, list]) => (
-                  <div key={date} className="flex gap-3 px-3 py-1.5 border-t border-edge first:border-t-0">
-                    <div className="w-14 shrink-0 text-center rounded bg-panel2 border border-edge py-1 self-start">
-                      <div className="text-[9px] text-dim uppercase">{parse(date).toLocaleDateString(undefined, { month: "short" })}</div>
-                      <div className="text-sm font-bold text-txt tabular-nums leading-none">{parse(date).getDate()}</div>
+                  <div key={date} className="flex gap-3 px-4 py-2.5 border-t border-edge first:border-t-0">
+                    <div className="w-12 shrink-0 text-center rounded-lg bg-panel2 border border-edge py-1 self-start">
+                      <div className="text-caption text-dim">{parse(date).toLocaleDateString(undefined, { month: "short" })}</div>
+                      <div className="text-head font-bold text-txt tabular-nums leading-none">{parse(date).getDate()}</div>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[10px] text-faint mb-0.5">{fmtLong(date)} · {dayHint(dayDiff(date, today))}</div>
+                      <div className="text-note text-dim">{parse(date).toLocaleDateString(undefined, { weekday: "long" })}, {dayHint(dayDiff(date, today))}</div>
                       {list.map((u) => (
-                        <div key={u.merchant + u.kind} className="flex items-center gap-2 min-h-7 text-[12px]">
+                        <div key={u.merchant + u.kind} className="flex items-center gap-2 min-h-6 text-body">
                           <span className="min-w-0 flex-1 truncate text-txt">{u.merchant}</span>
-                          <span className="shrink-0 text-[10px] text-dim">{CADENCE_LABEL[u.cadence]}</span>
-                          <span className={`shrink-0 font-bold tabular-nums ${u.kind === "income" ? "text-up" : "text-down"}`}>
+                          <span className={`shrink-0 font-bold tabular-nums ${u.kind === "income" ? "text-up" : "text-txt"}`}>
                             {u.kind === "income" ? "+" : "−"}{usd(u.amount)}
                           </span>
                         </div>
@@ -219,11 +210,11 @@ export default function RecurringBills() {
             )}
           </div>
 
-          <div className="max-h-96 overflow-y-auto">
-            {bills.length > 0 && <h2 className="px-3 pt-3 pb-1 text-[10px] text-dim uppercase tracking-widest">All bills</h2>}
+          <div>
+            {bills.length > 0 && <h2 className="px-4 pt-4 pb-1.5 text-body font-semibold text-txt">All bills</h2>}
             {bills.map(row)}
             {paydays.length > 0 && (
-              <h2 className="px-3 pt-3 pb-1 text-[10px] text-dim uppercase tracking-widest border-t border-edge">
+              <h2 className="px-4 pt-4 pb-1.5 text-body font-semibold text-txt border-t border-edge">
                 Regular income{t && t.income_monthly > 0 ? ` · about ${fmtUsd(t.income_monthly)}/mo` : ""}
               </h2>
             )}
@@ -232,15 +223,15 @@ export default function RecurringBills() {
 
           {hidden.length > 0 && (
             <div className="border-t border-edge">
-              <button className="w-full flex items-center gap-2 px-3 min-h-10 text-[11px] text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-up"
+              <button className="w-full flex items-center gap-2 px-3 min-h-10 text-caption text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-up"
                       aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>
                 {showHidden ? <EyeOff size={13} /> : <Eye size={13} />}
                 {showHidden ? "Hide" : "Show"} {hidden.length} hidden
               </button>
               {showHidden && hidden.map((it) => (
                 <div key={it.merchant + it.kind} className="flex items-center gap-2 pl-3 pr-1 min-h-12 border-t border-edge opacity-80">
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-dim">{it.merchant}</span>
-                  <span className="shrink-0 text-[11px] text-dim tabular-nums">{usd(it.amount)}</span>
+                  <span className="min-w-0 flex-1 truncate text-note text-dim">{it.merchant}</span>
+                  <span className="shrink-0 text-caption text-dim tabular-nums">{usd(it.amount)}</span>
                   <button className="btn !min-h-10 shrink-0" onClick={() => choose(it, null, `${it.merchant} is back`)}>Show again</button>
                 </div>
               ))}

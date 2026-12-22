@@ -36,9 +36,12 @@ export function fmtPrice(n: number | null | undefined): string {
   return n.toLocaleString("en-US", { maximumSignificantDigits: 4, minimumSignificantDigits: 2 });
 }
 
+/** Signed percent with a real minus sign, so + and − line up: "+1.2%", "−0.4%". */
+export const fmtPct = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}%`;
+
 export function fmtPnl(n: number | null | undefined): string {
   if (n == null) return "—";
-  return `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
+  return fmtPct(n, 2);
 }
 
 export function timeAgo(iso: string): string {
@@ -51,3 +54,15 @@ export function timeAgo(iso: string): string {
   if (mins < 1440) return `${Math.floor(mins / 60)}h`;
   return `${Math.floor(mins / 1440)}d`;
 }
+
+/** "5m ago", or "Just now". */
+export const ago = (iso: string) => {
+  const t = timeAgo(iso);
+  return t === "now" ? "Just now" : `${t} ago`;
+};
+
+/** "neurowave" -> "Neurowave", "credit_card" -> "Credit card". For showing stored values as labels. */
+export const sentence = (s: string) => {
+  const t = s.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};

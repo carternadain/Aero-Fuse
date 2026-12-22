@@ -38,7 +38,7 @@ export default function OptionsWatch() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="text-[12px] text-dim">Your options tickers and their latest signals</span>
+        <span className="text-note text-dim">Your options tickers and their latest signals</span>
         <button className="icon-btn" onClick={loadData} disabled={loading} title="Refresh" aria-label="Refresh options watch">
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
         </button>
@@ -50,7 +50,7 @@ export default function OptionsWatch() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3">
         {stocks.length === 0 && (
-          <p className="col-span-full px-1 py-6 text-center text-dim text-xs">
+          <p className="col-span-full px-1 py-6 text-center text-dim text-note">
             {loading ? "Loading…" : "No tickers — add some above."}
           </p>
         )}
@@ -58,20 +58,20 @@ export default function OptionsWatch() {
           <div key={s.symbol} className="rounded-xl border border-edge bg-panel2 p-3 space-y-2">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="font-bold text-txt text-sm">{s.symbol}</span>
+                <span className="font-bold text-txt text-head">{s.symbol}</span>
                 {s.has_confluence && (
-                  <span className="text-[11px] font-semibold text-amber">Confluence</span>
+                  <span className="text-caption font-semibold text-amber">Confluence</span>
                 )}
               </div>
-              <span className="tabular-nums text-xs text-dim">
+              <span className="tabular-nums text-note text-dim">
                 {s.price != null ? `$${fmtPrice(s.price)}` : "—"}
               </span>
             </div>
             {s.score != null && <ScoreMeter score={s.score} compact />}
-            {s.signals.length === 0 ? <p className="text-[12px] text-faint">No recent signals</p> : (
+            {s.signals.length === 0 ? <p className="text-note text-faint">No recent signals</p> : (
             <div className="space-y-1 pt-1">
               {s.signals.slice(0, 2).map((sig) => (
-                <div key={sig.id} className="flex items-center gap-2 text-[11px]">
+                <div key={sig.id} className="flex items-center gap-2 text-caption">
                   <span className={sig.direction === "buy" ? "text-up" : "text-down"}>
                     {sig.direction === "buy" ? "▲" : "▼"}
                   </span>

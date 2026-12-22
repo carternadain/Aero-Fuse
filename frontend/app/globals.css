@@ -36,6 +36,13 @@
   --color-shade: rgb(0 0 0 / 0.35);
   --color-shade-float: rgb(0 0 0 / 0.45);
 
+  /* Type scale. Every piece of text uses one of these (or a display size, 20px and up). */
+  --text-caption: 12px; /* smallest text in the app: timestamps, units, axis ticks */
+  --text-note: 13px;    /* secondary lines, table cells */
+  --text-body: 14px;
+  --text-head: 15px;    /* row titles, buttons in lists */
+  --text-title: 18px;
+
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), system-ui, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", var(--font-inter), system-ui, sans-serif;
 }
@@ -49,7 +56,7 @@ body {
   overscroll-behavior-y: none;
   background: transparent; /* html paints the color; the ambient glow (body::after) sits between them */
   color: var(--color-txt);
-  font-size: 13.5px;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -117,8 +124,8 @@ input, select, textarea {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 650;
   color: var(--color-txt);
 }
 /* Icon chip: tinted rounded square instead of a bare glyph */
@@ -137,7 +144,7 @@ input, select, textarea {
   border: 1px solid var(--color-edge2);
   border-radius: 10px;
   padding: 7px 10px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--color-txt);
   outline: none;
   transition: border-color 0.15s;
@@ -178,8 +185,9 @@ input, select, textarea {
   gap: 5px;
   border: 1px solid var(--color-edge2);
   border-radius: 10px;
+  min-height: 32px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   background: var(--color-panel2);
@@ -207,6 +215,9 @@ input, select, textarea {
 .icon-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   color: var(--color-faint);
   transition: color 0.15s;
 }
@@ -338,18 +349,10 @@ input, select, textarea {
 /* Search fields draw their own close button; hide the browser's clear (x) so there aren't two */
 .no-search-cancel::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 
-/* Phones: nudge the smallest text sizes up, since 9px is hard to read on a phone */
-@media (max-width: 639px) {
-  .text-\[9px\] { font-size: 10px; }
-  .text-\[9\.5px\] { font-size: 10.5px; }
-  .text-\[10px\] { font-size: 11px; }
-  .text-\[11px\] { font-size: 11.5px; }
-}
-
 /* Label + field pair; labels stay visible after you start typing (unlike placeholders):
    <label className="field-wrap"><span className="field-label">Entry</span><input className="field" /></label> */
 .field-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.field-label { font-size: 10px; font-weight: 600; color: var(--color-faint); }
+.field-label { font-size: 12px; font-weight: 600; color: var(--color-dim); }
 
 /* Segmented control: the end buttons carry the rounding, so the group needn't clip
    (clipping would also cut off the phone hit areas below) */
@@ -385,6 +388,7 @@ input, select, textarea {
   .btn { min-height: 40px; min-width: 40px; }
   /* Panel titles: the description drops under the title instead of squeezing it onto two lines */
   .panel-title { flex-wrap: wrap; row-gap: 2px; }
+  .panel-title:has(.panel-sub) { flex: 1 1 60%; min-width: 0; }
   .panel-sub { flex-basis: 100%; margin-left: 0 !important; padding-left: 31px; }
   .chip-tap { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
   /* Wrapping rows of chips: tall enough, and far enough apart that neighbours' hit areas don't overlap */
@@ -397,7 +401,6 @@ input, select, textarea {
   .field, .field[type="date"] { min-height: 40px; font-size: 16px; }
   select.field { padding-top: 0; padding-bottom: 0; }
   input[type="range"] { height: 40px; }
-  .field-label { font-size: 11px; color: var(--color-dim); }
   /* Keyboard up (lib/keyboard.ts): the floating tab bar would sit on top of the field */
   html[data-kbd] .bottom-nav { display: none; }
 }
@@ -862,3 +865,6 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
   .chart-draw, .chart-tip, .chart-tip::after { animation: none; }
   .chart-tip::after { opacity: 0; }
 }
+
+/* News tickers: a small chip to look at, a full-size target to tap (the ::after above) */
+.flex-wrap > .news-ticker { min-height: 26px; min-width: 0; }

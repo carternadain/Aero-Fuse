@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GitCompareArrows, Plus, X } from "lucide-react";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { useStars } from "@/lib/stars";
 import Skeleton from "./Skeleton";
@@ -58,7 +58,7 @@ export default function CompareChart() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title"><GitCompareArrows size={14} />Compare</span>
-        <div className="seg flex rounded-lg border border-edge2 text-[10px]">
+        <div className="seg flex rounded-lg border border-edge2 text-caption">
           {RANGES.map((r) => (
             <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}
                     className={`px-2.5 py-1 font-bold ${range === r ? "text-up" : "text-dim hover:text-txt"}`}>{r}</button>
@@ -70,11 +70,11 @@ export default function CompareChart() {
         {syms.map((s) => {
           const i = order.indexOf(s);
           return (
-            <span key={s} className="flex items-center gap-1 max-sm:gap-1 pl-2 pr-1 py-1 max-sm:py-0 rounded-lg border border-edge2 text-[12px] font-bold text-txt">
+            <span key={s} className="flex items-center gap-1 max-sm:gap-1 pl-2 pr-1 py-1 max-sm:py-0 rounded-lg border border-edge2 text-note font-bold text-txt">
               <span className="w-2 h-2 rounded-full" style={{ background: COLORS[i >= 0 ? i : syms.indexOf(s)] }} />
               <button className="max-sm:min-w-10 max-sm:min-h-10" onClick={() => openTicker({ symbol: s })}>{s}</button>
               <span className="tabular-nums text-dim font-semibold ml-0.5">
-                {shown?.[s] != null ? `${shown[s] >= 0 ? "+" : ""}${shown[s].toFixed(1)}%` : ""}
+                {shown?.[s] != null ? fmtPct(shown[s]) : ""}
               </span>
               <button className="p-0.5 max-sm:min-w-10 max-sm:min-h-10 inline-flex items-center justify-center text-faint hover:text-txt" aria-label={`Remove ${s}`} onClick={() => setSyms(syms.filter((x) => x !== s))}><X size={11} /></button>
             </span>
@@ -83,25 +83,25 @@ export default function CompareChart() {
         {syms.length < 4 && (
           <form onSubmit={(e) => { e.preventDefault(); push(add); }} className="flex items-center">
             <input value={add} onChange={(e) => setAdd(e.target.value)} placeholder="Add ticker" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="go"
-                   className="field !py-1 sm:!text-[12px] w-[96px] max-sm:w-32 uppercase" />
+                   className="field !py-1 sm:!text-note w-[96px] max-sm:w-32 uppercase" />
             <button className="icon-btn" type="submit"><Plus size={13} /></button>
           </form>
         )}
       </div>
       <div className="px-3 pt-2 flex gap-1.5 overflow-x-auto [scrollbar-width:none]" data-noswipe>
         {PRESETS.map(([name, list]) => (
-          <button key={name} onClick={() => setSyms(list)} className="chip-tap shrink-0 px-2 py-0.5 rounded-md border border-edge2 text-[10px] font-semibold text-dim hover:text-txt">
+          <button key={name} onClick={() => setSyms(list)} className="chip-tap shrink-0 px-2 py-0.5 rounded-md border border-edge2 text-caption font-semibold text-dim hover:text-txt">
             {name}
           </button>
         ))}
         {stars.length >= 2 && (
           <button onClick={() => setSyms(stars.slice(0, 4).map((s) => s.symbol))}
-                  className="chip-tap shrink-0 px-2 py-0.5 rounded-md border border-amber/40 text-[10px] font-semibold text-amber">★ My stars</button>
+                  className="chip-tap shrink-0 px-2 py-0.5 rounded-md border border-amber/40 text-caption font-semibold text-amber">★ My stars</button>
         )}
       </div>
       <div className="h-[230px] mt-2" data-noswipe onMouseLeave={() => setHover(null)} onTouchEnd={() => setHover(null)}>
         {!data ? (
-          syms.length ? <Skeleton className="mx-3 h-full" /> : <p className="text-center text-xs text-dim pt-20">Add a ticker to compare.</p>
+          syms.length ? <Skeleton className="mx-3 h-full" /> : <p className="text-center text-note text-dim pt-20">Add a ticker to compare.</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data.points} margin={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -117,9 +117,9 @@ export default function CompareChart() {
           </ResponsiveContainer>
         )}
       </div>
-      <div className="px-3 pb-3 text-[11px] text-dim">
+      <div className="px-3 pb-3 text-caption text-dim">
         {hover?.t ? new Date(hover.t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: range === "1W" ? "numeric" : undefined })
-          : winner ? <>Leader over {range}: <b className="text-txt">{winner.symbol}</b> {winner.change_pct >= 0 ? "+" : ""}{winner.change_pct.toFixed(1)}%</> : " "}
+          : winner ? <>Leader over {range}: <b className="text-txt">{winner.symbol}</b> {fmtPct(winner.change_pct)}</> : " "}
       </div>
     </section>
   );

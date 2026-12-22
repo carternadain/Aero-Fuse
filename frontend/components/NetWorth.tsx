@@ -6,7 +6,7 @@ import { Pencil,
   Banknote, Bitcoin, Camera, Car, CreditCard, Home, Landmark, Package, PiggyBank,
   ChevronDown, ChevronRight, Plus, TrendingUp, X, type LucideIcon,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, sentence } from "@/lib/api";
 import Skeleton from "./Skeleton";
 import { fmtQty, isHidden, MASK } from "@/lib/privacy";
 import { askConfirm, askText } from "./DialogHost";
@@ -203,7 +203,7 @@ export default function NetWorth() {
       <div className="panel-head">
         {hold.holdings.length > 0
           ? <button className="btn !py-1" onClick={() => openHoldings()}><Pencil size={12} />Update holdings</button>
-          : <span className="text-[12px] text-dim">Tap a row to edit</span>}
+          : <span className="text-note text-dim">Tap a row to edit</span>}
         <div className="flex items-center gap-2">
           <button className="btn !py-1" onClick={snapshot} title="Record today's net worth on the chart">
             <Camera size={12} />Snap
@@ -215,15 +215,15 @@ export default function NetWorth() {
       </div>
 
       <div className="flex items-baseline justify-between px-3 py-2.5 border-b border-edge/60">
-        <span className="text-[11px] text-dim">Assets <span className="text-faint">· before debts</span></span>
-        <span className="text-[15px] font-bold tabular-nums text-txt">{loaded ? fmtUsd(totals.assets) : "—"}</span>
+        <span className="text-caption text-dim">Assets <span className="text-faint">· before debts</span></span>
+        <span className="text-head font-bold tabular-nums text-txt">{loaded ? fmtUsd(totals.assets) : "—"}</span>
       </div>
 
       {adding && (
-        <div className="mt-3 flex border-y border-edge text-[10px] font-bold">
+        <div className="mt-3 flex border-y border-edge text-caption font-bold">
           {(["holding", "account"] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)}
-                    className={`flex-1 py-1.5 uppercase tracking-widest transition-colors ${
+                    className={`flex-1 py-1.5 transition-colors ${
                       mode === m ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
               {m === "holding" ? "Live holding" : "Manual account"}
             </button>
@@ -239,9 +239,9 @@ export default function NetWorth() {
                      onChange={(e) => setHf({ ...hf, symbol: e.target.value })} /></label>
             <label className="field-wrap"><span className="field-label">Type</span>
               <select className="field" value={hf.kind} onChange={(e) => setHf({ ...hf, kind: e.target.value })}>
-                <option value="crypto">CRYPTO</option>
-                <option value="stock">STOCK / ETF</option>
-                <option value="option">OPTION</option>
+                <option value="crypto">Crypto</option>
+                <option value="stock">Stock / ETF</option>
+                <option value="option">Option</option>
               </select></label>
             <label className="field-wrap"><span className="field-label">{hf.kind === "option" ? "Contracts" : "Quantity"}</span>
               <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={hf.qty}
@@ -257,8 +257,8 @@ export default function NetWorth() {
                        onChange={(e) => setHf({ ...hf, strike: e.target.value })} /></label>
               <label className="field-wrap"><span className="field-label">Call / put</span>
                 <select className="field" value={hf.right} onChange={(e) => setHf({ ...hf, right: e.target.value })}>
-                  <option value="C">CALL</option>
-                  <option value="P">PUT</option>
+                  <option value="C">Call</option>
+                  <option value="P">Put</option>
                 </select></label>
             </div>
           )}
@@ -270,8 +270,8 @@ export default function NetWorth() {
               <input className="field" placeholder="Toobit, Fidelity…" autoComplete="off" enterKeyHint="done" value={hf.label}
                      onChange={(e) => setHf({ ...hf, label: e.target.value })} /></label>
           </div>
-          <button className="btn btn-primary w-full" onClick={addHolding}>Add Holding</button>
-          <p className="text-[10px] text-faint">
+          <button className="btn btn-primary w-full" onClick={addHolding}>Add holding</button>
+          <p className="text-note text-dim">
             Valued at live prices and added to net worth automatically. Don&apos;t also enter that
             account&apos;s balance manually, or it counts twice.
           </p>
@@ -293,17 +293,17 @@ export default function NetWorth() {
             <label className="field-wrap"><span className="field-label">Kind</span>
               <select className="field" value={f.kind}
                       onChange={(e) => setF({ ...f, kind: e.target.value, category: e.target.value === "asset" ? "cash" : "credit_card" })}>
-                <option value="asset">ASSET</option>
-                <option value="liability">LIABILITY</option>
+                <option value="asset">Asset</option>
+                <option value="liability">Liability</option>
               </select></label>
             <label className="field-wrap"><span className="field-label">Category</span>
               <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
                 {(f.kind === "asset" ? ASSET_CATS : LIAB_CATS).map((c) => (
-                  <option key={c} value={c}>{c.replace("_", " ").toUpperCase()}</option>
+                  <option key={c} value={c}>{sentence(c)}</option>
                 ))}
               </select></label>
           </div>
-          <button className="btn btn-primary w-full" onClick={add}>Add Account</button>
+          <button className="btn btn-primary w-full" onClick={add}>Add account</button>
         </div>
       )}
 
@@ -315,7 +315,7 @@ export default function NetWorth() {
           </div>
         )}
         {loaded && accounts.length === 0 && hold.holdings.length === 0 && (
-          <p className="p-4 text-xs text-dim">
+          <p className="p-4 text-note text-dim">
             Tap + to add live holdings (BTC, SOL, RDW…) or manual accounts (bank, 401k, cards).
           </p>
         )}
@@ -326,23 +326,20 @@ export default function NetWorth() {
             <div key={label}>
               <button
                 onClick={() => setOpenGroups({ ...openGroups, [label]: !open })}
-                className="w-full flex items-center gap-2 px-3 py-2 min-h-10 border-t border-edge bg-panel2/50 hover:bg-panel2 text-left"
+                className="w-full flex items-center gap-2 px-4 py-2 min-h-[48px] border-t border-edge hover:bg-panel2 text-left"
               >
                 {open ? <ChevronDown size={13} className="text-dim" /> : <ChevronRight size={13} className="text-dim" />}
-                <span className="text-xs font-bold text-txt">{label}</span>
-                <span className="text-[10px] text-faint">{rows.length} live</span>
-                <span className="ml-auto text-xs font-bold tabular-nums text-txt">{fmtUsd(total)}</span>
-                <span className="text-[10px] text-faint tabular-nums w-10 text-right">
-                  {totals.assets ? `${((total / totals.assets) * 100).toFixed(0)}%` : ""}
-                </span>
+                <span className="text-body font-semibold text-txt">{label}</span>
+                <span className="text-note text-dim">{rows.length} holding{rows.length === 1 ? "" : "s"}{totals.assets ? ` · ${((total / totals.assets) * 100).toFixed(0)}%` : ""}</span>
+                <span className="ml-auto text-body font-semibold tabular-nums text-txt">{fmtUsd(total)}</span>
               </button>
               {open && rows.map((h) => (
-                <div key={h.id} className="flex items-center gap-2 pl-8 pr-3 py-1.5 border-t border-edge/60 text-xs hover:bg-panel2 cursor-pointer"
+                <div key={h.id} className="flex items-center gap-2 pl-8 pr-3 py-1.5 border-t border-edge/60 text-note hover:bg-panel2 cursor-pointer"
                      onClick={() => editQty(h)} title="Click to update quantity">
                   <div className="min-w-0">
                     <div className="text-txt font-bold">{h.display}</div>
-                    {h.note && <div className="text-[10px] text-dim truncate">{h.note}</div>}
-                    <div className="text-[9px] text-faint tabular-nums truncate">
+                    {h.note && <div className="text-caption text-dim truncate">{h.note}</div>}
+                    <div className="text-caption text-faint tabular-nums truncate">
                       {fmtQty(h.qty)}
                       {h.kind === "option" ? (h.qty === 1 ? " contract" : " contracts") : ""}
                       {h.price != null
@@ -352,7 +349,7 @@ export default function NetWorth() {
                   </div>
                   <div className="ml-auto text-right tabular-nums">
                     <div className="font-bold text-txt">{h.value != null ? fmtUsd(h.value) : "—"}</div>
-                    <div className="text-[9px]">
+                    <div className="text-caption">
                       {h.change_1d != null && (
                         <span className={h.change_1d >= 0 ? "text-up" : "text-down"}>
                           {h.change_1d >= 0 ? "▲" : "▼"} {Math.abs(h.change_1d).toFixed(1)}%
@@ -375,37 +372,37 @@ export default function NetWorth() {
           );
         })}
         {assets.length > 0 && groups.length > 0 && (
-          <div className="px-3 py-1.5 border-t border-edge bg-panel2 text-[9px] font-bold tracking-widest text-dim flex justify-between">
-            <span>OTHER ACCOUNTS · ENTERED BY HAND</span><span>{fmtUsd(manualAssets)}</span>
+          <div className="px-4 py-2 border-t border-edge bg-panel2 text-note font-semibold text-dim flex justify-between">
+            <span>Entered by hand</span><span>{fmtUsd(manualAssets)}</span>
           </div>
         )}
         {assets.map((a) => (
           <div key={a.id} className="border-t border-edge">
             <SwipeRow label="Delete account" onDelete={() => removeAcc(a)}
-                      className="flex items-center gap-2 pl-3 pr-3 [@media(hover:hover)]:pr-1 min-h-10 text-xs hover:bg-panel2 cursor-pointer">
+                      className="flex items-center gap-2 px-4 [@media(hover:hover)]:pr-1 min-h-[48px] text-body hover:bg-panel2 cursor-pointer">
               <div className="flex min-w-0 flex-1 items-center gap-2 py-1.5" onClick={() => editBalance(a)} title="Click to update balance">
                 <CatIcon category={a.category} />
-                <span className="truncate text-txt">{a.name}</span>
-                <span className="text-[9px] text-faint uppercase shrink-0">{a.category.replace("_", " ")}</span>
-                <span className="ml-auto font-bold tabular-nums text-txt">{fmtUsd(a.balance)}</span>
+                <span className="shrink-0 max-w-[60%] truncate text-txt">{a.name}</span>
+                <span className="text-note text-dim truncate">{sentence(a.category)}</span>
+                <span className="ml-auto font-semibold tabular-nums text-txt">{fmtUsd(a.balance)}</span>
               </div>
             </SwipeRow>
           </div>
         ))}
         {liabs.length > 0 && (
-          <div className="px-3 py-1.5 bg-panel2 text-[9px] font-bold tracking-widest text-down flex justify-between">
-            <span>LIABILITIES</span><span>{fmtUsd(totals.liabilities)}</span>
+          <div className="px-4 py-2 bg-panel2 text-note font-semibold text-down flex justify-between">
+            <span>You owe</span><span>{fmtUsd(totals.liabilities)}</span>
           </div>
         )}
         {liabs.map((a) => (
           <div key={a.id} className="border-t border-edge">
             <SwipeRow label="Delete account" onDelete={() => removeAcc(a)}
-                      className="flex items-center gap-2 pl-3 pr-3 [@media(hover:hover)]:pr-1 min-h-10 text-xs hover:bg-panel2 cursor-pointer">
+                      className="flex items-center gap-2 px-4 [@media(hover:hover)]:pr-1 min-h-[48px] text-body hover:bg-panel2 cursor-pointer">
               <div className="flex min-w-0 flex-1 items-center gap-2 py-1.5" onClick={() => editBalance(a)} title="Click to update balance">
                 <CatIcon category={a.category} />
-                <span className="truncate text-txt">{a.name}</span>
-                <span className="text-[9px] text-faint uppercase shrink-0">{a.category.replace("_", " ")}</span>
-                <span className="ml-auto font-bold tabular-nums text-down">{fmtUsd(a.balance)}</span>
+                <span className="shrink-0 max-w-[60%] truncate text-txt">{a.name}</span>
+                <span className="text-note text-dim truncate">{sentence(a.category)}</span>
+                <span className="ml-auto font-semibold tabular-nums text-down">{fmtUsd(a.balance)}</span>
               </div>
             </SwipeRow>
           </div>

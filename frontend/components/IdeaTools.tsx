@@ -34,7 +34,7 @@ export default function IdeaTools() {
 
   return (
     <section id="sec-research" aria-label="More tools" className="scroll-mt-28 space-y-2">
-      <h2 className="px-1 text-[13px] font-semibold text-dim">More tools</h2>
+      <h2 className="px-1 text-body font-semibold text-dim">More tools</h2>
       <div className="rounded-2xl border border-edge bg-panel overflow-hidden divide-y divide-edge">
         {TOOLS.map(({ id, title, sub, icon: Icon, node }) => {
           const on = open === id;
@@ -47,8 +47,8 @@ export default function IdeaTools() {
                   <Icon size={17} strokeWidth={2.2} />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[15px] font-semibold text-txt leading-tight truncate">{title}</span>
-                  <span className="block text-[12px] text-dim leading-tight mt-1 truncate">{sub}</span>
+                  <span className="block text-head font-semibold text-txt leading-tight truncate">{title}</span>
+                  <span className="block text-note text-dim leading-tight mt-1 truncate">{sub}</span>
                 </span>
                 <ChevronRight size={16} className={`shrink-0 text-faint transition-transform ${on ? "rotate-90" : ""}`} />
               </button>

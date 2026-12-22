@@ -8,6 +8,7 @@ import { budgetChanged, onBudgetChanged, toast } from "@/lib/bus";
 import { catLabel, errorText } from "@/lib/categories";
 import { alertColor, ordinal, useSpendingAlerts } from "./SpendingAlerts";
 import { enablePush, pushState, pushSupport } from "@/lib/push";
+import StatTile, { StatRow } from "./StatTile";
 
 interface PlanCat {
   category: string;
@@ -170,7 +171,7 @@ export default function MonthlyBudget() {
                   onClick={() => setMonth(monthShift(month, -1))}>
             <ChevronLeft size={14} />
           </button>
-          <span className="min-w-[4.5rem] text-center text-[13px] font-semibold text-txt tabular-nums">{monthLabel(month)}</span>
+          <span className="min-w-[4.5rem] text-center text-body font-semibold text-txt tabular-nums">{monthLabel(month)}</span>
           <button className="btn !min-h-10 !min-w-10 !px-2" aria-label="Next month"
                   onClick={() => setMonth(monthShift(month, 1))}>
             <ChevronRight size={14} />
@@ -179,22 +180,11 @@ export default function MonthlyBudget() {
       </div>
 
       {/* Totals */}
-      <div className="grid grid-cols-3 divide-x divide-edge border-b border-edge text-center">
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Budgeted</div>
-          <div className="text-sm font-bold text-txt tabular-nums">{fmtUsd(t?.target ?? 0)}</div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">Spent</div>
-          <div className="text-sm font-bold text-txt tabular-nums">{fmtUsd(t?.spent_targeted ?? 0)}</div>
-        </div>
-        <div className="py-2">
-          <div className="text-[9px] text-dim uppercase tracking-widest">{left < 0 ? "Over" : "Left"}</div>
-          <div className={`text-sm font-bold tabular-nums ${left < 0 ? "text-down" : "text-up"}`}>
-            {fmtUsd(Math.abs(left))}
-          </div>
-        </div>
-      </div>
+      <StatRow className="grid-cols-3 max-sm:[&>:first-child]:!col-span-1">
+        <StatTile label="Budgeted" value={t ? fmtUsd(t.target) : "—"} />
+        <StatTile label="Spent" value={t ? fmtUsd(t.spent_targeted) : "—"} />
+        <StatTile label={left < 0 ? "Over" : "Left"} value={t ? fmtUsd(Math.abs(left)) : "—"} tone={!t ? undefined : left < 0 ? "down" : "up"} />
+      </StatRow>
 
       {alerts.length > 0 && alertData && (
         <div className="m-3 rounded-xl p-3" role="region" aria-label="Spending above normal"
@@ -207,8 +197,8 @@ export default function MonthlyBudget() {
             {alerts.length === 1 ? (
               <button className="flex-1 min-w-0 min-h-10 text-left rounded focus-visible:outline-2 focus-visible:outline-up"
                       onClick={() => goTo(alerts[0].category)}>
-                <div className="text-[13px] font-semibold text-txt">{nameList} is up this month</div>
-                <div className="text-[12px] text-dim tabular-nums">
+                <div className="text-body font-semibold text-txt">{nameList} is up this month</div>
+                <div className="text-note text-dim tabular-nums">
                   {alerts[0].level === "high"
                     ? `${fmtUsd(alerts[0].spent)} so far, more than a usual month.`
                     : `${fmtUsd(alerts[0].spent)} so far. Usually about ${fmtUsd(alerts[0].typical_to_date)} by the ${ordinal(alertData.day)}.`}
@@ -216,8 +206,8 @@ export default function MonthlyBudget() {
               </button>
             ) : (
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-semibold text-txt">Spending is up in {alerts.length} categories</div>
-                <div className="text-[12px] text-dim">Ahead of your usual pace this month.</div>
+                <div className="text-body font-semibold text-txt">Spending is up in {alerts.length} categories</div>
+                <div className="text-note text-dim">Ahead of your usual pace this month.</div>
               </div>
             )}
           </div>
@@ -225,7 +215,7 @@ export default function MonthlyBudget() {
             <ul className="mt-2 ml-11 divide-y" style={{ borderColor: "color-mix(in srgb, var(--color-txt) 8%, transparent)" }}>
               {alerts.map((a) => (
                 <li key={a.category} style={{ borderColor: "color-mix(in srgb, var(--color-txt) 8%, transparent)" }}>
-                  <button className="w-full min-h-10 flex items-center justify-between gap-2 text-left text-[12px] rounded focus-visible:outline-2 focus-visible:outline-up"
+                  <button className="w-full min-h-10 flex items-center justify-between gap-2 text-left text-note rounded focus-visible:outline-2 focus-visible:outline-up"
                           onClick={() => goTo(a.category)}>
                     <span className="text-txt truncate">{catLabel(a.category)}</span>
                     <span className="shrink-0 flex items-center gap-1 tabular-nums" style={{ color: alertColor(a.level) }}>
@@ -239,7 +229,7 @@ export default function MonthlyBudget() {
           )}
           {pushOff && (
             <div className="ml-11">
-              <button className="min-h-10 text-[12px] text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={enableNotify}>
+              <button className="min-h-10 text-note text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={enableNotify}>
                 Notify me
               </button>
             </div>
@@ -248,7 +238,7 @@ export default function MonthlyBudget() {
       )}
 
       {plan && hasTargets && plan.is_current && (
-        <div className="px-3 py-2 border-b border-edge text-[11px] text-dim space-y-0.5">
+        <div className="px-3 py-2 border-b border-edge text-caption text-dim space-y-0.5">
           {left < 0 ? (
             <div className="text-down font-bold">Over by {fmtUsd(-left)}</div>
           ) : t?.daily_allowance != null && plan.days_left > 0 ? (
@@ -270,19 +260,19 @@ export default function MonthlyBudget() {
           {plan.history_months > 0 ? (
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-semibold text-txt">
+                <div className="text-body font-semibold text-txt">
                   Start from your last {plan.history_months} {plan.history_months === 1 ? "month" : "months"}
                 </div>
-                <p className="text-[12px] text-dim">Targets based on what you actually spent.</p>
+                <p className="text-note text-dim">Targets based on what you actually spent.</p>
               </div>
-              <button className="shrink-0 min-h-10 px-4 rounded-full text-[13px] font-semibold text-up transition-colors hover:brightness-110 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-up"
+              <button className="shrink-0 min-h-10 px-4 rounded-full text-body font-semibold text-up transition-colors hover:brightness-110 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-up"
                       style={{ background: "color-mix(in srgb, var(--color-up) 16%, transparent)" }}
                       disabled={busy} onClick={startFromHistory}>
                 Set targets
               </button>
             </div>
           ) : (
-            <p className="text-[12px] text-dim">
+            <p className="text-note text-dim">
               Import a statement or screenshots under Spending &amp; bills, or tap a category below to set a target.
             </p>
           )}
@@ -302,7 +292,7 @@ export default function MonthlyBudget() {
             <div key={c.category} id={`bud-cat-${c.category}`} className="scroll-mt-28 border-t border-edge first:border-t-0">
               <button className="w-full min-h-10 px-3 py-2 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"
                       aria-expanded={isOpen} onClick={() => toggle(c)}>
-                <div className="flex items-baseline justify-between gap-2 text-[12px]">
+                <div className="flex items-baseline justify-between gap-2 text-note">
                   <span className="text-txt truncate min-w-0 inline-flex items-center gap-2">
                     {al && (
                       <span className="shrink-0 size-1.5 rounded-full" style={{ background: alertColor(al.level) }}>
@@ -325,7 +315,7 @@ export default function MonthlyBudget() {
                              style={{ left: `${pace}%` }} aria-hidden />
                       )}
                     </div>
-                    <div className="flex justify-between gap-2 mt-0.5 text-[10px] text-faint">
+                    <div className="flex justify-between gap-2 mt-0.5 text-caption text-faint">
                       <span className={c.status === "over" ? "text-down" : ""}>
                         {c.left !== null && c.left < 0
                           ? `${fmtUsd(-c.left)} over`
@@ -336,18 +326,18 @@ export default function MonthlyBudget() {
                   </>
                 )}
                 {al && (
-                  <div className="mt-0.5 text-[11px] tabular-nums" style={{ color: alertColor(al.level) }}>
+                  <div className="mt-0.5 text-caption tabular-nums" style={{ color: alertColor(al.level) }}>
                     {al.level === "high" ? "More than a usual month" : `${fmtUsd(al.over_amount)} more than usual by now`}
                   </div>
                 )}
                 {!hasT && !al && !!c.avg_3m && (
-                  <div className="mt-0.5 text-[10px] text-faint tabular-nums">avg {fmtUsd(c.avg_3m)}</div>
+                  <div className="mt-0.5 text-caption text-faint tabular-nums">avg {fmtUsd(c.avg_3m)}</div>
                 )}
               </button>
               {isOpen && (
                 <div className="px-3 pb-3 space-y-2 bg-panel2">
                   {al && alertData && (
-                    <p className="pt-2 text-[11px] text-dim tabular-nums">
+                    <p className="pt-2 text-note text-dim tabular-nums">
                       Usually about {fmtUsd(al.typical_to_date)} by the {ordinal(alertData.day)}. {fmtUsd(al.normal_month)} in a normal month.
                     </p>
                   )}
@@ -373,19 +363,19 @@ export default function MonthlyBudget() {
           );
         })}
         {hiddenCount > 0 && !showAll && (
-          <button className="w-full min-h-10 border-t border-edge text-[11px] text-dim hover:text-txt flex items-center justify-center gap-1"
+          <button className="w-full min-h-10 border-t border-edge text-caption text-dim hover:text-txt flex items-center justify-center gap-1"
                   onClick={() => setShowAll(true)}>
             <ChevronDown size={13} />Show {hiddenCount} more
           </button>
         )}
         {showAll && quiet.length > 0 && (
-          <button className="w-full min-h-10 border-t border-edge text-[11px] text-dim hover:text-txt"
+          <button className="w-full min-h-10 border-t border-edge text-caption text-dim hover:text-txt"
                   onClick={() => setShowAll(false)}>
             Show less
           </button>
         )}
         {plan && cats.length === 0 && (
-          <p className="p-3 text-[11px] text-dim">No categories yet.</p>
+          <p className="p-3 text-note text-dim">No categories yet.</p>
         )}
       </div>
     </section>

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Flame, RefreshCw } from "lucide-react";
 import type { Narrative } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { SkeletonRows } from "./Skeleton";
 
 function mcap(n: number) {
@@ -32,8 +32,8 @@ export default function Narratives() {
     <section className="panel flex flex-col">
       <div className="panel-head">
         <span className="panel-title">
-          <Flame size={14} /> Top narratives
-          <span className="panel-sub text-[10px] text-faint font-medium ml-1">what&apos;s moving (24h)</span>
+          <Flame size={14} /> Themes
+          <span className="panel-sub text-caption text-faint font-medium ml-1">moves today</span>
         </span>
         <button className="btn !py-1.5 !px-2" onClick={load} disabled={loading} title="Refresh">
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
@@ -41,32 +41,29 @@ export default function Narratives() {
       </div>
       <div className="overflow-y-auto max-h-[560px]">
         {items.length === 0 && (
-          loading ? <SkeletonRows rows={5} /> : <p className="p-4 text-[13px] text-dim">Couldn't load narratives. Try refreshing.</p>
+          loading ? <SkeletonRows rows={5} /> : <p className="p-4 text-body text-dim">Couldn't load narratives. Try refreshing.</p>
         )}
-        {items.map((n, i) => (
-          <div key={n.name} className="flex items-center gap-3 px-3 py-2.5 border-b border-edge hover:bg-panel2 transition-colors">
-            <span className="text-[10px] text-faint font-bold tabular-nums w-4">{i + 1}</span>
+        {items.map((n) => (
+          <div key={n.name} className="flex items-center gap-3 px-4 py-2.5 border-b border-edge hover:bg-panel2 transition-colors">
             <div className="flex -space-x-1.5 shrink-0">
               {n.top_coins.slice(0, 3).map((src, j) =>
                 src ? <img key={j} src={src} alt="" className="w-5 h-5 rounded-full border border-panel" /> : null
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="font-bold text-txt text-xs truncate">{n.name}</div>
-              <div className="text-[10px] text-faint">{mcap(n.market_cap)} mcap</div>
+              <div className="font-semibold text-txt text-head truncate">{n.name}</div>
+              <div className="text-note text-dim">{mcap(n.market_cap)} total value</div>
             </div>
             <span
-              className={`text-xs font-bold tabular-nums ${n.change_24h >= 0 ? "text-up" : "text-down"}`}
+              className={`text-head font-semibold tabular-nums ${n.change_24h >= 0 ? "text-up" : "text-down"}`}
             >
-              {n.change_24h >= 0 ? "+" : ""}
-              {n.change_24h.toFixed(1)}%
+              {fmtPct(n.change_24h)}
             </span>
           </div>
         ))}
       </div>
-      <p className="px-3 py-2 text-[10px] text-faint border-t border-edge">
-        Real categories only (market cap &gt; $500M) sorted by 24h move — filters out scam micro-narratives.
-        Source: CoinGecko.
+      <p className="px-3 py-2 text-note text-dim border-t border-edge">
+        Groups of coins worth over $500M together, from CoinGecko.
       </p>
     </section>
   );

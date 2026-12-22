@@ -71,14 +71,14 @@ export default function Rebalance() {
       {!loaded || targets === undefined ? (
         <div className="p-4 space-y-3" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}</div>
       ) : total <= 0 ? (
-        <p className="p-6 text-center text-[13.5px] text-dim">Add an account or a holding first, then set the mix you want to keep.</p>
+        <p className="p-6 text-center text-body text-dim">Add an account or a holding first, then set the mix you want to keep.</p>
       ) : edit ? (
         <form className="p-4 space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <p className="text-[13px] text-dim leading-relaxed">Set the share of your money you want in each group. They need to add up to 100%.</p>
+          <p className="text-body text-dim leading-relaxed">Set the share of your money you want in each group. They need to add up to 100%.</p>
           <div className="grid grid-cols-2 gap-3">
             {GROUPS.map((g) => (
               <label key={g} className="block min-w-0">
-                <span className="flex items-center gap-1.5 mb-1 text-[12px] text-dim">
+                <span className="flex items-center gap-1.5 mb-1 text-note text-dim">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: SECTION_COLOR[g] }} aria-hidden />{SECTION_LABEL[g]} %
                 </span>
                 <input className="field tabular-nums" inputMode="decimal" value={edit[g]}
@@ -87,13 +87,13 @@ export default function Rebalance() {
               </label>
             ))}
           </div>
-          <p className={`text-[13px] tabular-nums ${editOk ? "text-dim" : "text-warn"}`} aria-live="polite">
+          <p className={`text-body tabular-nums ${editOk ? "text-dim" : "text-warn"}`} aria-live="polite">
             {editBad ? "Each one needs to be a number from 0 to 100."
               : editOk ? "Adds up to 100%."
               : editSum < 100 ? `Adds up to ${+editSum.toFixed(2)}%. ${+(100 - editSum).toFixed(2)}% left to assign.`
               : `Adds up to ${+editSum.toFixed(2)}%. Take ${+(editSum - 100).toFixed(2)}% off.`}
           </p>
-          {err && <p role="alert" className="text-[13px] text-down">{err}</p>}
+          {err && <p role="alert" className="text-body text-down">{err}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn !min-h-10" onClick={() => setEdit(null)}>Cancel</button>
             <button type="submit" className="btn btn-primary !min-h-10 disabled:opacity-40" disabled={!editOk || saving}>
@@ -103,13 +103,13 @@ export default function Rebalance() {
         </form>
       ) : !targets ? (
         <div className="p-6 text-center space-y-3">
-          <p className="text-[13.5px] text-dim leading-relaxed max-w-sm mx-auto">Pick the mix you want to keep, like 60% investing and 10% crypto. This shows how many dollars to move whenever you drift from it.</p>
+          <p className="text-body text-dim leading-relaxed max-w-sm mx-auto">Pick the mix you want to keep, like 60% investing and 10% crypto. This shows how many dollars to move whenever you drift from it.</p>
           <button type="button" className="btn btn-primary !min-h-11 !px-5" onClick={startEdit}>Set a target mix</button>
         </div>
       ) : (
         <div className="p-4 space-y-4">
           <label className="flex items-center gap-3">
-            <span className="text-[13px] text-dim shrink-0">Adding new money?</span>
+            <span className="text-body text-dim shrink-0">Adding new money?</span>
             <input className="field tabular-nums max-w-40" inputMode="decimal" placeholder="$0" value={money} onChange={(e) => setMoney(e.target.value)} />
           </label>
           <ul className="space-y-3.5">
@@ -121,9 +121,9 @@ export default function Rebalance() {
                 <li key={r.group}>
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0 self-center" style={{ background: SECTION_COLOR[r.group] }} aria-hidden />
-                    <span className="text-[14px] font-bold text-txt">{SECTION_LABEL[r.group]}</span>
-                    <span className="max-sm:order-last max-sm:basis-full max-sm:pl-[18px] text-[12.5px] tabular-nums text-dim">{r.pct.toFixed(1)}% now, target {+r.target.toFixed(1)}%</span>
-                    <span className={`ml-auto text-[13.5px] tabular-nums font-semibold ${action.includes("$") ? "text-txt" : "text-dim"}`} data-private>{action}</span>
+                    <span className="text-head font-bold text-txt">{SECTION_LABEL[r.group]}</span>
+                    <span className="max-sm:order-last max-sm:basis-full max-sm:pl-[18px] text-note tabular-nums text-dim">{r.pct.toFixed(1)}% now, target {+r.target.toFixed(1)}%</span>
+                    <span className={`ml-auto text-body tabular-nums font-semibold ${action.includes("$") ? "text-txt" : "text-dim"}`} data-private>{action}</span>
                   </div>
                   <div className="relative mt-1.5 h-2.5 rounded-full bg-panel2" aria-hidden>
                     <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(r.pct / scale) * 100}%`, background: SECTION_COLOR[r.group] }} />
@@ -133,7 +133,7 @@ export default function Rebalance() {
               );
             })}
           </ul>
-          <p className="text-[12.5px] text-dim leading-relaxed">
+          <p className="text-note text-dim leading-relaxed">
             The bar is where you are and the line is your target.{" "}
             {add ? "New money goes to whatever is furthest under target, so nothing is sold."
               : settled ? "You are within a point of every target."

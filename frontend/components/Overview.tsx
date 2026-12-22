@@ -30,7 +30,7 @@ export const HOME_CARDS: { id: string; label: string; simple: boolean; group: st
   { id: "chart", label: "Net worth chart", simple: true, group: "Your money" },
   { id: "heatmap", label: "Today's map (heatmap)", simple: false, group: "Your money" },
   { id: "allocation", label: "Allocation donut", simple: true, group: "Your money" },
-  { id: "cards", label: "Account cards", simple: true, group: "Accounts" },
+  { id: "cards", label: "Account cards", simple: false, group: "Accounts" },
   { id: "accounts", label: "Accounts & holdings", simple: true, group: "Accounts" },
   { id: "goals", label: "Goals", simple: true, group: "Progress" },
   { id: "week", label: "Your week", simple: false, group: "Progress" },
@@ -118,20 +118,20 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     node: (
       <div className="grid grid-cols-2 gap-3">
         <button onClick={() => onNavigate("wealth")} className="panel p-4 text-left hover:border-edge2 transition-colors">
-          <div className="text-[10px] font-bold tracking-widest text-faint">RISK LEVEL</div>
-          <div className="font-display text-[26px] sm:text-[34px] leading-tight" style={{ color: risk?.score != null ? riskColor(risk.score) : undefined }}>
+          <div className="text-caption font-semibold text-faint">Risk level</div>
+          <div className="font-display text-[28px] sm:text-[34px] leading-tight" style={{ color: risk?.score != null ? riskColor(risk.score) : undefined }}>
             {risk?.score != null ? risk.label : "—"}
           </div>
-          <div className="text-[11px] text-dim">
-            {risk?.speculative_pct != null ? `${risk.speculative_pct.toFixed(0)}% in speculative positions` : "add accounts to rate"}
+          <div className="text-caption text-dim">
+            {risk?.speculative_pct != null ? `${risk.speculative_pct.toFixed(0)}% in speculative positions` : "Add accounts to rate"}
           </div>
         </button>
 
         <button onClick={() => onNavigate("wealth")} className="panel p-4 text-left hover:border-edge2 transition-colors">
-          <div className="text-[10px] font-bold tracking-widest text-faint">SAVING EACH MONTH</div>
-          <div className="font-display text-[26px] sm:text-[34px] leading-tight text-txt">{plan ? fmtUsd(monthly) : "—"}</div>
-          <div className="text-[11px] text-dim">
-            {plan?.monthly_match ? <>incl. <span className="text-cyan">{fmtUsd(plan.monthly_match)}</span> employer match</> : "set up your plan in Wealth"}
+          <div className="text-caption font-semibold text-faint">Saving each month</div>
+          <div className="font-display text-[28px] sm:text-[34px] leading-tight text-txt">{plan ? fmtUsd(monthly) : "—"}</div>
+          <div className="text-caption text-dim">
+            {plan?.monthly_match ? <>incl. <span className="text-cyan">{fmtUsd(plan.monthly_match)}</span> employer match</> : "Set up your plan in Wealth"}
           </div>
         </button>
       </div>
@@ -141,7 +141,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     id: "home-guide", label: "Where to go", span: "lg:col-span-12",
     node: (
       <div>
-        <div className="hidden lg:block text-[10px] font-bold tracking-widest text-faint mb-2">WHERE TO GO</div>
+        <div className="hidden lg:block text-caption font-semibold text-faint mb-2">Where to go</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {TABS.filter((t) => t.key !== "home" && (t.key !== "trading" || prefs.botTools)).map(({ key, label, icon: Icon }) => {
             const g = GUIDE[key as Exclude<TabKey, "home">];
@@ -150,12 +150,12 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
                       className="panel p-3.5 text-left flex gap-3 items-start hover:border-edge2 hover:bg-panel2/40 transition-colors group">
                 <span className="rounded-lg bg-panel2 p-2 text-amber shrink-0"><Icon size={16} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 text-sm font-bold text-txt">
+                  <span className="flex items-center gap-1 text-head font-bold text-txt">
                     {label}
                     <ArrowRight size={13} className="text-faint group-hover:translate-x-0.5 transition-transform" />
                   </span>
-                  <span className="block text-[11.5px] text-dim leading-snug mt-0.5">{g.what}</span>
-                  <span className="block text-[10px] text-faint mt-1">{g.when}</span>
+                  <span className="block text-note text-dim leading-snug mt-0.5">{g.what}</span>
+                  <span className="block text-note text-dim mt-1">{g.when}</span>
                 </span>
               </button>
             );
@@ -168,11 +168,11 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
   return (
     <div className="space-y-4">
       <div className="pt-1">
-        <h2 className="font-display text-[32px] sm:text-[44px] leading-[1.05] text-txt">
+        <h2 className="font-display text-[34px] sm:text-[44px] leading-[1.05] text-txt">
           {holiday ? <span className="holiday-greeting">{hello}</span>
             : <>{hello.split(" ")[0]} <span className="greet-accent">{hello.split(" ").slice(1).join(" ")}</span></>}<em className="text-amber">{hi.slice(-1)}</em>
         </h2>
-        <p className="text-xs text-dim mt-1.5">
+        <p className="text-note text-dim mt-1.5">
           {now ? `${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · here` : "Here"}&apos;s where things stand.
         </p>
         <SinceLastVisit />
@@ -206,7 +206,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
       {/* Home's layout lives in Settings; this is the shortcut to it */}
       <div className="flex justify-center pt-1">
         <button onClick={() => openSettings("home")}
-                className="flex items-center gap-2 min-h-10 px-4 rounded-full text-[13px] font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
+                className="flex items-center gap-2 min-h-10 px-4 rounded-full text-body font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
           <SlidersHorizontal size={14} aria-hidden /> Edit Home
         </button>
       </div>

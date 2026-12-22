@@ -35,6 +35,7 @@ import TradeTracker from "@/components/TradeTracker";
 import SignalLog from "@/components/SignalLog";
 import KeyLevels from "@/components/KeyLevels";
 import Portfolio from "@/components/Portfolio";
+import Skeleton from "@/components/Skeleton";
 import RiskDesk from "@/components/RiskDesk";
 import Analytics from "@/components/Analytics";
 import SimBot from "@/components/SimBot";
@@ -211,6 +212,7 @@ export default function Dashboard() {
   const [news, setNews] = useState<NewsResponse | null>(null);
   const [newsLoading, setNewsLoading] = useState(false);
   const [backendDown, setBackendDown] = useState(false);
+  const loaded = stats !== null || backendDown; // until then, empty lists mean "loading", not "none"
   const [hasOptions, setHasOptions] = useState(false); // show the Options pane only if you hold any
   useEffect(() => {
     api.get<{ holdings: { kind: string; value?: number | null }[] }>("/api/holdings")
@@ -283,9 +285,9 @@ export default function Dashboard() {
       <TickerHost />
       <MonthlyReportHost />
       <ToastHost />
-      <main className="p-3 sm:p-4 pb-28 sm:pb-6 space-y-3 max-w-[1800px] mx-auto">
+      <main className="p-3 sm:p-4 pb-28 sm:pb-10 space-y-3 max-w-[1280px] mx-auto">
         {backendDown && (
-          <div role="alert" className="panel border-down/50 pl-4 pr-2 py-2 flex items-center gap-3 text-[13px]">
+          <div role="alert" className="panel border-down/50 pl-4 pr-2 py-2 flex items-center gap-3 text-body">
             <span className="flex-1 text-txt">Can&apos;t reach the server. What you see may be out of date.</span>
             <button className="btn" disabled={newsLoading} onClick={() => window.location.reload()}>Try again</button>
           </div>
@@ -299,20 +301,20 @@ export default function Dashboard() {
         {tab === "trading" && botTools && (
           <>
             <StatsBar stats={stats} edge={edge} />
-            <Section id="sec-trades" title="Trade log" hint="open and closed trades · P&L calendar">
+            <Section id="sec-trades" title="Trade log">
               <Panes label="Trade log" items={[
-                { id: "sec-tradelist", label: "Trades", node: <TradeTracker trades={trades} onChanged={refreshCore} /> },
+                { id: "sec-tradelist", label: "Trades", node: loaded ? <TradeTracker trades={trades} onChanged={refreshCore} /> : <Skeleton className="h-64" /> },
                 { id: "sec-tradecal", label: "Calendar", node: <TradeCalendar trades={trades} /> },
               ]} />
             </Section>
-            <Section id="sec-signals" title="Signals and levels" hint="TradingView alerts · key levels · positions" pro>
+            <Section id="sec-signals" title="Signals and levels" pro>
               <Panes grid label="Signals and levels" items={[
-                { id: "sec-signallog", label: "Signals", span: "lg:col-span-5", node: <SignalLog signals={signals} onChanged={refreshCore} /> },
-                { id: "sec-levels", label: "Levels", span: "lg:col-span-3", node: <KeyLevels levels={levels} prices={prices} onChanged={refreshCore} /> },
-                { id: "sec-positions", label: "Positions", span: "lg:col-span-4", node: <Portfolio positions={positions} prices={prices} onChanged={refreshCore} /> },
+                { id: "sec-signallog", label: "Signals", span: "lg:col-span-6", node: loaded ? <SignalLog signals={signals} onChanged={refreshCore} /> : <Skeleton className="h-64" /> },
+                { id: "sec-levels", label: "Levels", span: "lg:col-span-3", node: loaded ? <KeyLevels levels={levels} prices={prices} onChanged={refreshCore} /> : <Skeleton className="h-64" /> },
+                { id: "sec-positions", label: "Positions", span: "lg:col-span-3", node: loaded ? <Portfolio positions={positions} prices={prices} onChanged={refreshCore} /> : <Skeleton className="h-64" /> },
               ]} />
             </Section>
-            <Section id="sec-edge" title="Sizing and stats" hint="position sizing · win rate and expectancy · paper trading bot" pro>
+            <Section id="sec-edge" title="Sizing and stats" pro>
               <Panes label="Sizing and stats" items={[
                 { id: "sec-riskdesk", label: "Sizing", node: <RiskDesk trades={trades} /> },
                 { id: "sec-analytics", label: "Stats", node: <Analytics /> },
@@ -351,11 +353,11 @@ export default function Dashboard() {
                 <div id="sec-crypto" className="scroll-mt-28">
                   <Panes grid label="Crypto" items={[
                     { id: "sec-coins", label: "Coins", span: "lg:col-span-8", node: <div className="space-y-3"><CryptoContext /><CryptoScreener /></div> },
-                    { id: "sec-narratives", label: "Narratives", pro: true, span: "lg:col-span-4", node: <Narratives /> },
+                    { id: "sec-narratives", label: "Themes", pro: true, span: "lg:col-span-4", node: <Narratives /> },
                   ]} />
                 </div>
                 <Gated id="sec-liqmap"><LiqHeatmap /></Gated>
-                <ProHint what="crypto narratives" ids={["sec-narratives"]} />
+                <ProHint what="crypto themes" ids={["sec-narratives"]} />
               </>
             )}
           </>
@@ -364,16 +366,18 @@ export default function Dashboard() {
         {/* ── News ── */}
         {tab === "news" && (
           <>
-            <div id="sec-news" className="scroll-mt-28">
-              <NewsFeed news={news} loading={newsLoading} onRefresh={() => refreshNews(true)} />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+              <div id="sec-news" className="scroll-mt-28 min-w-0 lg:col-span-7">
+                <NewsFeed news={news} loading={newsLoading} onRefresh={() => refreshNews(true)} />
+              </div>
+              <div id="sec-calendar" className="scroll-mt-28 min-w-0 lg:col-span-5">
+                <Panes label="Coming up" items={[
+                  { id: "sec-earnings", label: "Earnings", node: <EarningsCalendar /> },
+                  { id: "sec-econ", label: "Economy", pro: true, node: <EconCalendar /> },
+                ]} />
+              </div>
             </div>
-            <div id="sec-calendar" className="scroll-mt-28">
-              <Panes grid label="Coming up" items={[
-                { id: "sec-earnings", label: "Earnings", span: "lg:col-span-7", node: <EarningsCalendar /> },
-                { id: "sec-econ", label: "Macro", pro: true, span: "lg:col-span-5", node: <EconCalendar /> },
-              ]} />
-            </div>
-            <ProHint what="the macro calendar" ids={["sec-econ"]} />
+            <ProHint what="the economy calendar" ids={["sec-econ"]} />
           </>
         )}
 
@@ -383,7 +387,7 @@ export default function Dashboard() {
         )}
 
         {tab === "trading" && botTools && (
-          <footer className="pb-4 pt-2 text-center text-[10px] text-faint font-medium">
+          <footer className="pb-4 pt-2 text-center text-caption text-faint font-medium">
             Quality over quantity · Confluence + sweep + 2:1 RR minimum · 70% win rate target
           </footer>
         )}

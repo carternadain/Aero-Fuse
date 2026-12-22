@@ -52,10 +52,10 @@ export default function ScoreHistoryChart({
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-extrabold text-txt">
+            <h3 className="text-head font-extrabold text-txt">
               {symbol} <span className="text-amber">long-term score history</span>
             </h3>
-            <p className="text-[11px] text-faint">
+            <p className="text-note text-dim">
               Green band = accumulate zone · red band = overbought · white line = price
             </p>
           </div>
@@ -64,9 +64,9 @@ export default function ScoreHistoryChart({
           </button>
         </div>
 
-        {loading && <p className="py-16 text-center text-dim text-sm">Loading history…</p>}
+        {loading && <p className="py-16 text-center text-dim text-head">Loading history…</p>}
         {!loading && points.length < 2 && (
-          <p className="py-16 text-center text-dim text-sm">
+          <p className="py-16 text-center text-dim text-head">
             Not enough history available (data source may be rate-limited — try again shortly).
           </p>
         )}
@@ -130,7 +130,7 @@ export default function ScoreHistoryChart({
               </ResponsiveContainer>
             </div>
             {latest && (
-              <div className="flex items-center justify-center gap-6 text-xs text-dim tabular-nums">
+              <div className="flex items-center justify-center gap-6 text-note text-dim tabular-nums">
                 <span>Now: <span className="text-txt font-bold">${fmtPrice(latest.price)}</span></span>
                 <span>Score: <span className="text-cyan font-bold">{latest.score}</span></span>
               </div>

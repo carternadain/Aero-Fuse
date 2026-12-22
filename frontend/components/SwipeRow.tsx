@@ -72,7 +72,7 @@ export default function SwipeRow({ children, onDelete, label = "Delete", classNa
   return (
     <div ref={root} data-noswipe className="relative overflow-hidden group/swipe">
       <button type="button" tabIndex={open ? 0 : -1} aria-hidden={!open}
-              className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 bg-down text-on-up text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-txt"
+              className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 bg-down text-on-up text-note font-bold focus-visible:outline-2 focus-visible:outline-txt"
               style={{ width: ACTION_W }} aria-label={label} onClick={deleted}>
         <Trash2 size={14} aria-hidden />Delete
       </button>

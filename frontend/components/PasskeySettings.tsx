@@ -60,8 +60,8 @@ export default function PasskeySettings() {
         <div key={p.id} className="flex items-center gap-3 pl-4 pr-1 min-h-12">
           <Fingerprint size={17} className="text-dim shrink-0" aria-hidden />
           <span className="flex-1 min-w-0 py-2">
-            <span className="block text-[14px] text-txt truncate">{p.name}</span>
-            <span className="block text-[11.5px] text-dim truncate">
+            <span className="block text-head text-txt truncate">{p.name}</span>
+            <span className="block text-note text-dim truncate">
               Added {day(p.created_at)}{p.last_used_at ? ` · last used ${day(p.last_used_at)}` : " · not used yet"}
             </span>
           </span>
@@ -76,14 +76,14 @@ export default function PasskeySettings() {
                 className="w-full flex items-center gap-3 px-4 min-h-12 text-left hover:bg-panel2/50 disabled:opacity-60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
           <Plus size={17} className="text-up shrink-0" aria-hidden />
           <span className="flex-1 min-w-0 py-2">
-            <span className="block text-[14px] text-txt">{busy ? "Waiting for your device…" : `Sign in with ${what} on this device`}</span>
-            <span className="block text-[11.5px] text-dim">Skips typing the password. The password still works.</span>
+            <span className="block text-head text-txt">{busy ? "Waiting for your device…" : `Sign in with ${what} on this device`}</span>
+            <span className="block text-note text-dim">Skips typing the password. The password still works.</span>
           </span>
         </button>
       ) : (
-        <p className="px-4 py-3 text-[12.5px] text-dim">This browser can&apos;t make passkeys. They need https and a recent browser.</p>
+        <p className="px-4 py-3 text-note text-dim">This browser can&apos;t make passkeys. They need https and a recent browser.</p>
       )}
-      {err && <p role="alert" className="px-4 py-2 text-[12.5px] text-down">{err}</p>}
+      {err && <p role="alert" className="px-4 py-2 text-note text-down">{err}</p>}
     </div>
   );
 }

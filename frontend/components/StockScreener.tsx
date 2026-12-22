@@ -43,7 +43,7 @@ export default function StockScreener() {
       <div className="panel-head">
         <span className="panel-title">
           <LineChart size={14} /> Tech Stock Screener
-          <span className="panel-sub text-[10px] text-faint font-medium ml-1">long-term buy / overbought</span>
+          <span className="panel-sub text-caption text-faint font-medium ml-1">long-term buy / overbought</span>
         </span>
         <button className="btn !py-1.5 !px-2" onClick={loadScores} disabled={loading} title="Refresh">
           <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
@@ -58,7 +58,7 @@ export default function StockScreener() {
         {stocks.length === 0 && (
           <div className="col-span-full">
             {loading ? <SkeletonRows className="h-20" />
-              : <p className="px-1 py-6 text-center text-[13px] text-dim">Couldn&apos;t load stock prices. Try again in a minute.</p>}
+              : <p className="px-1 py-6 text-center text-body text-dim">Couldn&apos;t load stock prices. Try again in a minute.</p>}
           </div>
         )}
         {stocks.map((s) => (
@@ -69,8 +69,8 @@ export default function StockScreener() {
             title="View score history"
           >
             <div className="flex items-baseline justify-between">
-              <span className="font-bold text-txt text-sm">{s.symbol}</span>
-              <span className="tabular-nums text-xs text-dim">
+              <span className="font-bold text-txt text-head">{s.symbol}</span>
+              <span className="tabular-nums text-note text-dim">
                 {s.price != null ? `$${fmtPrice(s.price)}` : "—"}
               </span>
             </div>

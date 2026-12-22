@@ -93,7 +93,7 @@ export default function Celebrate() {
       <canvas ref={canvas} className="fixed inset-0 w-full h-full pointer-events-none z-[95]" aria-hidden />
       {toast && (
         <div className="fixed top-[max(14px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[96] tab-enter
-                        px-4 py-2.5 rounded-full border border-up/40 bg-panel/95 backdrop-blur shadow-xl text-sm font-bold text-txt whitespace-nowrap">
+                        px-4 py-2.5 rounded-full border border-up/40 bg-panel/95 backdrop-blur shadow-xl text-head font-bold text-txt whitespace-nowrap">
           {toast}
         </div>
       )}

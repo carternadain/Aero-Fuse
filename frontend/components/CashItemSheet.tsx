@@ -295,7 +295,7 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
                 <span className="field-label">Interest rate, yearly % (optional)</span>
                 <input className="field tabular-nums" inputMode="decimal" autoComplete="off" placeholder="5" value={f.rate}
                        aria-invalid={!!show("rate")} onChange={(e) => set("rate", e.target.value)} />
-                <span className="text-[12px] text-dim leading-snug mt-0.5">With a rate, each payment splits into interest and what you owe.</span>
+                <span className="text-note text-dim leading-snug mt-0.5">With a rate, each payment splits into interest and what you owe.</span>
               </label>
             )}
             <FieldError msg={show("rate")} />
@@ -307,7 +307,7 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
         )}
 
         <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-[15px] disabled:opacity-40">
+        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-head disabled:opacity-40">
           {busy ? "Saving…" : isNew ? "Add" : "Save changes"}
         </button>
       </form>
@@ -318,7 +318,7 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
             <button type="button" onClick={() => setConfirmDel(true)} className="btn w-full !min-h-11 !text-down">Delete</button>
           ) : (
             <div role="group" aria-labelledby="ci-del-h" className="rounded-xl border border-edge2 p-3 space-y-2">
-              <p id="ci-del-h" className="text-[14px] text-txt">Delete this? Entries already posted stay in your history.</p>
+              <p id="ci-del-h" className="text-head text-txt">Delete this? Entries already posted stay in your history.</p>
               <button type="button" disabled={busy} className="btn w-full !min-h-11 !bg-down !border-down !text-bg" onClick={remove}>{busy ? "Deleting…" : "Yes, delete"}</button>
               <button type="button" className="btn w-full !min-h-10" onClick={() => setConfirmDel(false)}>Keep it</button>
             </div>

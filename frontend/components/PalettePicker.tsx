@@ -35,8 +35,8 @@ export default function PalettePicker() {
               <span className={`w-3.5 h-3.5 rounded-full -ml-1 ring-2 ring-panel swatch-${p.key}-down`} />
             </span>
             <span className="flex-1 min-w-0 py-2">
-              <span className="block text-[14px] text-txt">{p.name}</span>
-              <span className="block text-[11.5px] text-dim">{p.hint}</span>
+              <span className="block text-head text-txt">{p.name}</span>
+              <span className="block text-note text-dim">{p.hint}</span>
             </span>
             {on && <Check size={17} className="text-up shrink-0" aria-hidden />}
           </button>

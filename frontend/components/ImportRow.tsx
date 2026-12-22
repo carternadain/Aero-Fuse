@@ -46,7 +46,7 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
   const guessed = !!r.date_guessed;
 
   const categoryField = (
-    <select className="field !h-10 !text-[13px]" value={r.category}
+    <select className="field !h-10 !text-body" value={r.category}
             aria-label={`Category for ${r.merchant}`} onChange={(e) => onCategory(e.target.value)}>
       {ALL_CATS.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
     </select>
@@ -58,13 +58,13 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
     </label>
   );
   const dateField = onEdit && (
-    <input type="date" className={`field !h-10 !text-[13px] tabular-nums min-w-0 flex-1 ${guessed ? "!border-amber" : ""}`}
+    <input type="date" className={`field !h-10 !text-body tabular-nums min-w-0 flex-1 ${guessed ? "!border-amber" : ""}`}
            value={r.date} aria-label={`Date for ${r.merchant}`}
            aria-describedby={guessed ? `nodate-${r.id}` : undefined}
            onChange={(e) => { if (e.target.value) onEdit({ date: e.target.value, date_guessed: false }); }} />
   );
   const noDate = guessed && (
-    <p id={`nodate-${r.id}`} className="pl-10 text-[11px] text-amber">No date found, so it&apos;s set to today. Fix it if that&apos;s wrong.</p>
+    <p id={`nodate-${r.id}`} className="pl-10 text-caption text-amber">No date found, so it&apos;s set to today. Fix it if that&apos;s wrong.</p>
   );
 
   if (!editable) {
@@ -73,13 +73,13 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
         <div className="flex items-center gap-2">
           {check}
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold text-txt truncate">{r.merchant}</div>
-            <div className="text-[11px] text-faint truncate">
+            <div className="text-body font-semibold text-txt truncate">{r.merchant}</div>
+            <div className="text-note text-dim truncate">
               <span className={`tabular-nums ${guessed ? "text-amber" : ""}`}>{shortDate(r.date)}</span>
               <Flags r={r} />
             </div>
           </div>
-          <div className={`shrink-0 text-[13px] font-bold tabular-nums ${positive ? "text-up" : "text-txt"}`}>
+          <div className={`shrink-0 text-body font-bold tabular-nums ${positive ? "text-up" : "text-txt"}`}>
             {positive ? "+" : ""}{fmtCents(Math.abs(r.amount))}
           </div>
           <div className="w-32 sm:w-36 shrink-0 max-[400px]:hidden">{categoryField}</div>
@@ -101,13 +101,13 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
     <li className={`px-3 py-2 border-b border-edge space-y-1.5 ${r.include ? "" : "opacity-60"}`}>
       <div className="flex items-center gap-2">
         {check}
-        <input className="field !h-10 !text-[13px] font-semibold min-w-0 flex-1" value={r.merchant}
+        <input className="field !h-10 !text-body font-semibold min-w-0 flex-1" value={r.merchant}
                aria-label="Merchant" onChange={(e) => onEdit?.({ merchant: e.target.value })} />
         <label className="relative w-28 shrink-0">
-          <span aria-hidden className={`absolute left-2.5 top-1/2 -translate-y-1/2 text-[13px] font-bold ${positive ? "text-up" : "text-dim"}`}>
+          <span aria-hidden className={`absolute left-2.5 top-1/2 -translate-y-1/2 text-body font-bold ${positive ? "text-up" : "text-dim"}`}>
             {positive ? "+$" : "$"}
           </span>
-          <input inputMode="decimal" className="field !h-10 !text-[13px] !pl-8 text-right tabular-nums font-bold"
+          <input inputMode="decimal" className="field !h-10 !text-body !pl-8 text-right tabular-nums font-bold"
                  value={amountText} aria-label={`Amount for ${r.merchant}`}
                  onChange={(e) => onAmount(e.target.value)} />
         </label>
@@ -118,7 +118,7 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
       </div>
       {noDate}
       {(r.duplicate || r.transfer || r.refund || r.kind === "income") && (
-        <div className="pl-10 text-[11px] text-faint"><Flags r={r} bare /></div>
+        <div className="pl-10 text-caption text-faint"><Flags r={r} bare /></div>
       )}
     </li>
   );

@@ -94,7 +94,7 @@ export function Seg<T extends string | number>({ value, options, onChange, label
       {options.map(([v, l]) => (
         <button key={String(v)} type="button" role="radio" aria-checked={value === v}
                 onClick={() => { if (value !== v) haptic(); onChange(v); }}
-                className={`flex-1 min-h-10 px-1 rounded-lg text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
+                className={`flex-1 min-h-10 px-1 rounded-lg text-body font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
                   value === v ? "text-txt" : "text-dim hover:text-txt"}`}>
           {l}
         </button>
@@ -109,8 +109,8 @@ export function Toggle({ label, sub, checked, onChange }: { label: string; sub?:
     <button type="button" role="switch" aria-checked={checked} onClick={() => { haptic(); onChange(!checked); }}
             className="w-full min-h-12 flex items-center gap-3 text-left rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan">
       <span className="flex-1 min-w-0">
-        <span className="block text-[14px] text-txt">{label}</span>
-        {sub && <span className="block text-[12px] text-dim leading-snug">{sub}</span>}
+        <span className="block text-head text-txt">{label}</span>
+        {sub && <span className="block text-note text-dim leading-snug">{sub}</span>}
       </span>
       <span aria-hidden className={`relative w-[46px] h-7 rounded-full shrink-0 transition-colors ${checked ? "bg-up" : "bg-edge2"}`}>
         <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-txt shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
@@ -120,7 +120,7 @@ export function Toggle({ label, sub, checked, onChange }: { label: string; sub?:
 }
 
 export function FieldError({ id, msg }: { id?: string; msg?: string | null }) {
-  return msg ? <p id={id} role="alert" className="text-[13px] leading-snug text-down">{msg}</p> : null;
+  return msg ? <p id={id} role="alert" className="text-body leading-snug text-down">{msg}</p> : null;
 }
 
 /** Bottom sheet on phones, centered card on desktop. */
@@ -144,7 +144,7 @@ export function Sheet({ title, onClose, children, wide }: {
            className={`bg-panel w-full ${wide ? "sm:max-w-lg" : "sm:max-w-md"} max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
                        pb-[max(16px,env(safe-area-inset-bottom))]`}>
         <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
-          <h2 id={id} className="flex-1 text-[17px] font-bold text-txt">{title}</h2>
+          <h2 id={id} className="flex-1 text-title font-bold text-txt">{title}</h2>
           <button type="button" className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"
                   onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>

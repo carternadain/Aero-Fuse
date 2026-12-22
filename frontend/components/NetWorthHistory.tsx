@@ -259,7 +259,7 @@ export default function NetWorthHistory() {
           </div>
         ) : inRange.length < 2 && (rows?.length ?? 0) < 2 && !hasLive && !liveMode ? (
           <div className="flex items-start gap-2">
-            <p className="flex-1 text-[12px] text-dim py-6 text-center">Net worth is recorded once a day. The line starts tomorrow.</p>
+            <p className="flex-1 text-note text-dim py-6 text-center">Net worth is recorded once a day. The line starts tomorrow.</p>
             {eye}
           </div>
         ) : (
@@ -267,7 +267,7 @@ export default function NetWorthHistory() {
             <div className="px-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] text-dim">Net worth</div>
+                  <div className="text-caption text-dim">Net worth</div>
                   <div className="hero-number font-display text-[44px] sm:text-[56px] leading-[1.05] text-txt [font-variant-numeric:tabular-nums]">
                     {heroVal != null ? <AnimatedNumber value={heroVal} format={fmtCents} instant={scrub != null} />
                       : <Skeleton className="h-[42px] w-56 mt-1" />}
@@ -275,7 +275,7 @@ export default function NetWorthHistory() {
                 </div>
                 {eye}
               </div>
-              <div className="text-[12px] mt-1.5 min-h-4 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
+              <div className="text-note mt-1.5 min-h-4 tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
                 {chg != null && (
                   <span className={chg >= 0 ? "text-up" : "text-down"}>
                     {chg >= 0 ? "▲" : "▼"} {hidden ? "" : `${fmtCents(Math.abs(chg))} `}({Math.abs(pct ?? 0).toFixed(2)}%)
@@ -297,13 +297,13 @@ export default function NetWorthHistory() {
               )}
             </div>
             {estFrom && (
-              <p className="px-1 mt-1 text-[10px] leading-[14px] text-faint truncate">
+              <p className="px-1 mt-1 text-caption leading-[14px] text-faint truncate">
                 {scrubEst ? "Estimated from today’s holdings" : `Estimated before ${fmtDate(estFrom)}`}
               </p>
             )}
 
             {!liveMode && chart && (
-              <div className="px-1 mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap text-[11.5px] text-dim tabular-nums">
+              <div className="px-1 mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap text-note text-dim tabular-nums">
                 <button type="button" onClick={toggleBench} aria-pressed={bench}
                         className={`min-h-10 px-3 -ml-2 rounded-full font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
                           bench ? "bg-up/15 text-up" : "text-dim hover:text-txt"
@@ -324,7 +324,7 @@ export default function NetWorthHistory() {
               </div>
             )}
             {bench && ghost && !liveMode && (
-              <p className="px-1 text-[10px] leading-[14px] text-faint">
+              <p className="px-1 text-caption leading-[14px] text-faint">
                 The dotted line is your {fmtDate(ghost.from)} balance if it had tracked the S&amp;P 500 (SPY). Your line also includes money you added or spent.
               </p>
             )}
@@ -332,7 +332,7 @@ export default function NetWorthHistory() {
             <div role="group" aria-label="Range" className="mt-2 border-t border-edge/60 pt-2 flex justify-between sm:justify-start sm:gap-1">
               {visibleRanges.map((r) => (
                 <button key={r.key} onClick={() => pick(r.key)} aria-pressed={eff === r.key}
-                        className={`min-h-10 min-w-10 px-1.5 sm:min-w-12 sm:px-3 rounded-full text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
+                        className={`min-h-10 min-w-10 px-1.5 sm:min-w-12 sm:px-3 rounded-full text-caption font-bold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
                           eff === r.key ? "text-up" : "text-dim hover:text-txt"
                         }`}>
                   {r.label}
@@ -343,7 +343,7 @@ export default function NetWorthHistory() {
 
             {inRange.length >= 2 && shownRow && (
               <div className="mt-4 border-t border-edge/60 pt-3">
-                <div className="text-[11px] font-bold text-dim mb-2 px-1">What it&apos;s made of</div>
+                <div className="text-caption font-bold text-dim mb-2 px-1">What it&apos;s made of</div>
                 {split ? (
                   <>
                     <div className="flex gap-0.5 h-2 px-1" aria-hidden>
@@ -356,11 +356,11 @@ export default function NetWorthHistory() {
                       {buckets.map((b) => {
                         const d = b.base != null ? b.val - b.base : null;
                         return (
-                          <li key={b.key} className="flex items-center gap-2 px-1 py-1.5 text-[12px]">
+                          <li key={b.key} className="flex items-center gap-2 px-1 py-1.5 text-note">
                             <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: b.color }} aria-hidden />
                             <span className="text-dim truncate">{b.label}</span>
                             <span className="ml-auto text-txt font-bold tabular-nums whitespace-nowrap">{money(b.val)}</span>
-                            <span className={`w-20 sm:w-24 text-right tabular-nums text-[11px] whitespace-nowrap ${
+                            <span className={`w-20 sm:w-24 text-right tabular-nums text-caption whitespace-nowrap ${
                               d == null || Math.abs(d) < 0.5 ? "text-faint" : d > 0 ? "text-up" : "text-down"
                             }`}>
                               {d == null || Math.abs(d) < 0.5 ? "—" : signed(d) || (d > 0 ? "▲" : "▼")}
@@ -371,17 +371,17 @@ export default function NetWorthHistory() {
                     </ul>
                   </>
                 ) : (
-                  <div className="px-1 text-[12px] tabular-nums">
+                  <div className="px-1 text-note tabular-nums">
                     <div className="flex justify-between"><span className="text-dim">Assets</span><span className="text-txt font-bold">{money(shownRow.assets)}</span></div>
                     <div className="flex justify-between mt-1"><span className="text-dim">Debts</span><span className="text-txt font-bold">{money(-shownRow.liabilities)}</span></div>
-                    {firstSplit && <p className="text-[10px] text-faint mt-2">Split starts {fmtDate(firstSplit.date)}</p>}
+                    {firstSplit && <p className="text-note text-dim mt-2">Split starts {fmtDate(firstSplit.date)}</p>}
                   </div>
                 )}
               </div>
             )}
 
             {rebuiltTo && (
-              <p className="text-[10px] text-faint mt-3 px-1">
+              <p className="text-note text-dim mt-3 px-1">
                 Days before {fmtDate(rebuiltTo)} were rebuilt from backups at that day&apos;s prices.
               </p>
             )}

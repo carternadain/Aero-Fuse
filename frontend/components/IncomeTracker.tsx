@@ -28,28 +28,29 @@ export default function IncomeTracker() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="text-[11px] text-dim">Next 12 months, estimated</span>
+        <span className="panel-title">Next 12 months</span>
+        <span className="text-note text-dim">Estimated</span>
       </div>
       {!d ? (
-        <div className="p-4 space-y-3">{err ? <p className="text-xs text-dim">Couldn&apos;t load dividend data.</p> : <><Skeleton className="h-10 w-48" /><Skeleton className="h-28" /></>}</div>
+        <div className="p-4 space-y-3">{err ? <p className="text-note text-dim">Couldn&apos;t load dividend data.</p> : <><Skeleton className="h-10 w-48" /><Skeleton className="h-28" /></>}</div>
       ) : !d.holdings.length ? (
-        <p className="px-4 py-5 text-[12px] text-dim">None of your stocks or funds have paid a dividend in the past year.</p>
+        <p className="px-4 py-5 text-note text-dim">None of your stocks or funds have paid a dividend in the past year.</p>
       ) : (
         <div className="p-4">
           <div className="flex items-baseline gap-4 flex-wrap">
             <div>
-              <div className="text-[10px] text-faint">Per year</div>
+              <div className="text-note text-dim">A year</div>
               <div className="font-display text-[34px] leading-none text-txt">{fmtCents(d.annual)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-faint">Per month avg</div>
-              <div className="text-[18px] font-extrabold text-cyan tabular-nums">{fmtCents(d.monthly_avg)}</div>
+              <div className="text-note text-dim">A month, on average</div>
+              <div className="mt-1 text-title font-semibold text-txt tabular-nums">{fmtCents(d.monthly_avg)}</div>
             </div>
           </div>
           <div className="h-[110px] mt-3 -mx-1">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bars} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--color-faint)", fontSize: 10 }} interval={0} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--color-faint)", fontSize: 12 }} interval={bars.length > 6 ? 1 : 0} />
                 <Tooltip cursor={{ fill: "var(--color-panel2)" }}
                          contentStyle={{ background: "var(--color-panel)", border: "1px solid var(--color-edge2)", borderRadius: 8, fontSize: 12 }}
                          formatter={(v) => [isHidden() ? "•••" : fmtCents(Number(v)), "Expected"]} labelStyle={{ color: "var(--color-dim)" }} />
@@ -59,13 +60,13 @@ export default function IncomeTracker() {
           </div>
           <div className="mt-3">
             {d.holdings.map((h) => (
-              <div key={h.symbol} className="flex items-center gap-3 py-2 border-t border-edge/50 text-[12px]">
+              <div key={h.symbol} className="flex items-center gap-3 py-2 border-t border-edge/50 text-note">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-bold text-txt">{h.symbol}
-                    <span className="ml-1.5 text-[10px] font-semibold text-faint">{FREQ[h.freq] ?? `${h.freq}×/yr`}</span>
+                  <div className="text-body font-bold text-txt">{h.symbol}
+                    <span className="ml-1.5 text-note font-normal text-dim">{FREQ[h.freq] ?? `${h.freq}×/yr`}</span>
                   </div>
-                  <div className="text-[10.5px] text-faint truncate">
-                    {h.next_est ? `next ~${short(h.next_est)}` : `last ${short(h.last_ex)}`}
+                  <div className="text-note text-dim truncate">
+                    {h.next_est ? `Next about ${short(h.next_est)}` : `Last ${short(h.last_ex)}`}
                     {h.accounts.length > 0 && ` · ${h.accounts.join(", ")}`}
                   </div>
                 </div>
@@ -74,7 +75,7 @@ export default function IncomeTracker() {
               </div>
             ))}
           </div>
-          <p className="text-[10px] text-faint mt-3 leading-relaxed">
+          <p className="text-note text-dim mt-3 leading-relaxed">
             Based on the last 12 months of payouts × the shares you hold now. Payout dates are projected from past ones.
             In retirement accounts dividends are usually reinvested automatically.
           </p>

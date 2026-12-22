@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Briefcase, Plus } from "lucide-react";
 import type { Position } from "@/lib/types";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtPct, fmtPrice } from "@/lib/api";
 import { askText } from "./DialogHost";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { fmtQty, isHidden, MASK } from "@/lib/privacy";
@@ -67,45 +67,49 @@ export default function Portfolio({
     const tone = (pct ?? 0) > 0 ? "text-up" : (pct ?? 0) < 0 ? "text-down" : "text-dim";
     return (
       <SwipeRow label="Delete position"
-                className="flex items-center gap-2 pl-3 pr-3 [@media(hover:hover)]:pr-1 min-h-11 border-t border-edge text-xs hover:bg-panel2 cursor-pointer"
+                className="flex items-center gap-3 pl-4 pr-4 [@media(hover:hover)]:pr-1 min-h-12 text-body hover:bg-panel2 cursor-pointer"
                 onDelete={() => deferDelete({
                   message: `${p.asset} removed`,
                   hide: () => setHidden((h) => [...h, p.id]),
                   restore: () => setHidden((h) => h.filter((i) => i !== p.id)),
                   commit: () => api.del(`/api/positions/${p.id}`).then(() => { onChanged(); setHidden((h) => h.filter((i) => i !== p.id)); }),
                 })}>
-        <div className="contents" onClick={() => updateMark(p)} title="Click to update mark price">
-        <span className="font-bold text-cyan w-12">{p.asset}</span>
+        <div className="contents" onClick={() => updateMark(p)} title="Update the current price">
+        <span className="min-w-0 flex-1 py-2">
+        <span className="block font-semibold text-txt">{p.asset}</span>
         {p.kind === "leap" ? (
-          <span className="text-dim text-[10px]">
+          <span className="block text-dim text-note tabular-nums">
             {fmtQty(p.qty)}× ${fmtPrice(p.strike)}C {p.expiry ?? ""}
           </span>
         ) : (
-          <span className="text-dim text-[10px]">{fmtQty(p.qty)} @ {fmtPrice(p.entry)}</span>
+          <span className="block text-dim text-note tabular-nums">{fmtQty(p.qty)} @ {fmtPrice(p.entry)}</span>
         )}
-        <span className={`ml-auto font-bold tabular-nums ${tone}`}>
-          {pct != null ? `${pct > 0 ? "+" : ""}${pct}%` : "set mark"}
+        </span>
+        <span className="shrink-0 text-right">
+        <span className={`block font-semibold tabular-nums ${tone}`}>
+          {pct != null ? fmtPct(pct, 2) : "Set price"}
         </span>
         {usd != null && (
-          <span className={`tabular-nums text-[10px] ${tone}`}>
-            {isHidden() ? MASK : <>{usd >= 0 ? "+" : "−"}${Math.abs(usd).toLocaleString()}</>}
+          <span className={`block tabular-nums text-note ${tone}`}>
+            {isHidden() ? MASK : <>{usd >= 0 ? "+" : "−"}${Math.abs(usd).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</>}
           </span>
         )}
+        </span>
         </div>
       </SwipeRow>
     );
   };
 
   return (
-    <section className="panel flex flex-col max-h-[480px]">
+    <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
-        <span className="panel-title"><Briefcase size={14} />Portfolio</span>
+        <span className="panel-title"><Briefcase size={14} />Positions</span>
         <div className="flex items-center gap-2">
-          <span className={`text-xs font-bold tabular-nums ${totalUsd > 0 ? "text-up" : totalUsd < 0 ? "text-down" : "text-dim"}`}>
+          <span className={`text-note font-bold tabular-nums ${totalUsd > 0 ? "text-up" : totalUsd < 0 ? "text-down" : "text-dim"}`}>
             {isHidden() ? MASK : <>{totalUsd >= 0 ? "+" : "−"}${Math.abs(Math.round(totalUsd)).toLocaleString()}</>}
           </span>
           <button className="btn btn-primary !py-1 !px-2" onClick={() => setAdding(!adding)} aria-label="Add a position" aria-expanded={adding}>
-            <Plus size={12} strokeWidth={3} />
+            <Plus size={14} strokeWidth={2.6} />
           </button>
         </div>
       </div>
@@ -118,8 +122,8 @@ export default function Portfolio({
             </label>
             <label className="field-wrap"><span className="field-label">Type</span>
               <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-                <option value="crypto">CRYPTO</option>
-                <option value="leap">LEAP CALL</option>
+                <option value="crypto">Crypto</option>
+                <option value="leap">LEAP call</option>
               </select>
             </label>
             <label className="field-wrap max-sm:col-span-2"><span className="field-label">Qty</span>
@@ -145,20 +149,20 @@ export default function Portfolio({
               </label>
             </div>
           )}
-          <button className="btn btn-primary w-full" onClick={add}>Add Position</button>
+          <button className="btn btn-primary w-full" onClick={add}>Add position</button>
         </div>
       )}
 
       <div className="overflow-y-auto">
         {positions.length === 0 && (
-          <p className="p-4 text-xs text-dim">Add your SOL swings and SOFI / RDW / MSFT LEAPs.</p>
+          <p className="px-4 py-8 text-center text-body text-dim">Add a swing or a LEAP to track its profit here.</p>
         )}
         {crypto.length > 0 && (
-          <div className="px-3 py-1.5 bg-panel2 text-[9px] font-bold tracking-widest text-dim">CRYPTO SWINGS</div>
+          <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">Crypto swings</div>
         )}
         {crypto.map((p) => <Row key={p.id} p={p} />)}
         {leaps.length > 0 && (
-          <div className="px-3 py-1.5 bg-panel2 text-[9px] font-bold tracking-widest text-dim">LEAP OPTIONS · 2027 TARGETS</div>
+          <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">LEAP options</div>
         )}
         {leaps.map((p) => <Row key={p.id} p={p} />)}
       </div>

@@ -51,12 +51,12 @@ export default function Header() {
   }, []);
 
   return (
-    <header ref={ref} className="flex items-center gap-3 sm:gap-4 lg:gap-6 px-4 py-2 sm:py-3 safe-top border-b border-edge bg-panel/80 backdrop-blur-xl sticky top-0 z-40">
+    <header ref={ref} className="flex items-center gap-3 sm:gap-4 lg:gap-6 px-4 min-[1280px]:px-[calc((100vw-1280px)/2+16px)] py-2 sm:py-3 safe-top border-b border-edge bg-panel/80 backdrop-blur-xl sticky top-0 z-40">
       <h1 className="flex items-center gap-2.5 shrink-0 h-10 font-display text-[20px] sm:text-[22px] leading-none text-txt whitespace-nowrap">
         <AeroMark size={22} />
         Aero
         {demo && (
-          <span className="rounded-full border border-amber/40 bg-amber/10 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber"
+          <span className="rounded-full border border-amber/40 bg-amber/10 px-2 py-0.5 font-sans text-caption font-semibold text-amber"
                 title="Made-up data. Changes reset at the next demo sign-in.">
             Demo
           </span>
@@ -68,8 +68,8 @@ export default function Header() {
           const dir = prev[sym] == null || price === prev[sym] ? 0 : price > prev[sym] ? 1 : -1;
           return (
             <div key={sym} className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <span className="text-[10px] font-semibold text-dim">{sym}</span>
-              <span className={`text-xs tabular-nums ${dir > 0 ? "text-up" : dir < 0 ? "text-down" : "text-txt"}`}>
+              <span className="text-caption font-semibold text-dim">{sym}</span>
+              <span className={`text-note tabular-nums ${dir > 0 ? "text-up" : dir < 0 ? "text-down" : "text-txt"}`}>
                 ${fmtPrice(price)}
               </span>
             </div>
@@ -80,10 +80,10 @@ export default function Header() {
       <div className="header-tools ml-auto flex items-center gap-1 sm:gap-2 shrink-0">
         {/* Desktop: a real-looking search field */}
         <button onClick={openSearch}
-                className="hidden sm:flex items-center gap-2 h-9 w-52 lg:w-64 pl-3 pr-1.5 rounded-lg border border-edge2 bg-bg/60 text-[13px] text-faint hover:text-dim hover:border-dim/40 transition-colors focus-visible:outline-2 focus-visible:outline-cyan">
+                className="hidden sm:flex items-center gap-2 h-9 w-52 lg:w-64 pl-3 pr-1.5 rounded-lg border border-edge2 bg-bg/60 text-body text-faint hover:text-dim hover:border-dim/40 transition-colors focus-visible:outline-2 focus-visible:outline-cyan">
           <Search size={14} aria-hidden />
           <span className="flex-1 text-left">Search</span>
-          <kbd className="px-1.5 py-0.5 rounded border border-edge2 text-[10px] text-dim font-sans">Ctrl K</kbd>
+          <kbd className="px-1.5 py-0.5 rounded border border-edge2 text-caption text-dim font-sans">Ctrl K</kbd>
         </button>
         {/* Phone: just the icon */}
         <span className="sm:hidden">

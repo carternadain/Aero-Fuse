@@ -1962,8 +1962,7 @@ def _enrich_news(all_items: list[dict]):
         for h in unscored:
             _sentiment_cache.setdefault(
                 h["id"],
-                {"sentiment": "neutral",
-                 "summary": "" if claude_ai.get_client() else "Set ANTHROPIC_API_KEY for AI sentiment"},
+                {"sentiment": "neutral", "summary": ""},
             )
 
     def enrich(h):

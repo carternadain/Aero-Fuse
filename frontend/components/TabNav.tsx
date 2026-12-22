@@ -56,7 +56,7 @@ export default function TabNav({
     <>
       {/* Desktop / tablet: underline tabs under the header */}
       <nav className="hidden sm:block sticky top-[var(--header-h,49px)] z-30 bg-bg/85 backdrop-blur border-b border-edge">
-        <div className="max-w-[1800px] mx-auto flex items-center gap-1 px-4">
+        <div className="max-w-[1280px] mx-auto flex items-center gap-1 px-1">
           {tabs.map(({ key, label, icon: Icon }) => {
             const on = active === key;
             return (
@@ -64,11 +64,11 @@ export default function TabNav({
                 key={key}
                 onClick={() => pick(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan ${
+                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-body font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan ${
                   on ? "text-up" : "text-dim hover:text-txt"
                 }`}
               >
-                <Icon size={13} strokeWidth={2.5} />
+                <Icon size={15} strokeWidth={2.2} />
                 {label}
               </button>
             );
@@ -88,7 +88,7 @@ export default function TabNav({
                 key={key}
                 onClick={() => pick(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex flex-col items-center gap-1 py-1 text-[10px] font-semibold transition-colors ${
+                className={`flex flex-col items-center gap-1 py-1 text-caption font-semibold transition-colors ${
                   on ? "text-up" : "text-faint active:text-dim"
                 }`}
               >
@@ -113,7 +113,7 @@ export function SubTabs({ value, onChange }: { value: MarketsSub; onChange: (s: 
       <div role="tablist" aria-label="Invest" className="flex p-1 rounded-xl border border-edge bg-panel max-w-md">
         {MARKET_SUBS.map(({ key, label, icon: Icon }) => (
           <button key={key} role="tab" aria-selected={value === key} onClick={() => { if (key !== value) haptic(); onChange(key); }}
-                  className={`flex-1 min-w-0 min-h-10 flex items-center justify-center gap-1 sm:gap-1.5 px-1 rounded-lg text-[12px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
+                  className={`flex-1 min-w-0 min-h-10 flex items-center justify-center gap-1 sm:gap-1.5 px-1 rounded-lg text-note font-bold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
                     value === key ? "text-up" : "text-dim hover:text-txt"
                   }`}>
             <Icon size={14} className="shrink-0" /><span className="truncate">{label}</span>

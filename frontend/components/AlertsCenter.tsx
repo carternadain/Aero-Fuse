@@ -3,7 +3,7 @@
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, Plus, Send, Smartphone, Trash2, X } from "lucide-react";
-import { api, fmtPrice, timeAgo } from "@/lib/api";
+import { api, fmtPrice, ago } from "@/lib/api";
 import { haptic, on, openTicker, toast, type Kind, type ToastPayload } from "@/lib/bus";
 import { disablePush, enablePush, pushState, pushSupport, type PushSupport } from "@/lib/push";
 import Glide from "./Glide";
@@ -115,7 +115,7 @@ export default function AlertsCenter() {
                 aria-label={unseen ? `Price alerts, ${unseen} new` : "Price alerts"} onClick={() => setOpen(true)}>
           {unseen ? <BellRing size={17} className="text-amber" /> : <Bell size={17} />}
           {unseen > 0 && (
-            <span aria-hidden className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-amber text-bg text-[9px] font-extrabold flex items-center justify-center">
+            <span aria-hidden className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-amber text-bg text-caption font-extrabold flex items-center justify-center">
               {unseen}
             </span>
           )}
@@ -129,12 +129,12 @@ export default function AlertsCenter() {
           <div role="dialog" aria-modal="true" aria-label="Price alerts" className="bg-bg sm:bg-panel w-full sm:max-w-lg max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto
                           pb-[max(16px,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
-              <h2 className="text-lg font-extrabold text-txt flex items-center gap-2"><Bell size={17} className="text-amber" /> Price alerts</h2>
+              <h2 className="text-title font-extrabold text-txt flex items-center gap-2"><Bell size={17} className="text-amber" /> Price alerts</h2>
               <button className="w-10 h-10 -mr-2 flex items-center justify-center rounded-full hover:bg-panel2 text-dim focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => setOpen(false)} aria-label="Close alerts"><X size={18} /></button>
             </div>
 
             {/* Phone notifications */}
-            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-3 text-[12px]">
+            <div className="mx-4 rounded-xl border border-edge bg-panel2/40 p-3 text-note">
               <div className="flex items-center gap-2 font-bold text-txt"><Smartphone size={14} /> Notifications on this device</div>
               {support === "ios-install" ? (
                 <p className="text-dim mt-1 leading-relaxed">
@@ -163,13 +163,13 @@ export default function AlertsCenter() {
 
             {/* New alert */}
             <div className="px-4 mt-4">
-              <div className="text-[11px] font-bold tracking-widest text-faint mb-2">NEW ALERT</div>
+              <div className="text-caption font-semibold text-faint mb-2">New alert</div>
               <div className="grid grid-cols-2 sm:grid-cols-[1fr_auto_1fr] gap-2 items-end">
                 <label className="field-wrap"><span className="field-label">Ticker</span>
                   <input className="field uppercase" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={form.symbol}
                          onChange={(e) => setForm({ ...form, symbol: e.target.value, kind: undefined })} />
                 </label>
-                <div className="seg flex rounded-lg border border-edge2 text-[12px] font-bold max-sm:order-last max-sm:col-span-2 max-sm:[&>button]:flex-1">
+                <div className="seg flex rounded-lg border border-edge2 text-note font-bold max-sm:order-last max-sm:col-span-2 max-sm:[&>button]:flex-1">
                   {(["above", "below"] as const).map((o) => (
                     <button key={o} aria-pressed={form.op === o} onClick={() => setForm({ ...form, op: o })}
                             className={`px-3 min-h-10 ${form.op === o ? "text-up" : "text-dim"}`}>{o === "above" ? "≥ Above" : "≤ Below"}</button>
@@ -191,13 +191,13 @@ export default function AlertsCenter() {
             </div>
 
             <div className="px-4 mt-5">
-              <div className="text-[11px] font-bold tracking-widest text-faint mb-1">WATCHING ({active.length})</div>
-              {!active.length && <p className="text-[12px] text-dim py-2">No active alerts. They&apos;re checked every minute.</p>}
+              <div className="text-caption font-semibold text-faint mb-1">WATCHING ({active.length})</div>
+              {!active.length && <p className="text-note text-dim py-2">No active alerts. They&apos;re checked every minute.</p>}
               {active.map((a) => (
                 <div key={a.id} className="flex items-center gap-3 py-2.5 border-b border-edge/60">
                   <button className="min-w-0 flex-1 text-left" onClick={() => { setOpen(false); openTicker({ symbol: a.symbol, kind: a.kind }); }}>
-                    <div className="text-[14px] font-bold text-txt">{a.symbol} <span className="text-dim font-semibold">{a.op === "above" ? "≥" : "≤"} ${fmtPrice(a.price)}</span></div>
-                    <div className="text-[11px] text-faint truncate">
+                    <div className="text-head font-bold text-txt">{a.symbol} <span className="text-dim font-semibold">{a.op === "above" ? "≥" : "≤"} ${fmtPrice(a.price)}</span></div>
+                    <div className="text-note text-dim truncate">
                       now ${fmtPrice(a.current)}{a.distance_pct != null && ` · ${Math.abs(a.distance_pct).toFixed(1)}% away`}{a.note && ` · ${a.note}`}
                     </div>
                   </button>
@@ -211,12 +211,12 @@ export default function AlertsCenter() {
 
             {fired.length > 0 && (
               <div className="px-4 mt-5">
-                <div className="text-[11px] font-bold tracking-widest text-faint mb-1">FIRED</div>
+                <div className="text-caption font-semibold text-faint mb-1">Fired</div>
                 {fired.slice().reverse().slice(0, 15).map((a) => (
-                  <div key={a.id} className="flex items-center gap-3 py-2 border-b border-edge/60 text-[12px]">
+                  <div key={a.id} className="flex items-center gap-3 py-2 border-b border-edge/60 text-note">
                     <BellRing size={13} className="text-amber shrink-0" />
                     <span className="flex-1 min-w-0 truncate text-dim">
-                      <b className="text-txt">{a.symbol}</b> {a.op} ${fmtPrice(a.price)} · hit ${fmtPrice(a.triggered_price)} · {timeAgo(a.triggered_at!)} ago
+                      <b className="text-txt">{a.symbol}</b> {a.op} ${fmtPrice(a.price)} · hit ${fmtPrice(a.triggered_price)} · {ago(a.triggered_at!)}
                     </span>
                     <button className="icon-btn" onClick={() => del(a.id)} title="Clear"><X size={13} /></button>
                   </div>
@@ -244,7 +244,7 @@ export function ToastHost() {
   if (!t) return null;
   return (
     <div role="status" className="toast-pill fixed top-[max(14px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[97] max-w-[92vw]
-                    flex items-center gap-3 pl-4 pr-2 py-1.5 min-h-10 rounded-full border border-edge2 bg-panel/95 backdrop-blur shadow-xl text-[13px] font-bold text-txt">
+                    flex items-center gap-3 pl-4 pr-2 py-1.5 min-h-10 rounded-full border border-edge2 bg-panel/95 backdrop-blur shadow-xl text-body font-bold text-txt">
       <span className="truncate">{t.msg}</span>
       {t.action && (
         <button className="shrink-0 min-h-10 px-3 rounded-full text-up hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"

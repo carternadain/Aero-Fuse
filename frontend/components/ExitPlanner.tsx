@@ -37,7 +37,7 @@ const mult = (n: number) => `${Number(n.toFixed(2))}×`;
 const units = (n: number) => (isHidden() ? "•••" : n.toLocaleString(undefined, { maximumFractionDigits: 6 }));
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-[10px] font-bold tracking-widest text-faint uppercase">{children}</div>
+  <div className="text-caption font-semibold text-faint">{children}</div>
 );
 
 export default function ExitPlanner() {
@@ -212,7 +212,7 @@ export default function ExitPlanner() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Target size={14} /> Sell Plan</span>
+        <span className="panel-title"><Target size={14} /> Sell plan</span>
         <div className="flex items-center gap-2">
           <InfoTip topic="the sell plan">
             <p>Plan your sells like a budget: pick the prices you would sell at and how much of today&apos;s position goes at each one. The totals show what you would cash out and keep.</p>
@@ -225,7 +225,7 @@ export default function ExitPlanner() {
       </div>
 
       {loading && !data && <div className="p-3 space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}
-      {failed && !data && <p className="px-3 py-6 text-center text-dim text-xs">Couldn&apos;t load your holdings. Try refresh.</p>}
+      {failed && !data && <p className="px-3 py-6 text-center text-dim text-note">Couldn&apos;t load your holdings. Try refresh.</p>}
 
       {data && (
         <>
@@ -236,24 +236,25 @@ export default function ExitPlanner() {
                 const on = sel?.symbol === h.symbol && sel.kind === h.kind;
                 return (
                   <button key={`${h.kind}-${h.symbol}`} onClick={() => choose({ kind: h.kind, symbol: h.symbol })} aria-pressed={on}
-                          className={`shrink-0 h-10 px-3 inline-flex items-center rounded-md border text-[12px] font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim"}`}>
+                          className={`shrink-0 h-10 px-3 inline-flex items-center rounded-md border text-note font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim"}`}>
                     {h.symbol}
                     {planned.has(`${h.kind}:${h.symbol}`) && <><span className="ml-1.5 w-1.5 h-1.5 rounded-full bg-up" aria-hidden /><span className="sr-only"> (has a plan)</span></>}
                   </button>
                 );
               })}
-              {holdings.length === 0 && <span className="text-xs text-dim self-center">No holdings yet</span>}
+              {holdings.length === 0 && <span className="text-note text-dim self-center">No holdings yet</span>}
             </div>
           </div>
 
           {holdings.length === 0 ? (
             <div className="px-3 py-4 flex flex-wrap items-center gap-3">
-              <p className="text-xs text-dim">Add holdings in Wealth to plan your exits.</p>
+              <p className="text-note text-dim">Add holdings in Wealth to plan your exits.</p>
               <button className="btn min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Go to Wealth</button>
             </div>
           ) : !holding ? null : (
-            <div className="p-3 space-y-4">
-              <p className="text-[13px] text-dim tabular-nums leading-snug">
+            <div className="p-4 max-lg:space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:items-start">
+              <div className="space-y-4 min-w-0">
+              <p className="text-body text-dim tabular-nums leading-snug">
                 You hold <span className="font-bold text-txt">{units(Q)} {sym}</span>
                 {" · "}cost {c != null ? <span className="text-txt font-semibold">{isHidden() ? "$•••••" : `$${fmtPrice(c)}`}</span> : "not set"}
                 {" · "}now <span className="text-txt font-semibold">{p != null ? `$${fmtPrice(p)}` : "—"}</span>
@@ -274,7 +275,7 @@ export default function ExitPlanner() {
                   </div>
                   <div className="col-span-2 min-w-0">
                     <Label>Still holding</Label>
-                    <div className="mt-1 text-[13px] tabular-nums text-txt">
+                    <div className="mt-1 text-body tabular-nums text-txt">
                       <span className="font-bold">{units(calc.keptUnits)} {sym}</span>
                       <span className="text-dim"> · {calc.keptValue != null ? money(calc.keptValue) : "—"}{calc.lastTarget != null ? ` at $${fmtPrice(calc.lastTarget)}` : ""}</span>
                     </div>
@@ -289,19 +290,21 @@ export default function ExitPlanner() {
                     ))}
                     <div className="h-full flex-1 bg-edge2 last:rounded-full" style={{ minWidth: calc.kept > 0 ? undefined : 0 }} />
                   </div>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-dim tabular-nums">
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-caption text-dim tabular-nums">
                     <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-up" aria-hidden />Sold {Number(soldPct.toFixed(1))}%{calc.levels.length ? ` in ${calc.levels.length} level${calc.levels.length === 1 ? "" : "s"}` : ""}</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-edge2" aria-hidden />Kept {Number(calc.kept.toFixed(1))}%</span>
                   </div>
                 </div>
 
                 {over && (
-                  <p role="status" className="text-[12px] text-amber leading-snug">
+                  <p role="status" className="text-note text-amber leading-snug">
                     Your levels add up to {Number(calc.rawTotal.toFixed(1))}% of the position. Only the first 100% counts, starting from the lowest target.
                   </p>
                 )}
               </div>
 
+              </div>
+              <div className="space-y-4 min-w-0">
               {/* Presets */}
               {presets.length > 0 && (
                 <div>
@@ -314,7 +317,7 @@ export default function ExitPlanner() {
                       {presets.map((ps) => (
                         <li key={ps.label}>
                           <button onClick={() => applyPreset(ps.build())}
-                                  className="w-full min-h-11 px-3 py-2 text-left text-[13px] font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan">
+                                  className="w-full min-h-11 px-3 py-2 text-left text-body font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan">
                             {ps.label}
                           </button>
                         </li>
@@ -324,7 +327,7 @@ export default function ExitPlanner() {
                 </div>
               )}
               {c == null && (
-                <p className="text-[12px] text-dim leading-snug">
+                <p className="text-note text-dim leading-snug">
                   No cost basis on file, so profit can&apos;t be worked out and presets use today&apos;s price.{" "}
                   <button className="text-up font-semibold underline-offset-2 hover:underline min-h-10 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth</button>
                 </p>
@@ -333,7 +336,7 @@ export default function ExitPlanner() {
               {/* Ladder */}
               <div className="space-y-2">
                 <Label>Sell ladder</Label>
-                {!hasRows && <p className="text-[12px] text-dim">No sell levels yet. Pick a preset or add your first level.</p>}
+                {!hasRows && <p className="text-note text-dim">No sell levels yet. Pick a preset or add your first level.</p>}
                 {hasRows && (
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 px-0.5 field-label" aria-hidden>
                     <span>Target price ($)</span><span>Sell (% of position)</span><span />
@@ -354,7 +357,7 @@ export default function ExitPlanner() {
                           <Trash2 size={14} />
                         </button>
                       </div>
-                      <p className="mt-1 px-0.5 text-[11px] text-dim tabular-nums leading-snug">
+                      <p className="mt-1 px-0.5 text-note text-dim tabular-nums leading-snug">
                         {l ? (
                           <>
                             {units(l.units)} {sym} · {money(l.proceeds)}
@@ -384,12 +387,12 @@ export default function ExitPlanner() {
                   <label className="field-wrap"><span className="field-label">Trailing stop (% off high)</span>
                     <input className="field !h-10 tabular-nums w-full" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={trail} onChange={(e) => setTrail(e.target.value)} /></label>
                 </div>
-                <p className="text-[11px] text-faint leading-snug">Optional. You get a notification if price falls this far below your cost, or this far off its high.</p>
+                <p className="text-note text-dim leading-snug">Optional. You get a notification if price falls this far below your cost, or this far off its high.</p>
               </div>
 
               {/* Compare with selling everything now */}
               {allNow != null && hasRows && diff != null && (
-                <p className="text-[13px] text-dim leading-snug tabular-nums">
+                <p className="text-body text-dim leading-snug tabular-nums">
                   Selling everything today gives <span className="text-txt font-semibold">{money(allNow)}</span>. If every target is reached, this plan is{" "}
                   <span className={`font-semibold ${diff >= 0 ? "text-up" : "text-down"}`}>{isHidden() ? "" : money(Math.abs(diff)) + " "}{diff >= 0 ? "more" : "less"}</span>.
                 </p>
@@ -400,9 +403,9 @@ export default function ExitPlanner() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button className="btn btn-primary min-h-10" onClick={save} disabled={!canSave}>{saving ? "Saving…" : "Save plan"}</button>
                   {hasSaved && <button className="btn min-h-10" onClick={removePlan} disabled={saving}>Remove plan</button>}
-                  {savedRule?.tp?.length ? <span className="text-[11px] text-faint tabular-nums">Saved plan: {savedRule.tp.length} level{savedRule.tp.length === 1 ? "" : "s"}</span> : null}
+                  {savedRule?.tp?.length ? <span className="text-caption text-faint tabular-nums">Saved plan: {savedRule.tp.length} level{savedRule.tp.length === 1 ? "" : "s"}</span> : null}
                 </div>
-                <p className="text-[11px] text-faint leading-snug" aria-live="polite">
+                <p className="text-note text-dim leading-snug" aria-live="polite">
                   {c == null
                     ? "Saving needs a cost basis, because levels and stops are measured against your cost. Add one in Wealth."
                     : note ?? (dropped > 0
@@ -410,10 +413,11 @@ export default function ExitPlanner() {
                       : "Saved plans are checked every 10 minutes and you get a notification when a level is reached.")}
                 </p>
               </div>
+              </div>
             </div>
           )}
 
-          <p className="px-3 py-3 text-[10.5px] text-faint border-t border-edge">Planning tool, not financial advice. Taxes not included.</p>
+          <p className="px-4 py-3 text-note text-dim border-t border-edge">Planning tool, not financial advice. Taxes not included.</p>
         </>
       )}
     </section>

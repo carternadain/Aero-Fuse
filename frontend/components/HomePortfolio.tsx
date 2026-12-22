@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pencil, Bitcoin, Briefcase, ChevronDown, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
 import Skeleton from "./Skeleton";
@@ -99,7 +99,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   const sections = (Object.keys(SECTION_META) as Section[]).filter((s) => cards.some((c) => c.section === s) && (!only || s === only));
 
   const pillText = (h: LiveHolding) => {
-    if (pill === "change") return h.change_1d != null ? `${h.change_1d >= 0 ? "+" : ""}${h.change_1d.toFixed(2)}%` : "—";
+    if (pill === "change") return h.change_1d != null ? fmtPct(h.change_1d, 2) : "—";
     if (pill === "equity") return h.value != null ? fmtCents(h.value) : "—";
     return h.price != null ? `$${fmtPrice(h.price)}` : "—";
   };
@@ -123,23 +123,23 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   }
 
   if (!holdings.length && !accounts.length) {
-    return <p className="text-xs text-dim">Add holdings and accounts on the Wealth tab and they&apos;ll show up here.</p>;
+    return <p className="text-note text-dim">Add holdings and accounts on the Wealth tab and they&apos;ll show up here.</p>;
   }
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold tracking-widest text-faint">
-          YOUR ACCOUNTS
-          {only && <button className="ml-1 min-h-10 px-1 normal-case tracking-normal text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={onClearFilter}>· {SECTION_META[only].title} only · show all</button>}
+        <span className="text-note font-semibold text-dim">
+          Your accounts
+          {only && <button className="ml-1 min-h-10 px-1 text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={onClearFilter}>· {SECTION_META[only].title} only · show all</button>}
         </span>
         <span className="flex items-center gap-2">
           {holdings.length > 0 && (
-            <button onClick={() => openHoldings()} className="min-h-10 flex items-center gap-1.5 text-[11px] font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
+            <button onClick={() => openHoldings()} className="min-h-10 flex items-center gap-1.5 text-caption font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
               <Pencil size={12} aria-hidden />Update
             </button>
           )}
-          <button onClick={cyclePill} className="min-h-10 text-[11px] font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
+          <button onClick={cyclePill} className="min-h-10 text-caption font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
             Showing: <span className="text-txt">{pill === "price" ? "Price" : pill === "change" ? "Today %" : "Equity"}</span>
           </button>
         </span>
@@ -154,8 +154,8 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
           <div key={s}>
             <div className="flex items-baseline gap-2 mb-2 px-1">
               <Icon size={15} className="text-amber self-center" />
-              <h3 className="text-[15px] font-extrabold text-txt">{SECTION_META[s].title}</h3>
-              <span className="ml-auto text-[13px] font-bold tabular-nums text-dim">{sBlind && sTotal === 0 ? "—" : fmtCents(sTotal)}{sBlind && sTotal !== 0 ? "+" : ""}</span>
+              <h3 className="text-head font-extrabold text-txt">{SECTION_META[s].title}</h3>
+              <span className="ml-auto text-body font-bold tabular-nums text-dim">{sBlind && sTotal === 0 ? "—" : fmtCents(sTotal)}{sBlind && sTotal !== 0 ? "+" : ""}</span>
             </div>
             <div className="space-y-2">
               {sc.map((c) => {
@@ -165,21 +165,21 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                     <button className="w-full flex items-center gap-3 px-4 py-3 text-left"
                             onClick={() => c.live.length && setOpen({ ...open, [c.key]: !isOpen })}>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-bold text-txt truncate">{c.name}</div>
-                        <div className="text-[11px] text-faint">
+                        <div className="text-head font-bold text-txt truncate">{c.name}</div>
+                        <div className="text-note text-dim">
                           {c.unpriced > 0 ? (c.unpriced === c.live.length ? "Prices unavailable right now" : `${c.unpriced} of ${c.live.length} holdings have no price right now`)
-                            : c.live.length ? `${c.live.length} holdings · live`
-                            : `entered by hand · updated ${new Date(c.manual!.updated_at).toLocaleDateString([], { month: "short", day: "numeric" })}`}
+                            : c.live.length ? `${c.live.length} holding${c.live.length === 1 ? "" : "s"} · live`
+                            : `Entered by hand · updated ${new Date(c.manual!.updated_at).toLocaleDateString([], { month: "short", day: "numeric" })}`}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className={`text-[15px] font-bold tabular-nums ${c.total < 0 ? "text-down" : "text-txt"}`}>
+                        <div className={`text-head font-bold tabular-nums ${c.total < 0 ? "text-down" : "text-txt"}`}>
                           {c.unpriced > 0 && c.unpriced === c.live.length ? <span className="text-faint" aria-label="No value available">—</span> : fmtCents(c.total)}
                         </div>
                         {c.todayUsd != null && c.todayUsd !== 0 && (
-                          <div className={`text-[11px] tabular-nums ${c.todayUsd >= 0 ? "text-up" : "text-down"}`}>
-                            {c.todayUsd >= 0 ? "▲" : "▼"} {isHidden() ? "" : fmtCents(Math.abs(c.todayUsd))}
-                            {c.total ? ` ${Math.abs((c.todayUsd / (c.total - c.todayUsd)) * 100).toFixed(2)}%` : ""}
+                          <div className={`text-caption tabular-nums ${c.todayUsd >= 0 ? "text-up" : "text-down"}`}>
+                            {c.todayUsd >= 0 ? "+" : "−"}{isHidden() ? "" : fmtCents(Math.abs(c.todayUsd))}
+                            {c.total ? ` · ${Math.abs((c.todayUsd / (c.total - c.todayUsd)) * 100).toFixed(2)}%` : ""}
                           </div>
                         )}
                       </div>
@@ -192,23 +192,21 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                       <div className="border-t border-edge">
                         {c.live.map((h) => {
                           const sp = sparks[String(h.id)];
+                          const spark = sp && sp.length > 1; // options have no intraday history
                           const up = (h.change_1d ?? 0) >= 0;
                           return (
                             <button key={h.id} onClick={() => setDetail(h)}
                                     className="w-full flex items-center gap-3 px-4 py-2.5 border-t border-edge/50 first:border-t-0 hover:bg-panel2/60 text-left active:bg-panel2">
-                              <div className="min-w-0 w-[34%]">
-                                <div className="text-[14px] font-bold text-txt truncate">{h.display}</div>
-                                <div className="text-[11px] text-faint truncate">
+                              <div className={`min-w-0 ${spark ? "w-[34%]" : "flex-1"}`}>
+                                <div className="text-head font-bold text-txt truncate">{h.display}</div>
+                                <div className="text-note text-dim truncate">
                                   {h.note ? h.note : <>{fmtQty(h.qty, 4)} {h.kind === "option" ? (h.qty === 1 ? "contract" : "contracts")
                                     : h.kind === "stock" ? (h.qty === 1 ? "share" : "shares") : h.symbol}</>}
                                 </div>
                               </div>
-                              <div className="flex-1 flex justify-center min-w-0">
-                                {sp && sp.length > 1 ? <Sparkline data={sp} width={92} height={30} />
-                                  : <span className="block w-[92px] border-t border-dashed border-edge2" title="No intraday history for options" />}
-                              </div>
+                              {spark && <div className="flex-1 flex justify-center min-w-0"><Sparkline data={sp} width={92} height={30} /></div>}
                               <span key={`${h.id}:${h.price}`}
-                                    className={`shrink-0 min-w-[86px] text-center px-2 py-1.5 rounded-lg text-[12px] font-bold tabular-nums border ${
+                                    className={`shrink-0 min-w-[86px] text-center px-2 py-1.5 rounded-lg text-note font-bold tabular-nums border ${
                                 up ? "border-up/50 text-up" : "border-down/50 text-down"} ${ticks[h.id] === "up" ? "flash-up" : ticks[h.id] === "down" ? "flash-down" : ""}`}>
                                 {pillText(h)}
                               </span>

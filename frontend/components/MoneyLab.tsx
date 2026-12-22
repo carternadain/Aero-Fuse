@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { isHidden } from "@/lib/privacy";
 import { useAge } from "@/lib/profile";
+import Skeleton from "./Skeleton";
 
 // Shares assumptions with the FIRE calculator (same localStorage key, and the same
 // age from lib/profile) so the two panels never disagree. Everything is in today's
@@ -42,7 +43,7 @@ function monthsUntil(series: number[], target: number): number | null {
 }
 
 function fmtWhen(months: number | null, age: number): string {
-  if (months == null) return "40+ yrs";
+  if (months == null) return "Over 40 years";
   if (months === 0) return "done";
   const yrs = months / 12;
   const when = yrs < 1 ? `${months} mo` : `${yrs.toFixed(yrs < 10 ? 1 : 0)} yrs`;
@@ -51,12 +52,10 @@ function fmtWhen(months: number | null, age: number): string {
 
 function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <div className="panel p-4 flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-xs font-bold text-txt">
-        <span className="text-amber">{icon}</span>{title}
-      </div>
-      {children}
-    </div>
+    <section className="panel">
+      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3></div>
+      <div className="p-4 flex flex-col gap-3">{children}</div>
+    </section>
   );
 }
 
@@ -72,6 +71,7 @@ const MILESTONES = [25_000, 50_000, 75_000, 100_000, 250_000, 500_000, 1_000_000
 export default function MoneyLab() {
   const [nw, setNw] = useState(0);
   const [monthly, setMonthly] = useState(0);
+  const [ready, setReady] = useState(false);
   const [fire, setFire] = useState<FireInputs>(FIRE_DEFAULTS);
   const age = useAge();
   const [amount, setAmount] = useState("1");
@@ -81,9 +81,11 @@ export default function MoneyLab() {
     setFire(readFire());
     const onFire = () => setFire(readFire());
     window.addEventListener("fire-inputs", onFire);
-    api.get<{ totals: { net_worth: number } }>("/api/accounts").then((r) => setNw(r.totals.net_worth)).catch(() => {});
-    api.get<{ monthly_you: number; monthly_match: number }>("/api/contributions")
-      .then((r) => setMonthly(r.monthly_you + r.monthly_match)).catch(() => {});
+    Promise.all([
+      api.get<{ totals: { net_worth: number } }>("/api/accounts").then((r) => setNw(r.totals.net_worth)).catch(() => {}),
+      api.get<{ monthly_you: number; monthly_match: number }>("/api/contributions")
+        .then((r) => setMonthly(r.monthly_you + r.monthly_match)).catch(() => {}),
+    ]).then(() => setReady(true));
     return () => window.removeEventListener("fire-inputs", onFire);
   }, []);
 
@@ -110,41 +112,51 @@ export default function MoneyLab() {
   const grow = (yrs: number) => dollars * Math.pow(1 + real, yrs);
   const growthNow = nw * calc.r;
   const nextMilestones = MILESTONES.filter((m) => m > nw).slice(0, 4);
+  const milestones = [...nextMilestones.map((m) => ({ v: m, fire: false })), { v: fireNumber, fire: true }].sort((a, b) => a.v - b.v);
   const prevMilestone = [0, ...MILESTONES].filter((m) => m <= nw).pop() ?? 0;
+
+  // Every card starts from your net worth, so wait for it rather than flash numbers built on $0
+  if (!ready) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3" role="status" aria-label="Loading">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
       {/* 1 — Dollar time machine */}
       <Card icon={<Hourglass size={14} />} title="Dollar time machine">
         <div className="flex items-baseline gap-2 flex-wrap">
-          <span className="text-xs text-dim">If you invest</span>
+          <span className="text-note text-dim">If you invest</span>
           <span className="relative">
-            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-faint text-sm">$</span>
-            <input className="field !w-28 max-sm:!w-32 !pl-5 !py-1 sm:!text-sm font-bold tabular-nums" inputMode="decimal" autoComplete="off" aria-label="Amount to invest, in dollars"
+            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-faint text-head">$</span>
+            <input className="field !w-28 max-sm:!w-32 !pl-5 !py-1 sm:!text-head font-bold tabular-nums" inputMode="decimal" autoComplete="off" aria-label="Amount to invest, in dollars"
                    value={amount} onChange={(e) => setAmount(e.target.value)} />
           </span>
-          <span className="text-xs text-dim">
+          <span className="text-note text-dim">
             today, at age <span className="text-txt font-bold">{age}</span>…
           </span>
         </div>
         <div className="grid grid-cols-3 gap-2">
           {ages.map((a) => (
             <div key={a} className="rounded-lg bg-panel2/60 p-2.5 text-center">
-              <div className="text-[10px] text-faint">at {a}</div>
-              <div className="font-display text-[26px] leading-tight text-txt">{money(grow(a - age))}</div>
-              <div className="text-[10px] text-cyan tabular-nums">{(grow(a - age) / (dollars || 1)).toFixed(1)}×</div>
+              <div className="text-note text-dim">At {a}</div>
+              <div className="font-display text-[28px] leading-tight text-txt">{money(grow(a - age))}</div>
+              <div className="text-caption text-cyan tabular-nums">{(grow(a - age) / (dollars || 1)).toFixed(1)}×</div>
             </div>
           ))}
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {[["Coffee", 6], ["Dinner out", 60], ["Sneakers", 180], ["New phone", 1100]].map(([label, v]) => (
+          {([["Coffee", 6], ["Dinner out", 60], ["Sneakers", 180], ["New phone", 1100]] as const).map(([label, v]) => (
             <button key={label} onClick={() => setAmount(String(v))}
-                    className="chip-tap px-2 py-0.5 rounded-md border border-edge2 text-[10px] text-dim hover:text-txt hover:border-amber/60">
-              {label} ${v}
+                    className="chip-tap px-3 py-1 rounded-full border border-edge2 text-note text-dim hover:text-txt hover:border-amber/60">
+              {label} ${v.toLocaleString("en-US")}
             </button>
           ))}
         </div>
-        <p className="text-[11px] text-dim leading-snug">
+        <p className="text-note text-dim leading-snug">
           A {money(dollars)} purchase today really costs future-you about{" "}
           <span className="text-txt font-bold">{money(grow(65 - age))}</span> at 65.
         </p>
@@ -160,8 +172,8 @@ export default function MoneyLab() {
             const max = calc.at(calc.boosted, 30) || 1;
             return (
               <div key={y}>
-                <div className="flex justify-between text-[10px] mb-0.5">
-                  <span className="text-faint">in {y} yrs (age {age + y})</span>
+                <div className="flex justify-between text-note mb-1">
+                  <span className="text-dim">In {y} years, age {age + y}</span>
                   <span className="tabular-nums text-up font-bold">+{fmtUsd(x - b)}</span>
                 </div>
                 <div className="relative h-2.5 rounded-full bg-edge overflow-hidden">
@@ -172,11 +184,11 @@ export default function MoneyLab() {
             );
           })}
         </div>
-        <p className="text-[11px] text-dim leading-snug">
+        <p className="text-note text-dim leading-snug">
           You&apos;d only put in <span className="text-txt">{fmtUsd(extra * 12 * 30)}</span> more over 30 years. Compounding adds the other{" "}
           <span className="text-txt">{fmtUsd(calc.at(calc.boosted, 30) - calc.at(calc.base, 30) - extra * 12 * 30)}</span>.
           {calc.fireBase != null && calc.fireBoost != null && calc.fireBase > calc.fireBoost && (
-            <> FIRE arrives <span className="text-up font-bold">{((calc.fireBase - calc.fireBoost) / 12).toFixed(1)} years sooner</span>.</>
+            <> You could stop working <span className="text-up font-bold">{((calc.fireBase - calc.fireBoost) / 12).toFixed(1)} years sooner</span>.</>
           )}
         </p>
       </Card>
@@ -185,29 +197,25 @@ export default function MoneyLab() {
       <Card icon={<Trophy size={14} />} title="Next milestones at your current pace">
         {nextMilestones.length > 0 && (
           <div>
-            <div className="flex justify-between text-[10px] text-faint mb-1">
+            <div className="flex justify-between text-note text-dim mb-1">
               <span>{fmtUsd(prevMilestone)}</span><span>{fmtUsd(nextMilestones[0])}</span>
             </div>
             <div className="h-2 rounded-full bg-edge overflow-hidden">
               <div className="h-full rounded-full bg-amber"
                    style={{ width: `${Math.min(100, ((nw - prevMilestone) / (nextMilestones[0] - prevMilestone)) * 100)}%` }} />
             </div>
-            <div className="text-[10px] text-dim mt-1">
+            <div className="text-note text-dim mt-1.5">
               {fmtUsd(nextMilestones[0] - nw)} to go until {fmtUsd(nextMilestones[0])}
             </div>
           </div>
         )}
         <ul className="divide-y divide-edge">
-          {nextMilestones.map((m) => (
-            <li key={m} className="flex items-center justify-between py-1.5 text-xs">
-              <span className="font-bold text-txt tabular-nums">{fmtUsd(m)}</span>
-              <span className="text-dim tabular-nums">{fmtWhen(monthsUntil(calc.base, m), age)}</span>
+          {milestones.map(({ v, fire: isFire }) => (
+            <li key={`${v}${isFire}`} className="flex items-center justify-between py-2 text-body">
+              <span className="font-semibold text-txt tabular-nums">{fmtUsd(v)}{isFire && <span className="font-normal text-dim"> · enough to stop working</span>}</span>
+              <span className="text-dim tabular-nums">{fmtWhen(monthsUntil(calc.base, v), age)}</span>
             </li>
           ))}
-          <li className="flex items-center justify-between py-1.5 text-xs">
-            <span className="font-bold text-amber">FIRE · {fmtUsd(fireNumber)}</span>
-            <span className="text-dim tabular-nums">{fmtWhen(calc.fireBase, age)}</span>
-          </li>
         </ul>
       </Card>
 
@@ -215,20 +223,20 @@ export default function MoneyLab() {
       <Card icon={<Sprout size={14} />} title="When your money out-earns you">
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg bg-panel2/60 p-2.5">
-            <div className="text-[10px] text-faint">Your money earns (avg)</div>
-            <div className="font-display text-[26px] leading-tight text-txt">{fmtUsd(growthNow)}<span className="text-xs text-faint">/mo</span></div>
+            <div className="text-note text-dim">Your money earns</div>
+            <div className="font-display text-[28px] leading-tight text-txt">{fmtUsd(growthNow)}<span className="text-note text-faint">/mo</span></div>
           </div>
           <div className="rounded-lg bg-panel2/60 p-2.5">
-            <div className="text-[10px] text-faint">You put in</div>
-            <div className="font-display text-[26px] leading-tight text-txt">{fmtUsd(monthly)}<span className="text-xs text-faint">/mo</span></div>
+            <div className="text-note text-dim">You put in</div>
+            <div className="font-display text-[28px] leading-tight text-txt">{fmtUsd(monthly)}<span className="text-note text-faint">/mo</span></div>
           </div>
         </div>
         <div className="h-2 rounded-full bg-edge overflow-hidden">
           <div className="h-full rounded-full bg-cyan" style={{ width: `${Math.min(100, monthly ? (growthNow / monthly) * 100 : 0)}%` }} />
         </div>
-        <p className="text-[11px] text-dim leading-snug">
+        <p className="text-note text-dim leading-snug">
           {monthly === 0
-            ? "Add your contributions in the Savings Plan to see this."
+            ? "Add your contributions in the Savings plan to see this."
             : calc.crossover === 0
             ? <>Your investments already earn more each month than you add. Compounding is doing the heavy lifting now.</>
             : calc.crossover > 0
@@ -239,12 +247,12 @@ export default function MoneyLab() {
         </p>
       </Card>
 
-      <p className="lg:col-span-2 text-[10px] text-faint flex items-center gap-1.5">
+      <p className="lg:col-span-2 text-note text-dim flex items-center gap-1.5">
         <FlaskConical size={11} />
         Today&apos;s dollars, {(real * 100).toFixed(1)}%/yr after inflation, age {age}.
         <InfoTip topic="these assumptions" title="Assumptions">
           <p>Today&apos;s dollars: {(real * 100).toFixed(1)}%/yr after inflation ({fire.returnPct}% return − {fire.inflationPct}% inflation), age {age}.</p>
-          <p>Change these in the FIRE calculator below. These are averages, and real markets swing year to year.</p>
+          <p>Change these on the FIRE tab. These are averages, and real markets swing year to year.</p>
         </InfoTip>
       </p>
     </div>

@@ -3,7 +3,7 @@
 import InfoTip from "./InfoTip";
 import { useEffect, useState } from "react";
 import { ChevronDown, Hourglass, Plus, RefreshCw, Target, Trash2 } from "lucide-react";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { haptic, navigate, openTicker } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
@@ -41,7 +41,7 @@ function heatColor(h: number | null): string {
 function Bar({ h, label }: { h: number | null; label: string }) {
   return (
     <div className="min-w-0">
-      <div className="flex justify-between text-[10px]"><span className="text-faint">{label}</span>
+      <div className="flex justify-between text-caption"><span className="text-faint">{label}</span>
         <span className="font-bold tabular-nums" style={{ color: heatColor(h) }}>{h != null ? h.toFixed(0) : "—"}</span></div>
       <div className="h-1.5 rounded-full bg-edge mt-1 relative overflow-hidden"
            style={{ background: "linear-gradient(90deg, var(--color-cyan), var(--color-up) 35%, var(--color-dim) 52%, var(--color-amber) 66%, var(--color-down))", opacity: 0.35 }} />
@@ -69,11 +69,11 @@ function RuleEditor({ row, onSaved }: { row: Row; onSaved: () => void }) {
   };
   const num = (v: string) => (v === "" ? undefined : Number(v));
   return (
-    <div className="mt-3 rounded-xl border border-edge bg-panel2/30 p-3 space-y-2 text-[12px]">
-      <div className="text-[10px] font-bold tracking-widest text-faint">YOUR SELL PLAN</div>
+    <div className="mt-3 rounded-xl border border-edge bg-panel2/30 p-3 space-y-2 text-note">
+      <div className="text-caption font-semibold text-faint">Your sell plan</div>
       <div className="flex flex-wrap gap-1.5">
         {PRESETS.map(([n, p]) => (
-          <button key={n} onClick={() => setR(p)} className="chip-tap min-h-10 px-3 rounded-md border border-edge2 text-[11px] font-semibold text-dim hover:text-txt">{n}</button>
+          <button key={n} onClick={() => setR(p)} className="chip-tap min-h-10 px-3 rounded-md border border-edge2 text-caption font-semibold text-dim hover:text-txt">{n}</button>
         ))}
       </div>
       {r.tp.map((t, i) => (
@@ -89,7 +89,7 @@ function RuleEditor({ row, onSaved }: { row: Row; onSaved: () => void }) {
           <button className="icon-btn ml-auto h-10 w-10" aria-label="Remove level" onClick={() => setR({ ...r, tp: r.tp.filter((_, j) => j !== i) })}><Trash2 size={14} /></button>
         </div>
       ))}
-      <button className="min-h-10 text-[11px] text-up font-semibold flex items-center gap-1"
+      <button className="min-h-10 text-caption text-up font-semibold flex items-center gap-1"
               onClick={() => setR({ ...r, tp: [...r.tp, { pct: (r.tp.at(-1)?.pct ?? 0) + 50, trim: 25 }] })}>
         <Plus size={12} /> add take-profit level
       </button>
@@ -105,7 +105,7 @@ function RuleEditor({ row, onSaved }: { row: Row; onSaved: () => void }) {
         {row.rule && <button className="btn min-h-10" onClick={() => save(null)}>Remove plan</button>}
         <button className="btn btn-primary min-h-10" onClick={() => save(r)}>Save plan</button>
       </div>
-      <p className="text-[10px] text-faint">Checked every 10 minutes. When a level hits you get a push notification (if on), once per hit.</p>
+      <p className="text-note text-dim">Checked every 10 minutes. When a level hits you get a push notification (if on), once per hit.</p>
     </div>
   );
 }
@@ -122,18 +122,19 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 border"
                style={{ borderColor: heatColor(h.overall), background: `color-mix(in srgb, ${heatColor(h.overall)} 12%, transparent)` }}>
-            <span className="text-[16px] font-extrabold tabular-nums leading-none" style={{ color: heatColor(h.overall) }}>{h.overall?.toFixed(0) ?? "—"}</span>
-            <span className="text-[8px] font-bold uppercase text-faint mt-0.5">heat</span>
+            <span className="text-head font-extrabold tabular-nums leading-none" style={{ color: heatColor(h.overall) }}>{h.overall?.toFixed(0) ?? "—"}</span>
+            <span className="text-caption font-bold text-faint mt-0.5">heat</span>
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-[14px] font-bold text-txt truncate">{row.display}</span>
-              <span className="text-[10px] font-bold" style={{ color: heatColor(h.overall) }}>{h.labels?.overall}</span>
+              <span className="text-head font-bold text-txt truncate">{row.display}</span>
+              <span className="text-caption font-bold" style={{ color: heatColor(h.overall) }}>{h.labels?.overall}</span>
             </div>
-            <div className="text-[11px] text-faint truncate tabular-nums">
-              {fmtCents(row.value)} · {row.weight_pct}% of holdings
-              {row.gain_pct != null && <> · <span className={row.gain_pct >= 0 ? "text-up" : "text-down"}>{row.gain_pct >= 0 ? "+" : ""}{row.gain_pct.toFixed(1)}%</span></>}
-              {row.from_high_pct != null && <> · {row.from_high_pct.toFixed(0)}% off 3M high</>}
+            <div className="text-note text-dim tabular-nums">
+              {fmtCents(row.value)}
+              {row.gain_pct != null && <> · <span className={row.gain_pct >= 0 ? "text-up" : "text-down"}>{fmtPct(row.gain_pct)}</span></>}
+              {" · "}{row.weight_pct}% of holdings
+              {row.from_high_pct != null && <> · {Math.abs(row.from_high_pct).toFixed(0)}% below its 3-month high</>}
             </div>
           </div>
           <ChevronDown size={16} className={`text-faint transition-transform shrink-0 ${open ? "" : "-rotate-90"}`} />
@@ -146,7 +147,7 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
         {row.hits.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-3">
             {row.hits.map((x) => (
-              <span key={x.id} className={`text-[10.5px] font-bold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
+              <span key={x.id} className={`text-caption font-bold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
                 <Target size={10} className="inline -mt-0.5 mr-1" />{x.text}
               </span>
             ))}
@@ -158,17 +159,17 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
         <div className="px-4 pb-4">
           {o && (
             <div className="rounded-xl border border-edge bg-panel2/30 p-3 mb-3">
-              <div className="text-[10px] font-bold tracking-widest text-faint mb-2 flex items-center gap-1"><Hourglass size={11} /> OPTION CLOCK</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
+              <div className="text-caption font-semibold text-faint mb-2 flex items-center gap-1"><Hourglass size={11} /> Option clock</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-note">
                 <Cell k="Expires" v={`${new Date(o.expiry + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" })} · ${o.dte}d`}
                       tone={o.dte < 60 ? "text-down" : o.dte < 150 ? "text-amber" : undefined} />
-                <Cell k={`${o.underlying} vs $${o.strike} strike`} v={o.moneyness_pct != null ? `${o.moneyness_pct >= 0 ? "+" : ""}${o.moneyness_pct.toFixed(1)}% ${o.itm ? "ITM" : "OTM"}` : "—"} />
-                <Cell k="Breakeven at expiry" v={o.breakeven != null ? `$${fmtPrice(o.breakeven)} (${(o.to_breakeven_pct ?? 0) >= 0 ? "+" : ""}${o.to_breakeven_pct?.toFixed(1)}%)` : "—"} />
+                <Cell k={`${o.underlying} vs $${o.strike} strike`} v={o.moneyness_pct != null ? `${fmtPct(o.moneyness_pct)} ${o.itm ? "ITM" : "OTM"}` : "—"} />
+                <Cell k="Breakeven at expiry" v={o.breakeven != null ? `$${fmtPrice(o.breakeven)} (${fmtPct(o.to_breakeven_pct ?? 0)})` : "—"} />
                 <Cell k="Time value (of price)" v={o.time_value_share != null ? `${o.time_value_share.toFixed(0)}% · ${isHidden() ? "•••" : fmtCents(o.time_value ?? 0)}` : "—"} />
                 <Cell k="Fades in next 30d" v={o.fade_30d != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.fade_30d)}`) : "—"} tone="text-amber" />
                 <Cell k="Decay per day now" v={o.per_day_now != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.per_day_now)}`) : "—"} />
               </div>
-              <p className="text-[10.5px] text-faint mt-2 leading-relaxed">
+              <p className="text-note text-dim mt-2 leading-relaxed">
                 If {o.underlying} doesn&apos;t move, the time-value part of the price shrinks, slowly now and faster in the last ~60 days.
                 Estimates use the square-root-of-time rule, not a full options model.
               </p>
@@ -176,16 +177,16 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
           )}
           {(["short", "mid", "long"] as const).map((hz) => (
             <div key={hz} className="mb-2">
-              <div className="text-[10px] font-bold tracking-widest text-faint uppercase">
+              <div className="text-caption font-semibold text-faint">
                 {hz === "short" ? "Short term" : hz === "mid" ? "Mid term" : "Long term"} · <span style={{ color: heatColor(h[hz]) }}>{h.labels?.[hz]}</span>
               </div>
               {h.signals[hz].map((s) => (
                 <div key={s.name} className="flex items-start gap-2 py-1.5 border-b border-edge/40 last:border-b-0">
                   <span className="mt-1 w-2 h-2 rounded-full shrink-0" style={{ background: heatColor(s.heat) }} />
                   <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-2 text-[12px]"><span className="text-txt font-semibold">{s.name}</span>
+                    <div className="flex justify-between gap-2 text-note"><span className="text-txt font-semibold">{s.name}</span>
                       <span className="tabular-nums text-dim">{s.value}</span></div>
-                    <div className="text-[10.5px] text-faint leading-snug">{s.note}</div>
+                    <div className="text-caption text-faint leading-snug">{s.note}</div>
                   </div>
                 </div>
               ))}
@@ -207,7 +208,7 @@ function RowCard({ row, onSaved }: { row: Row; onSaved: () => void }) {
 function Cell({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) {
   return (
     <div className="rounded-lg bg-panel/60 px-2.5 py-1.5 min-w-0">
-      <div className="text-[10px] text-faint truncate">{k}</div>
+      <div className="text-note text-dim truncate">{k}</div>
       <div className={`font-bold tabular-nums truncate ${tone ?? "text-txt"}`}>{v}</div>
     </div>
   );
@@ -226,7 +227,7 @@ export default function OptionsPlan() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="text-[12px] text-dim">Options you hold</span>
+        <span className="panel-title"><Hourglass size={14} />Options you hold</span>
         <div className="flex items-center gap-1">
           <InfoTip topic="options you hold" title="Reading your options">
             <p>Heat is 0-100 for the stock behind the option: under 30 = washed out, 45-58 = neutral, over 70 = stretched, over 82 = overheated. It describes how stretched price is, not where it goes next.</p>
@@ -237,15 +238,14 @@ export default function OptionsPlan() {
         </div>
       </div>
 
-      <p className="px-4 pt-2 text-[10.5px] text-faint">Tap a row for the data behind it.</p>
 
       {!d ? (
         <div className="p-3 space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : (
         <>
           {rows.map((r) => <RowCard key={r.key} row={r} onSaved={load} />)}
-          {!rows.length && <p className="px-4 py-5 text-[12px] text-dim">No options held right now.</p>}
-          <div className="px-4 py-3 border-t border-edge text-[10.5px] text-faint leading-relaxed space-y-1">
+          {!rows.length && <p className="px-4 py-5 text-note text-dim">No options held right now.</p>}
+          <div className="px-4 py-3 border-t border-edge text-caption text-faint leading-relaxed space-y-1">
             {noCost > 0 && <p>{noCost} {noCost === 1 ? "option has" : "options have"} no cost basis, so gains and % rules can&apos;t be checked.{" "}
               <button className="text-up font-semibold min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth →</button></p>}
             <p>Not financial advice. The decision is yours; this is the data and your own plan side by side.</p>

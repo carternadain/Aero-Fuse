@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Lightbulb, RefreshCw } from "lucide-react";
 import type { SwingIdea } from "@/lib/types";
-import { api } from "@/lib/api";
+import { api, fmtPct } from "@/lib/api";
 import { haptic, openTicker } from "@/lib/bus";
 import { useStars } from "@/lib/stars";
 import StarButton from "./StarButton";
@@ -29,7 +29,7 @@ function bandColor(score: number): string {
 
 function Pct({ v }: { v: number | null }) {
   if (v == null) return <span className="text-faint">—</span>;
-  return <span className={v >= 0 ? "text-up" : "text-down"}>{v > 0 ? "+" : ""}{v.toFixed(1)}%</span>;
+  return <span className={v >= 0 ? "text-up" : "text-down"}>{fmtPct(v)}</span>;
 }
 
 /** One idea per line: ticker and name, 1-month move, score. Tap for the chart and why it's listed. */
@@ -38,22 +38,24 @@ function Row({ s, col }: { s: SwingIdea; col: SortKey }) {
   const color = bandColor(score);
   const open = () => openTicker({ symbol: s.symbol, kind: "stock" });
   return (
-    <div role="button" tabIndex={0} onClick={open}
-         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }}
-         className="flex items-center gap-3 pl-4 pr-3 min-h-[56px] py-2 hover:bg-panel2/60 active:bg-panel2 cursor-pointer
-                    focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+    <div className="relative flex items-center gap-3 pl-4 pr-3 min-h-[56px] py-2 hover:bg-panel2/60 active:bg-panel2">
       <div className="flex-1 min-w-0">
-        <div className="text-[15px] font-bold text-txt leading-tight">{s.symbol}</div>
-        <div className="text-[12px] text-dim truncate leading-tight mt-0.5">{s.name}</div>
+        {/* The button's ::after covers the row, so the star can sit beside it instead of inside it */}
+        <button onClick={open}
+                className="block text-left text-head font-bold text-txt leading-tight after:absolute after:inset-0
+                           focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-cyan">
+          {s.symbol}
+        </button>
+        <div className="text-note text-dim truncate leading-tight mt-0.5">{s.name === s.symbol ? s.sector : s.name}</div>
       </div>
-      <span className="text-[13px] tabular-nums w-16 text-right">
+      <span className="text-body tabular-nums w-16 text-right">
         {col === "off_high" ? <Pct v={s.off_high} /> : <Pct v={s.chg_1m} />}
       </span>
       <div className="w-[72px] text-right">
-        <div className="text-[15px] font-bold tabular-nums leading-tight" style={{ color }}>{s.score ?? "—"}</div>
-        <div className="text-[11px] font-semibold truncate leading-tight" style={{ color }}>{s.label}</div>
+        <div className="text-head font-bold tabular-nums leading-tight" style={{ color }}>{s.score ?? "—"}</div>
+        <div className="text-caption font-semibold truncate leading-tight" style={{ color }}>{s.label}</div>
       </div>
-      <StarButton symbol={s.symbol} kind="stock" size={15} />
+      <StarButton symbol={s.symbol} kind="stock" size={17} className="z-10" />
     </div>
   );
 }
@@ -105,10 +107,10 @@ export default function SwingIdeas() {
     <section className="panel overflow-hidden">
       <div className="panel-head">
         <span className="panel-title"><Lightbulb size={14} />{all ? "All ideas" : "Top ideas"}</span>
-        {!all && <span className="text-[11px] text-faint">1-month move · score</span>}
+        {!all && <span className="text-caption text-faint">1-month move · score</span>}
         {all && (
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="Sort by" className="flex rounded-lg border border-edge2 text-[11px]">
+            <div role="group" aria-label="Sort by" className="flex rounded-lg border border-edge2 text-caption">
               {SORTS.map((s) => (
                 <button key={s.key} onClick={() => setSort(s.key)} aria-pressed={sort === s.key}
                         className={`px-2.5 min-h-10 font-bold transition-colors ${sort === s.key ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
@@ -127,7 +129,7 @@ export default function SwingIdeas() {
         <div data-noswipe className="flex gap-1.5 px-3 py-2 border-b border-edge overflow-x-auto">
           {["All", ...sectors].map((s) => (
             <button key={s} onClick={() => setSector(s)} aria-pressed={sector === s}
-                    className={`shrink-0 px-3.5 min-h-10 rounded-full border text-[12px] font-semibold transition-colors ${
+                    className={`shrink-0 px-3.5 min-h-10 rounded-full border text-note font-semibold transition-colors ${
                       sector === s ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"
                     }`}>
               {s}
@@ -140,7 +142,7 @@ export default function SwingIdeas() {
         {!stocks ? (
           <div className="p-3 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11" />)}</div>
         ) : list.length === 0 ? (
-          <p className="px-4 py-6 text-center text-dim text-[13px]">
+          <p className="px-4 py-6 text-center text-dim text-body">
             {loading ? "Scoring ideas…" : n ? "Nothing new right now. You've starred the best ones." : "No ideas yet. Pull down to refresh."}
           </p>
         ) : (
@@ -150,7 +152,7 @@ export default function SwingIdeas() {
 
       {n > TOP && (
         <button onClick={() => { haptic(); setAll(!all); }} aria-expanded={all}
-                className="w-full min-h-11 flex items-center justify-center gap-1 border-t border-edge text-[13px] font-semibold text-up
+                className="w-full min-h-11 flex items-center justify-center gap-1 border-t border-edge text-body font-semibold text-up
                            hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
           {all ? "Show top ideas" : `See all ${n}`}
           <ChevronDown size={15} className={`transition-transform ${all ? "rotate-180" : ""}`} />

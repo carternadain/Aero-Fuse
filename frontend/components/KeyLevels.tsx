@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Layers, Plus, TriangleAlert } from "lucide-react";
 import type { Level } from "@/lib/types";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtPrice, sentence } from "@/lib/api";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 
 const KIND_COLORS: Record<string, string> = {
@@ -42,11 +42,11 @@ export default function KeyLevels({
   }, {});
 
   return (
-    <section className="panel flex flex-col max-h-[480px]">
+    <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
-        <span className="panel-title"><Layers size={14} />Key Levels</span>
+        <span className="panel-title"><Layers size={14} />Key levels</span>
         <button className="btn btn-primary !py-1" onClick={() => setAdding(!adding)}>
-          <Plus size={12} strokeWidth={3} />Level
+          <Plus size={14} strokeWidth={2.6} />Add
         </button>
       </div>
 
@@ -66,35 +66,35 @@ export default function KeyLevels({
             </label>
             <label className="field-wrap"><span className="field-label">Kind</span>
               <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-                <option value="liquidity">LIQUIDITY</option>
-                <option value="support">SUPPORT</option>
-                <option value="resistance">RESISTANCE</option>
-                <option value="fib">FIB</option>
+                <option value="liquidity">Liquidity</option>
+                <option value="support">Support</option>
+                <option value="resistance">Resistance</option>
+                <option value="fib">Fib</option>
               </select>
             </label>
           </div>
-          <button className="btn btn-primary w-full" onClick={add}>Pin Level</button>
+          <button className="btn btn-primary w-full" onClick={add}>Save level</button>
         </div>
       )}
 
       <div className="overflow-y-auto">
         {shownLevels.length === 0 && (
-          <p className="p-4 text-xs text-dim">Pin liquidity zones &amp; key levels per asset.</p>
+          <p className="px-4 py-8 text-center text-body text-dim">Save prices you want to watch, like last week&apos;s high.</p>
         )}
         {Object.entries(grouped).map(([asset, ls]) => {
           const live = prices[asset];
           return (
-            <div key={asset} className="border-b border-edge">
-              <div className="px-3 py-1.5 bg-panel2 text-[10px] font-bold tracking-widest text-cyan flex justify-between">
+            <div key={asset} className="border-b border-edge last:border-b-0 pb-1">
+              <div className="px-4 pt-3 pb-1 text-note font-semibold text-txt flex justify-between">
                 <span>{asset}</span>
-                {live && <span className="text-dim">spot ${fmtPrice(live)}</span>}
+                {live && <span className="font-normal text-dim tabular-nums">now ${fmtPrice(live)}</span>}
               </div>
               {ls.map((l) => {
                 const proximity = live ? Math.abs(live - l.price) / l.price : null;
                 const near = proximity !== null && proximity < 0.015; // within 1.5%
                 return (
                   <SwipeRow key={l.id} label="Delete level"
-                            className={`flex items-center gap-2 pl-3 pr-3 [@media(hover:hover)]:pr-1 min-h-10 text-xs ${near ? "!bg-amber/10" : ""}`}
+                            className={`flex items-center gap-3 pl-4 pr-4 [@media(hover:hover)]:pr-1 min-h-11 text-body ${near ? "!bg-amber/10" : ""}`}
                             onDelete={() => {
                               const id = String(l.id);
                               deferDelete({
@@ -105,12 +105,11 @@ export default function KeyLevels({
                               });
                             }}>
                     {near && <TriangleAlert size={11} className="live-dot text-amber shrink-0" />}
-                    <span className={`font-bold tabular-nums ${KIND_COLORS[l.kind] ?? "text-txt"}`}>
+                    <span className={`w-[4.5rem] shrink-0 font-semibold tabular-nums ${KIND_COLORS[l.kind] ?? "text-txt"}`}>
                       {fmtPrice(l.price)}
                     </span>
-                    <span className="text-[10px] uppercase text-faint">{l.kind.slice(0, 3)}</span>
-                    <span className="text-dim truncate flex-1">{l.label}</span>
-                    {near && <span className="text-[9px] text-amber font-bold whitespace-nowrap">PRICE NEAR</span>}
+                    <span className="text-dim truncate flex-1">{l.label || sentence(l.kind)}</span>
+                    {near && <span className="text-note text-amber font-semibold whitespace-nowrap">Price near</span>}
                   </SwipeRow>
                 );
               })}

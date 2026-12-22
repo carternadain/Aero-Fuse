@@ -62,7 +62,7 @@ export default function SinceLastVisit() {
   const mostly = driver && Math.sign(driver.d) === Math.sign(diff) && Math.abs(driver.d) > Math.abs(diff) * 0.35;
 
   return (
-    <div className="flex items-center gap-2 text-[12.5px] mt-2 text-dim">
+    <div className="flex items-center gap-2 text-note mt-2 text-dim">
       <History size={13} className="text-faint shrink-0" />
       <span>
         <b className={up ? "text-up" : "text-down"}>
