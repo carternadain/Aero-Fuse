@@ -218,3 +218,19 @@ def test_negative_brokerage_cash_updates_the_margin_debt(client, monkeypatch):
     r = client.post("/api/plaid/apply", json={"balances": [{"margin_account_id": debt["id"], "balance": m["new"]}]})
     assert r.json()["balances"] == 1
     assert {a["name"]: a["balance"] for a in db.list_accounts()}["Robinhood Investing margin"] == 8351.2
+
+
+def test_a_card_is_never_guessed_into_the_margin_debt():
+    import plaid_sync
+    aero = [{"id": 9, "name": "Robinhood Investing margin", "kind": "liability"}]
+    assert plaid_sync.guess_balance_account("Robinhood", "liability", aero) is None
+
+
+def test_card_saved_onto_margin_debt_is_unhooked(client):
+    import db
+    debt = db.create_account({"name": "Robinhood Investing margin", "category": "loan", "kind": "liability", "balance": 2135.15})
+    client.post("/api/plaid/exchange", json={"public_token": "pub", "institution": "Robinhood"})
+    with db.conn() as c:  # what the first version did
+        c.execute("UPDATE plaid_accounts SET aero_account_id=? WHERE account_id='cc'", (debt["id"],))
+    cc = [a for a in client.get("/api/plaid/status").json()["items"][0]["accounts"] if a["account_id"] == "cc"][0]
+    assert cc["aero_account_id"] is None and cc["target"] == "balance"

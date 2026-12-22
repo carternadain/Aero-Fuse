@@ -88,6 +88,11 @@ def ensure_tables() -> None:
                         target TEXT DEFAULT 'skip' CHECK (target IN ('holdings','balance','skip')),
                         label TEXT DEFAULT '',             -- holdings: the Aero account label
                         aero_account_id INTEGER)           -- balance: the Aero account (NULL = make one)""")
+        # A margin debt is fed only by its brokerage's negative cash. Undo any card or loan that an
+        # earlier version pointed at one, so it gets its own account on the next sync.
+        c.execute("""UPDATE plaid_accounts SET aero_account_id=NULL
+                     WHERE type IN ('credit','loan') AND aero_account_id IN
+                       (SELECT id FROM accounts WHERE lower(name) LIKE '%margin%')""")
 
 
 def items() -> list[dict]:
@@ -132,7 +137,9 @@ def guess_label(institution: str, name: str, subtype: str, labels: list[str]) ->
 
 def guess_balance_account(institution: str, kind: str, aero_accounts: list[dict]) -> int | None:
     inst = (institution or "").split()[0].lower() if institution else ""
-    hits = [a for a in aero_accounts if inst and inst in a["name"].lower() and a["kind"] == kind]
+    # A margin debt is fed by the brokerage's own cash, never by a card or a loan.
+    hits = [a for a in aero_accounts if inst and inst in a["name"].lower() and a["kind"] == kind
+            and "margin" not in a["name"].lower()]
     return hits[0]["id"] if len(hits) == 1 else None
 
 
