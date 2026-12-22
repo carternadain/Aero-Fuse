@@ -4,13 +4,14 @@
 // place (one at a time) and only then loads it. Search and links can open a tool directly.
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, GitCompareArrows, LayoutGrid, LineChart, Radio, type LucideIcon } from "lucide-react";
+import { GitCompareArrows, LayoutGrid, LineChart, Radio, type LucideIcon } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { getLastRevealed, usePrefs } from "@/lib/prefs";
 import SectorMap from "./SectorMap";
 import CompareChart from "./CompareChart";
 import OptionsWatch from "./OptionsWatch";
 import StockScreener from "./StockScreener";
+import { Disclosure } from "./ui";
 
 const TOOLS: { id: string; title: string; sub: string; icon: LucideIcon; node: () => React.ReactNode }[] = [
   { id: "sec-sectors", title: "Sectors", sub: "Which groups are moving", icon: LayoutGrid, node: () => <SectorMap /> },
@@ -50,9 +51,9 @@ export default function IdeaTools() {
                   <span className="block text-head font-semibold text-txt leading-tight truncate">{title}</span>
                   <span className="block text-note text-dim leading-tight mt-1 truncate">{sub}</span>
                 </span>
-                <ChevronRight size={16} className={`shrink-0 text-faint transition-transform ${on ? "rotate-90" : ""}`} />
+                <Disclosure open={on} />
               </button>
-              {on && <div className="p-2 sm:p-3 bg-bg/40 border-t border-edge">{node()}</div>}
+              {on && <div className="tool-body bg-bg/40 border-t border-edge">{node()}</div>}
             </div>
           );
         })}

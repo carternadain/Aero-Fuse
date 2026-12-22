@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ChevronDown, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { budgetChanged, onBudgetChanged, toast } from "@/lib/bus";
@@ -9,6 +9,7 @@ import { catLabel, errorText } from "@/lib/categories";
 import { alertColor, ordinal, useSpendingAlerts } from "./SpendingAlerts";
 import { enablePush, pushState, pushSupport } from "@/lib/push";
 import StatTile, { StatRow } from "./StatTile";
+import { MoreButton, Sheet, SheetActions } from "./ui";
 
 interface PlanCat {
   category: string;
@@ -94,6 +95,8 @@ export default function MonthlyBudget() {
   const shown = showAll ? cats : cats.filter((c) => !isQuiet(c) || c.category === open);
   const hiddenCount = quiet.filter((c) => c.category !== open).length;
 
+  const editing = cats.find((c) => c.category === open);
+
   const toggle = (c: PlanCat) => {
     if (open === c.category) { setOpen(null); return; }
     setOpen(c.category);
@@ -167,12 +170,12 @@ export default function MonthlyBudget() {
     <section className="panel flex flex-col">
       <div className="panel-head">
         <div className="flex items-center gap-0.5">
-          <button className="btn !min-h-10 !min-w-10 !px-2" aria-label="Previous month"
+          <button className="btn btn-icon" aria-label="Previous month"
                   onClick={() => setMonth(monthShift(month, -1))}>
             <ChevronLeft size={14} />
           </button>
           <span className="min-w-[4.5rem] text-center text-body font-semibold text-txt tabular-nums">{monthLabel(month)}</span>
-          <button className="btn !min-h-10 !min-w-10 !px-2" aria-label="Next month"
+          <button className="btn btn-icon" aria-label="Next month"
                   onClick={() => setMonth(monthShift(month, 1))}>
             <ChevronRight size={14} />
           </button>
@@ -187,7 +190,7 @@ export default function MonthlyBudget() {
       </StatRow>
 
       {alerts.length > 0 && alertData && (
-        <div className="m-3 rounded-xl p-3" role="region" aria-label="Spending above normal"
+        <div className="m-4 rounded-xl p-3" role="region" aria-label="Spending above normal"
              style={{ background: `color-mix(in srgb, ${hue} 10%, transparent)` }}>
           <div className="flex items-start gap-3">
             <span className="shrink-0 size-8 rounded-full grid place-items-center"
@@ -238,11 +241,11 @@ export default function MonthlyBudget() {
       )}
 
       {plan && hasTargets && plan.is_current && (
-        <div className="px-3 py-2 border-b border-edge text-caption text-dim space-y-0.5">
+        <div className={`px-4 pb-3 border-b border-edge text-note text-dim space-y-0.5 ${alerts.length ? "" : "pt-3"}`}>
           {left < 0 ? (
             <div className="text-down font-bold">Over by {fmtUsd(-left)}</div>
           ) : t?.daily_allowance != null && plan.days_left > 0 ? (
-            <div className="text-txt">
+            <div className="text-body text-txt">
               <span className="font-bold text-up tabular-nums">{fmtUsd(t.daily_allowance)}</span> a day for the next {plan.days_left} {plan.days_left === 1 ? "day" : "days"}
             </div>
           ) : null}
@@ -256,7 +259,7 @@ export default function MonthlyBudget() {
       )}
 
       {plan && !hasTargets && (
-        <div className="m-3 rounded-xl bg-panel2 p-3">
+        <div className="m-4 rounded-xl bg-panel2 p-3">
           {plan.history_months > 0 ? (
             <div className="flex items-center gap-3">
               <div className="flex-1 min-w-0">
@@ -265,8 +268,7 @@ export default function MonthlyBudget() {
                 </div>
                 <p className="text-note text-dim">Targets based on what you actually spent.</p>
               </div>
-              <button className="shrink-0 min-h-10 px-4 rounded-full text-body font-semibold text-up transition-colors hover:brightness-110 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-up"
-                      style={{ background: "color-mix(in srgb, var(--color-up) 16%, transparent)" }}
+              <button className="btn btn-primary shrink-0"
                       disabled={busy} onClick={startFromHistory}>
                 Set targets
               </button>
@@ -282,7 +284,6 @@ export default function MonthlyBudget() {
       {/* Categories */}
       <div>
         {shown.map((c) => {
-          const isOpen = open === c.category;
           const hasT = c.target !== null;
           const fill = !hasT ? 0 : c.pct ?? (c.spent > 0 ? 100 : 0);
           const pace = plan?.is_current && c.target && c.pace != null
@@ -290,9 +291,9 @@ export default function MonthlyBudget() {
           const al = alertFor(c.category);
           return (
             <div key={c.category} id={`bud-cat-${c.category}`} className="scroll-mt-28 border-t border-edge first:border-t-0">
-              <button className="w-full min-h-10 px-3 py-2 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-up"
-                      aria-expanded={isOpen} onClick={() => toggle(c)}>
-                <div className="flex items-baseline justify-between gap-2 text-note">
+              <button className="w-full min-h-[56px] px-4 py-2.5 text-left hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan"
+                      onClick={() => toggle(c)}>
+                <div className="flex items-baseline justify-between gap-2 text-body">
                   <span className="text-txt truncate min-w-0 inline-flex items-center gap-2">
                     {al && (
                       <span className="shrink-0 size-1.5 rounded-full" style={{ background: alertColor(al.level) }}>
@@ -302,12 +303,12 @@ export default function MonthlyBudget() {
                     <span className="truncate">{catLabel(c.category)}</span>
                   </span>
                   <span className={`shrink-0 tabular-nums ${c.status === "over" ? "text-down font-bold" : "text-dim"}`}>
-                    {fmtUsd(c.spent)}{hasT ? ` / ${fmtUsd(c.target as number)}` : " · set target"}
+                    {fmtUsd(c.spent)}{hasT ? ` / ${fmtUsd(c.target as number)}` : " · Set a target"}
                   </span>
                 </div>
                 {hasT && (
                   <>
-                    <div className="relative h-1.5 rounded bg-edge mt-1">
+                    <div className="relative h-1.5 rounded-full bg-edge mt-1.5">
                       <div className="h-full rounded transition-all"
                            style={{ width: `${Math.min(fill, 100)}%`, background: barColor(c.status) }} />
                       {pace !== null && (
@@ -315,13 +316,13 @@ export default function MonthlyBudget() {
                              style={{ left: `${pace}%` }} aria-hidden />
                       )}
                     </div>
-                    <div className="flex justify-between gap-2 mt-0.5 text-caption text-faint">
+                    <div className="flex justify-between gap-2 mt-1 text-note text-dim">
                       <span className={c.status === "over" ? "text-down" : ""}>
                         {c.left !== null && c.left < 0
                           ? `${fmtUsd(-c.left)} over`
                           : `${fmtUsd(c.left ?? 0)} left`}
                       </span>
-                      {!!c.avg_3m && !al && <span className="tabular-nums">avg {fmtUsd(c.avg_3m)}</span>}
+                      {!!c.avg_3m && !al && <span className="tabular-nums">Usually {fmtUsd(c.avg_3m)}</span>}
                     </div>
                   </>
                 )}
@@ -331,53 +332,35 @@ export default function MonthlyBudget() {
                   </div>
                 )}
                 {!hasT && !al && !!c.avg_3m && (
-                  <div className="mt-0.5 text-caption text-faint tabular-nums">avg {fmtUsd(c.avg_3m)}</div>
+                  <div className="mt-0.5 text-caption text-faint tabular-nums">Usually {fmtUsd(c.avg_3m)}</div>
                 )}
               </button>
-              {isOpen && (
-                <div className="px-3 pb-3 space-y-2 bg-panel2">
-                  {al && alertData && (
-                    <p className="pt-2 text-note text-dim tabular-nums">
-                      Usually about {fmtUsd(al.typical_to_date)} by the {ordinal(alertData.day)}. {fmtUsd(al.normal_month)} in a normal month.
-                    </p>
-                  )}
-                  <input className="field !h-10" inputMode="decimal" placeholder="$ per month"
-                         aria-label={`Monthly target for ${catLabel(c.category)}`} autoFocus
-                         value={val} onChange={(e) => setVal(e.target.value)}
-                         onKeyDown={(e) => { if (e.key === "Enter") save(c, val); }} />
-                  <div className="flex flex-wrap gap-2">
-                    <button className="btn btn-primary !min-h-10" disabled={busy} onClick={() => save(c, val)}>Save</button>
-                    {c.suggested !== null && (
-                      <button className="btn !min-h-10" disabled={busy} onClick={() => save(c, String(c.suggested))}>
-                        Use avg {fmtUsd(c.suggested)}
-                      </button>
-                    )}
-                    {c.target !== null && (
-                      <button className="btn !min-h-10 text-down" disabled={busy} onClick={() => remove(c)}>Remove</button>
-                    )}
-                    <button className="btn !min-h-10" onClick={() => setOpen(null)}>Cancel</button>
-                  </div>
-                </div>
-              )}
             </div>
           );
         })}
-        {hiddenCount > 0 && !showAll && (
-          <button className="w-full min-h-10 border-t border-edge text-caption text-dim hover:text-txt flex items-center justify-center gap-1"
-                  onClick={() => setShowAll(true)}>
-            <ChevronDown size={13} />Show {hiddenCount} more
-          </button>
-        )}
-        {showAll && quiet.length > 0 && (
-          <button className="w-full min-h-10 border-t border-edge text-caption text-dim hover:text-txt"
-                  onClick={() => setShowAll(false)}>
-            Show less
-          </button>
-        )}
+        {quiet.length > 0 && <MoreButton open={showAll} more={`Show ${hiddenCount} more`} onClick={() => setShowAll(!showAll)} />}
         {plan && cats.length === 0 && (
           <p className="p-3 text-note text-dim">No categories yet.</p>
         )}
       </div>
+      {editing && (
+        <Sheet title={`${catLabel(editing.category)} target`} onClose={() => setOpen(null)}>
+          <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); save(editing, val); }}>
+            {alertFor(editing.category) && alertData && (
+              <p className="text-body text-dim tabular-nums leading-snug">
+                Usually about {fmtUsd(alertFor(editing.category)!.typical_to_date)} by the {ordinal(alertData.day)}, and {fmtUsd(alertFor(editing.category)!.normal_month)} in a normal month.
+              </p>
+            )}
+            <label className="field-wrap"><span className="field-label">Most to spend in a month</span>
+              <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" autoFocus enterKeyHint="done" value={val} onChange={(e) => setVal(e.target.value)} />
+            </label>
+            {editing.suggested !== null && (
+              <button type="button" className="chip" onClick={() => setVal(String(Math.round(editing.suggested!)))}>Use your average, {fmtUsd(editing.suggested)}</button>
+            )}
+            <SheetActions busy={busy} submit="Save target" del={editing.target !== null ? { label: "Remove target", run: () => remove(editing) } : undefined} />
+          </form>
+        </Sheet>
+      )}
     </section>
   );
 }

@@ -139,7 +139,7 @@ export default function CommandPalette() {
     for (const t of index?.tickers ?? []) {
       out.push({
         id: `t:${t.kind}:${t.symbol}`, group: "Tickers", label: t.symbol, icon: starSet.has(t.symbol) ? Star : Hash,
-        hint: [t.name, t.sector, t.owned ? "you own this" : null, t.kind === "crypto" ? "crypto" : null].filter(Boolean).join(" · "),
+        hint: [t.name, t.sector, t.owned ? "You own this" : null, t.kind === "crypto" ? "Crypto" : null].filter(Boolean).join(" · "),
         keywords: `${t.name ?? ""} ${t.sector ?? ""}`, rank: (t.owned ? 3 : 0) + (starSet.has(t.symbol) ? 2 : 0),
         run: () => openTicker({ symbol: t.symbol, kind: t.kind }),
       });
@@ -150,7 +150,7 @@ export default function CommandPalette() {
                  icon: ArrowRight, keywords: kw, run: () => navigate({ tab, sub, anchor }) });
     }
     for (const a of index?.accounts ?? []) {
-      out.push({ id: `a:${a}`, group: "Accounts", label: a, icon: Wallet, hint: "jump to account",
+      out.push({ id: `a:${a}`, group: "Accounts", label: a, icon: Wallet, hint: "Account",
                  run: () => navigate({ tab: "home", anchor: accountAnchor(a) }) });
     }
     out.push(
@@ -245,7 +245,7 @@ export default function CommandPalette() {
             const Icon = r.icon;
             return (
               <div key={r.id}>
-                {head && <div className="px-4 pt-3 pb-1 text-caption font-semibold text-faint">{head}</div>}
+                {head && <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">{head}</div>}
                 <button data-idx={idx} onMouseEnter={() => setSel(idx)} onClick={() => pick(r)}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 text-left ${idx === sel ? "bg-panel2" : ""}`}>
                   <span className={`rounded-lg p-1.5 shrink-0 ${r.group === "Tickers" ? "bg-up/10 text-up" : "bg-bg/60 text-amber"}`}>

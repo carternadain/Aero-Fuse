@@ -39,6 +39,9 @@ export function fmtPrice(n: number | null | undefined): string {
 /** Signed percent with a real minus sign, so + and − line up: "+1.2%", "−0.4%". */
 export const fmtPct = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}%`;
 
+/** A result in R, the amount risked on the trade: "+1.80R". */
+export const fmtR = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(2)}R`;
+
 export function fmtPnl(n: number | null | undefined): string {
   if (n == null) return "—";
   return fmtPct(n, 2);

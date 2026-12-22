@@ -11,9 +11,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { X } from "lucide-react";
+import Skeleton from "./Skeleton";
 import type { HistoryResponse } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
+import { Empty, Sheet } from "./ui";
 
 export default function ScoreHistoryChart({
   kind,
@@ -42,38 +43,18 @@ export default function ScoreHistoryChart({
   const latest = points[points.length - 1];
 
   return (
-    <div
-      className="sheet-back fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4"
-      onClick={onClose}
-    >
-      <div
-        className="panel w-full max-w-3xl p-4 space-y-3"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-head font-extrabold text-txt">
-              {symbol} <span className="text-amber">long-term score history</span>
-            </h3>
-            <p className="text-note text-dim">
-              Green band = accumulate zone · red band = overbought · white line = price
-            </p>
-          </div>
-          <button className="icon-btn" onClick={onClose} title="Close">
-            <X size={18} />
-          </button>
-        </div>
+    <Sheet title={`${symbol}, past scores`} onClose={onClose} wide>
+      <div className="sheet-body">
+        <p className="text-body text-dim leading-snug">High scores are historically cheap, low scores are stretched. The plain line is the price.</p>
 
-        {loading && <p className="py-16 text-center text-dim text-head">Loading history…</p>}
+        {loading && <Skeleton className="h-[300px]" />}
         {!loading && points.length < 2 && (
-          <p className="py-16 text-center text-dim text-head">
-            Not enough history available (data source may be rate-limited — try again shortly).
-          </p>
+          <Empty>Not enough price history for {symbol} yet.</Empty>
         )}
 
         {!loading && points.length >= 2 && (
           <>
-            <div className="h-[340px] w-full">
+            <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={points} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
                   {/* Score zones */}
@@ -81,14 +62,14 @@ export default function ScoreHistoryChart({
                   <ReferenceArea yAxisId="score" y1={0} y2={25} fill="var(--color-down)" fillOpacity={0.07} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 9, fill: "var(--color-faint)" }}
+                    tick={{ fontSize: 12, fill: "var(--color-faint)" }}
                     minTickGap={48}
                     tickFormatter={(d: string) => d.slice(2, 7)}
                   />
                   <YAxis
                     yAxisId="score"
                     domain={[0, 100]}
-                    tick={{ fontSize: 9, fill: "var(--color-faint)" }}
+                    tick={{ fontSize: 12, fill: "var(--color-faint)" }}
                     width={28}
                   />
                   <YAxis yAxisId="price" orientation="right" hide domain={["dataMin", "dataMax"]} />
@@ -97,7 +78,7 @@ export default function ScoreHistoryChart({
                       background: "var(--color-panel2)",
                       border: "1px solid var(--color-edge2)",
                       borderRadius: 10,
-                      fontSize: 11,
+                      fontSize: 12,
                     }}
                     labelStyle={{ color: "var(--color-dim)" }}
                     formatter={(val, name) => {
@@ -138,6 +119,6 @@ export default function ScoreHistoryChart({
           </>
         )}
       </div>
-    </div>
+    </Sheet>
   );
 }

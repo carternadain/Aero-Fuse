@@ -9,7 +9,7 @@ import { haptic, navigate } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
 import { fmtUsd } from "./NetWorth";
 import { HORIZONS, HORIZON_KEY, SEL_KEY, ZONE_COLOR, ZONE_NAME, fmtRisk, isHorizon, zoneOf, type ZoneHoldingX } from "./CheckTicker";
-import Glide from "./Glide";
+import { Empty, Seg } from "./ui";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -22,7 +22,7 @@ function Row({ h, risk, horizon, onPick }: { h: ZoneHoldingX; risk: number | nul
   return (
     <button
       onClick={() => onPick(h)}
-      className="w-full min-h-[56px] flex items-center gap-2 px-4 py-2 text-left hover:bg-panel2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan"
+      className="w-full min-h-[56px] flex items-center gap-3 px-4 py-2 text-left hover:bg-panel2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan"
     >
       <span className="font-bold text-txt text-head w-14 shrink-0 truncate">{h.symbol}</span>
       <span className="min-w-0 flex-1">
@@ -37,7 +37,15 @@ function Row({ h, risk, horizon, onPick }: { h: ZoneHoldingX; risk: number | nul
           </span>
         )}
       </span>
-      <span className="shrink-0 text-right">
+      <span className="hidden md:block w-[36%] shrink-0 mr-6" aria-hidden>
+        {risk != null && (
+          <span className="relative flex h-1.5 gap-0.5">
+            <span className="w-[30%] rounded-l-full bg-up/35" /><span className="flex-1 bg-edge2" /><span className="w-[30%] rounded-r-full bg-down/35" />
+            <span className="absolute top-1/2 size-3 -ml-1.5 -mt-1.5 rounded-full ring-2 ring-panel" style={{ left: `${risk}%`, background: c }} />
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 min-w-[72px] text-right">
         {h.gain_pct != null && (
           <span className={`block tabular-nums text-body font-semibold ${h.gain_pct >= 0 ? "text-up" : "text-down"}`}>{fmtPct(h.gain_pct)}</span>
         )}
@@ -93,30 +101,16 @@ export default function HoldingsRisk() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title"><Layers size={14} /> Your holdings</span>
-        <div role="group" aria-label="Time horizon" className="seg inline-flex rounded-lg border border-edge2 text-note">
-          {HORIZONS.map((hz) => (
-            <button key={hz.key} onClick={() => chooseHorizon(hz.key)} aria-pressed={horizon === hz.key}
-                    className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "text-txt" : "text-dim hover:text-txt"}`}>
-              {hz.label}
-            </button>
-          ))}
-          <Glide />
-        </div>
+        <Seg compact label="Time horizon" value={horizon} onChange={chooseHorizon} options={HORIZONS.map((h) => [h.key, h.label] as const)} />
       </div>
 
       {loading && !data && <div className="p-3 space-y-2"><Skeleton className="h-6 w-2/3" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>}
       {failed && !data && (
-        <div className="px-3 py-6 text-center">
-          <p className="text-dim text-note">Couldn&apos;t load your holdings.</p>
-          <button className="btn min-h-10 mt-2" onClick={load}>Try again</button>
-        </div>
+        <Empty retry={load}>Couldn&apos;t load your holdings.</Empty>
       )}
 
       {data && (data.holdings.length === 0 ? (
-        <div className="px-3 py-5 flex flex-wrap items-center gap-3">
-          <p className="text-note text-dim">Add holdings in Wealth to see their risk.</p>
-          <button className="btn min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Go to Wealth</button>
-        </div>
+        <Empty action={{ label: "Add holdings", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Add what you hold to see its risk here.</Empty>
       ) : (
         <>
           <p className="px-4 pt-3 pb-2 border-b border-edge text-body text-dim tabular-nums">
@@ -127,7 +121,7 @@ export default function HoldingsRisk() {
           <div className="divide-y divide-edge">
             {rows.map(({ h, r }) => <Row key={`${h.kind}-${h.symbol}`} h={h} risk={r} horizon={horizon} onPick={pick} />)}
           </div>
-          <p className="px-4 py-3 text-note text-dim border-t border-edge">Tap a holding to check it.</p>
+          <p className="px-4 py-3 text-note text-dim border-t border-edge">Risk runs from 0, cheap, to 100, stretched. Pick a holding for the full check.</p>
         </>
       ))}
     </section>

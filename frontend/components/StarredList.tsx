@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Search, Star, X } from "lucide-react";
+import { Plus, Star, X } from "lucide-react";
 import { fmtPrice, fmtPct } from "@/lib/api";
 import { openSearch, openTicker } from "@/lib/bus";
 import { toggleStar, useStars } from "@/lib/stars";
 import Sparkline from "./Sparkline";
 import Skeleton from "./Skeleton";
+import { Empty } from "./ui";
 
 /** Starred tickers with live price, today's move and how they've done since you starred them. */
 export default function StarredList({ compact = false }: { compact?: boolean }) {
@@ -18,19 +19,17 @@ export default function StarredList({ compact = false }: { compact?: boolean }) 
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title"><Star size={14} />Starred</span>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
           {items.length > 0 && !compact && (
-            <button className={`icon-btn ${edit ? "!text-up" : ""}`} onClick={() => setEdit(!edit)} title={edit ? "Done" : "Edit"} aria-label={edit ? "Done editing" : "Edit starred"} aria-pressed={edit}><Pencil size={13} /></button>
+            <button className="btn" onClick={() => setEdit(!edit)} aria-label={edit ? "Done editing" : "Edit starred"} aria-pressed={edit}>{edit ? "Done" : "Edit"}</button>
           )}
-          <button className="icon-btn" onClick={openSearch} title="Find a ticker to star" aria-label="Find a ticker to star"><Search size={13} /></button>
+          <button className="btn btn-primary btn-icon" onClick={openSearch} title="Find a ticker to star" aria-label="Find a ticker to star"><Plus size={16} /></button>
         </div>
       </div>
       {!loaded ? (
         <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-10" />)}</div>
       ) : !items.length ? (
-        <p className="px-4 py-5 text-body text-dim">
-          Tap <Star size={12} className="inline align-[-1px] text-amber" aria-label="star" /> on any ticker to keep it here.
-        </p>
+        <Empty action={{ label: "Find a ticker", onClick: openSearch }}>Tap the star on any ticker to keep it here.</Empty>
       ) : (
         <div>
           {rows.map((s) => {
@@ -45,7 +44,7 @@ export default function StarredList({ compact = false }: { compact?: boolean }) 
                     {s.symbol}
                   </button>
                   <div className="text-note text-dim truncate">
-                    {s.since_pct != null ? <>since ★ <span className={s.since_pct >= 0 ? "text-up" : "text-down"}>{fmtPct(s.since_pct)}</span></>
+                    {s.since_pct != null ? <>Since starred <span className={s.since_pct >= 0 ? "text-up" : "text-down"}>{fmtPct(s.since_pct)}</span></>
                       : s.name ?? (s.kind === "crypto" ? "crypto" : "")}
                   </div>
                 </div>
@@ -54,7 +53,7 @@ export default function StarredList({ compact = false }: { compact?: boolean }) 
                 </div>
                 <div className="text-right shrink-0 min-w-[72px]">
                   <div className="text-body font-bold tabular-nums text-txt">{s.price != null ? `$${fmtPrice(s.price)}` : "—"}</div>
-                  <div className={`text-caption tabular-nums ${up ? "text-up" : "text-down"}`}>
+                  <div className={`text-note tabular-nums ${up ? "text-up" : "text-down"}`}>
                     {s.change_1d != null ? fmtPct(s.change_1d, 2) : ""}
                   </div>
                 </div>

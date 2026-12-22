@@ -77,7 +77,7 @@ export default function SwipeRow({ children, onDelete, label = "Delete", classNa
         <Trash2 size={14} aria-hidden />Delete
       </button>
       <div
-        className={`relative bg-panel touch-pan-y ${drag ? "" : "transition-transform duration-200 ease-out motion-reduce:transition-none"} ${className}`}
+        className={`relative bg-panel touch-pan-y ${drag ? "" : "transition-transform duration-200 ease-out motion-reduce:transition-none"} ${className} [@media(hover:hover)]:hover:bg-panel2 [@media(hover:hover)]:group-hover/swipe:pr-12 [@media(hover:hover)]:has-[>.icon-btn:focus-visible]:pr-12`}
         style={{ transform: x ? `translateX(${x}px)` : undefined }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         onClickCapture={(e) => {
@@ -90,7 +90,7 @@ export default function SwipeRow({ children, onDelete, label = "Delete", classNa
         }}>
         {children}
         <button type="button" aria-label={label} onClick={onDelete}
-                className="icon-btn shrink-0 h-10 w-10 justify-center focus-visible:outline-2 focus-visible:outline-up
+                className="icon-btn !absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 focus-visible:outline-2 focus-visible:outline-cyan rounded-lg
                            [@media(hover:none)]:hidden opacity-0 group-hover/swipe:opacity-100 focus-visible:opacity-100 transition-opacity">
           <X size={14} />
         </button>

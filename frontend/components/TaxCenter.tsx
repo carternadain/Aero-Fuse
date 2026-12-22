@@ -2,13 +2,14 @@
 
 import InfoTip from "./InfoTip";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Landmark, Plus, Trash2 } from "lucide-react";
 import { api, sentence } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtUsd } from "./NetWorth";
-import { askConfirm } from "./DialogHost";
+import { askConfirm, askText } from "./DialogHost";
 import Skeleton from "./Skeleton";
 import StatTile, { StatRow } from "./StatTile";
+import { Empty, Seg, Sheet, SheetActions } from "./ui";
 
 type Term = "short" | "long";
 interface Wash { status: "flagged" | "possible"; reason: string }
@@ -45,7 +46,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function Chip({ term }: { term: Term | null }) {
   return (
     <span className="text-caption font-semibold text-dim border border-edge2 rounded px-1 py-px">
-      {term === "long" ? "LT" : term === "short" ? "ST" : "ST?"}
+      {term === "long" ? "Long term" : term === "short" ? "Short term" : "Term unknown"}
     </span>
   );
 }
@@ -69,10 +70,7 @@ export default function TaxCenter() {
   if (!d) {
     return err
       ? (
-        <div className="panel px-4 py-5">
-          <p className="text-body text-dim">Couldn&apos;t load tax estimates.</p>
-          <button className="btn min-h-10 mt-2" onClick={() => { setErr(false); load(year); }}>Try again</button>
-        </div>
+        <div className="panel"><Empty retry={() => { setErr(false); load(year); }}>Couldn&apos;t load your tax estimates.</Empty></div>
       )
       : <div className="space-y-3"><Skeleton className="h-16" /><Skeleton className="h-40" /></div>;
   }
@@ -84,8 +82,8 @@ export default function TaxCenter() {
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <div className="min-w-0">
-            <h3 className="panel-title">So far in {d.year}</h3>
-            {d.days_left > 0 && <p className="text-note text-dim mt-0.5">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
+            <h3 className="panel-title"><Landmark size={14} />So far in {d.year}</h3>
+            {d.days_left > 0 && <p className="text-note text-dim pl-[31px]">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
           </div>
           <div className="flex items-center gap-1">
             {d.years.length > 1 && (
@@ -110,26 +108,15 @@ export default function TaxCenter() {
         <p className="text-note text-dim">{fmtUsd(s.carry_forward)} of losses carry forward to next year.</p>
       )}
 
-      <div className="flex p-1 rounded-xl border border-edge bg-panel max-w-md">
-        {PANES.map(({ key, label }) => (
-          <button key={key} onClick={() => { if (key !== pane) haptic(); setPane(key); }}
-                  className={`flex-1 flex items-center justify-center gap-1.5 min-h-10 rounded-lg text-note font-bold transition-colors ${
-                    pane === key ? "bg-panel2 text-up shadow-sm" : "text-dim hover:text-txt"
-                  }`}>
-            {label}
-            {key === "wash" && d.wash.length > 0 && (
-              <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-amber text-bg text-caption font-extrabold flex items-center justify-center">{d.wash.length}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <Seg className="max-w-md" label="Tax details" value={pane} onChange={setPane}
+           options={PANES.map(({ key, label }) => [key, <>{label}{key === "wash" && d.wash.length > 0 && <span className="ml-1.5 text-amber tabular-nums">{d.wash.length}</span>}</>] as const)} />
 
       {pane === "harvest" && <HarvestPane d={d} onChanged={refresh} />}
       {pane === "realized" && <RealizedPane d={d} adding={adding} setAdding={setAdding} onChanged={refresh} />}
       {pane === "wash" && (
         <div className="panel">
           {d.wash.length === 0 ? (
-            <p className="px-4 py-5 text-note text-dim">No wash-sale risks found.</p>
+            <Empty>No wash-sale risks found.</Empty>
           ) : d.wash.map((w, i) => (
             <div key={i} className="flex items-start gap-3 px-4 py-3 border-t border-edge/50 first:border-t-0 text-note">
               <div className="min-w-0 flex-1">
@@ -151,13 +138,19 @@ export default function TaxCenter() {
       )}
 
       <div className="panel">
-        <button className="w-full flex items-center gap-2 px-4 min-h-12 text-left" aria-expanded={setupOpen}
-                onClick={() => setSetupOpen(!setupOpen)}>
-          <span className="text-head font-semibold text-txt">Your tax setup</span>
-          <ChevronDown size={14} className={`ml-auto text-faint transition-transform ${setupOpen ? "" : "-rotate-90"}`} />
+        <button className="w-full flex items-center gap-3 px-4 py-2.5 min-h-[60px] text-left active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan"
+                onClick={() => setSetupOpen(true)}>
+          <span className="flex-1 min-w-0">
+            <span className="block text-head font-semibold text-txt">Your tax setup</span>
+            <span className="block text-note text-dim tabular-nums">
+              {d.settings.filing === "mfj" ? "Married, filing jointly" : "Single"} · {d.settings.income != null ? `${fmtUsd(d.settings.income)} income` : "income not set"}
+              {d.settings.state_rate ? ` · ${d.settings.state_rate}% state` : ""}
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden />
         </button>
-        {setupOpen && <Setup d={d} onSaved={(r) => setD(r)} />}
       </div>
+      {setupOpen && <Setup d={d} onClose={() => setSetupOpen(false)} onSaved={(r) => { setD(r); setSetupOpen(false); }} />}
     </div>
   );
 }
@@ -172,9 +165,9 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
   };
   if (!d.harvest.length) {
     return (
-      <p className="panel px-4 py-5 text-note text-dim">
-        {d.days_left > 0 ? "No holdings at a loss right now." : `${d.year} is closed, so there's nothing left to sell at a loss.`}
-      </p>
+      <div className="panel"><Empty>
+        {d.days_left > 0 ? "No holdings at a loss right now, so there is nothing to sell for a tax break." : `${d.year} is closed, so there's nothing left to sell at a loss.`}
+      </Empty></div>
     );
   }
   return (
@@ -211,7 +204,7 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
               <span className="text-caption text-faint shrink-0">Bought on</span>
               <input className="field min-h-10" type="date" max={today()} value={dates[h.holding_id] ?? ""}
                      onChange={(e) => setDates({ ...dates, [h.holding_id]: e.target.value })} />
-              <button className="btn !min-h-10" onClick={() => saveDate(h.holding_id)}>Save</button>
+              <button className="btn" onClick={() => saveDate(h.holding_id)}>Save</button>
             </div>
           )}
         </div>
@@ -223,11 +216,10 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
 function RealizedPane({ d, adding, setAdding, onChanged }: {
   d: TaxReport; adding: boolean; setAdding: (b: boolean) => void; onChanged: () => void;
 }) {
-  const [costs, setCosts] = useState<Record<number, string>>({});
-  const saveCost = async (id: number) => {
-    const v = num(costs[id] ?? "");
+  const askCost = async (r: Realized) => {
+    const v = num((await askText(`How many dollars were in this ${r.symbol} trade?`)) ?? "");
     if (!(v > 0)) return;
-    await api.put(`/api/taxes/trades/${id}`, { cost: v });
+    await api.put(`/api/taxes/trades/${r.id}`, { cost: v });
     haptic();
     onChanged();
   };
@@ -241,7 +233,7 @@ function RealizedPane({ d, adding, setAdding, onChanged }: {
           {d.missing_cost} closed {d.missing_cost === 1 ? "trade needs" : "trades need"} a size to count toward your gains.
         </p>
       )}
-      {d.realized.length === 0 && <p className="px-4 py-5 text-note text-dim">Nothing sold in {d.year} yet.</p>}
+      {d.realized.length === 0 && <Empty action={{ label: "Add a sale", onClick: () => setAdding(true) }}>Nothing sold in {d.year} yet. Add a sale to see its effect on your tax.</Empty>}
       {d.realized.map((r) => (
         <div key={`${r.source}-${r.id}`} className="px-4 py-3 border-t border-edge/50 first:border-t-0 text-note">
           <div className="flex items-center gap-3">
@@ -257,37 +249,30 @@ function RealizedPane({ d, adding, setAdding, onChanged }: {
             {r.gain != null && (
               <span className={`tabular-nums font-bold w-20 text-right ${gainTone(r.gain)}`}>{fmtUsd(r.gain)}</span>
             )}
+            {r.needs_cost && <button className="btn" onClick={() => askCost(r)}>Add amount</button>}
             {r.source === "sale" && (
               <button className="icon-btn !min-h-10 !min-w-10 justify-center" aria-label="Delete sale" onClick={() => delSale(r)}>
                 <Trash2 size={14} />
               </button>
             )}
           </div>
-          {r.needs_cost && (
-            <div className="flex gap-2 mt-2 items-center">
-              <input className="field min-h-10" inputMode="decimal" placeholder="$ in this trade"
-                     value={costs[r.id] ?? ""} onChange={(e) => setCosts({ ...costs, [r.id]: e.target.value })} />
-              <button className="btn !min-h-10" onClick={() => saveCost(r.id)}>Save</button>
-            </div>
-          )}
         </div>
       ))}
-      {adding
-        ? <SaleForm onDone={(changed) => { setAdding(false); if (changed) onChanged(); }} />
-        : (
-          <div className="p-3 border-t border-edge">
-            <button className="btn !min-h-10 w-full" onClick={() => setAdding(true)}><Plus size={14} />Add a sale</button>
-          </div>
-        )}
+      {d.realized.length > 0 && (
+        <div className="p-3 border-t border-edge"><button className="btn w-full" onClick={() => setAdding(true)}><Plus size={14} aria-hidden />Add a sale</button></div>
+      )}
+      {adding && <SaleForm onDone={(changed) => { setAdding(false); if (changed) onChanged(); }} />}
     </div>
   );
 }
 
 function SaleForm({ onDone }: { onDone: (changed: boolean) => void }) {
+  const [err, setErr] = useState<string | null>(null);
   const [f, setF] = useState({ symbol: "", kind: "stock", acquired: "", sold: today(), proceeds: "", cost: "" });
   const save = async () => {
     const proceeds = num(f.proceeds), cost = num(f.cost);
-    if (!f.symbol.trim() || !f.acquired || !f.sold || isNaN(proceeds) || !(cost >= 0)) return;
+    if (!f.symbol.trim() || !f.acquired || !f.sold || isNaN(proceeds) || !(cost >= 0)) { setErr("Fill in the symbol, both dates, what you sold it for and what you paid."); return; }
+    setErr(null);
     await api.post("/api/taxes/sales", {
       symbol: f.symbol.trim().toUpperCase(), kind: f.kind, acquired: f.acquired, sold: f.sold, proceeds, cost,
     });
@@ -295,30 +280,31 @@ function SaleForm({ onDone }: { onDone: (changed: boolean) => void }) {
     onDone(true);
   };
   return (
-    <div className="p-3 space-y-2 border-t border-edge bg-panel2/30">
-      <div className="grid grid-cols-2 gap-2">
-        <input className="field min-h-10" placeholder="Symbol" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })} />
-        <select className="field min-h-10" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-          <option value="stock">Stock</option><option value="crypto">Crypto</option><option value="option">Option</option>
-        </select>
-        <label className="text-caption text-faint">Bought
-          <input className="field min-h-10 mt-0.5" type="date" max={today()} value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} />
-        </label>
-        <label className="text-caption text-faint">Sold
-          <input className="field min-h-10 mt-0.5" type="date" max={today()} value={f.sold} onChange={(e) => setF({ ...f, sold: e.target.value })} />
-        </label>
-        <input className="field min-h-10" inputMode="decimal" placeholder="Proceeds $" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: e.target.value })} />
-        <input className="field min-h-10" inputMode="decimal" placeholder="Cost $" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} />
-      </div>
-      <div className="flex gap-2 justify-end">
-        <button className="btn !min-h-10" onClick={() => onDone(false)}>Cancel</button>
-        <button className="btn btn-primary !min-h-10" onClick={save}>Save sale</button>
-      </div>
-    </div>
+    <Sheet title="Add a sale" onClose={() => onDone(false)}>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="field-wrap"><span className="field-label">Symbol</span>
+            <input className="field uppercase" placeholder="VOO" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })} /></label>
+          <label className="field-wrap"><span className="field-label">Type</span>
+            <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              <option value="stock">Stock / ETF</option><option value="crypto">Crypto</option><option value="option">Option</option>
+            </select></label>
+          <label className="field-wrap"><span className="field-label">Bought</span>
+            <input className="field tabular-nums" type="date" max={today()} value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} /></label>
+          <label className="field-wrap"><span className="field-label">Sold</span>
+            <input className="field tabular-nums" type="date" max={today()} value={f.sold} onChange={(e) => setF({ ...f, sold: e.target.value })} /></label>
+          <label className="field-wrap"><span className="field-label">Sold for</span>
+            <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: e.target.value })} /></label>
+          <label className="field-wrap"><span className="field-label">Paid</span>
+            <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} /></label>
+        </div>
+        <SheetActions error={err} submit="Add sale" />
+      </form>
+    </Sheet>
   );
 }
 
-function Setup({ d, onSaved }: { d: TaxReport; onSaved: (r: TaxReport) => void }) {
+function Setup({ d, onClose, onSaved }: { d: TaxReport; onClose: () => void; onSaved: (r: TaxReport) => void }) {
   const st = d.settings;
   const [f, setF] = useState({
     filing: st.filing, income: st.income != null ? String(st.income) : "",
@@ -333,29 +319,19 @@ function Setup({ d, onSaved }: { d: TaxReport; onSaved: (r: TaxReport) => void }
     onSaved(r);
   };
   return (
-    <div className="p-3 space-y-2 border-t border-edge">
-      <div className="flex p-1 rounded-xl border border-edge bg-panel max-w-md">
-        {([["single", "Single"], ["mfj", "Married joint"]] as const).map(([k, label]) => (
-          <button key={k} onClick={() => setF({ ...f, filing: k })}
-                  className={`flex-1 min-h-10 rounded-lg text-note font-bold transition-colors ${
-                    f.filing === k ? "bg-panel2 text-up shadow-sm" : "text-dim hover:text-txt"
-                  }`}>{label}</button>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <label className="text-caption text-faint">Taxable income $
-          <input className="field min-h-10 mt-0.5" inputMode="decimal" placeholder="e.g. 85000" value={f.income} onChange={(e) => setF({ ...f, income: e.target.value })} />
-        </label>
-        <label className="text-caption text-faint">State tax %
-          <input className="field min-h-10 mt-0.5" inputMode="decimal" placeholder="0" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} />
-        </label>
-        <label className="text-caption text-faint">Loss carryover $
-          <input className="field min-h-10 mt-0.5" inputMode="decimal" placeholder="0" value={f.carry} onChange={(e) => setF({ ...f, carry: e.target.value })} />
-        </label>
-      </div>
-      <div className="flex justify-end">
-        <button className="btn btn-primary !min-h-10" onClick={save}>Save</button>
-      </div>
-    </div>
+    <Sheet title="Your tax setup" onClose={onClose}>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <Seg label="Filing status" value={f.filing} onChange={(filing) => setF({ ...f, filing })} options={[["single", "Single"], ["mfj", "Married, jointly"]]} />
+          <label className="field-wrap"><span className="field-label">Taxable income a year</span>
+            <input className="field tabular-nums" inputMode="decimal" placeholder="$85,000" autoComplete="off" value={f.income} onChange={(e) => setF({ ...f, income: e.target.value })} /></label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="field-wrap"><span className="field-label">State tax rate (%)</span>
+            <input className="field tabular-nums" inputMode="decimal" placeholder="0" autoComplete="off" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></label>
+          <label className="field-wrap"><span className="field-label">Losses from past years</span>
+            <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" value={f.carry} onChange={(e) => setF({ ...f, carry: e.target.value })} /></label>
+        </div>
+        <SheetActions submit="Save changes" />
+      </form>
+    </Sheet>
   );
 }

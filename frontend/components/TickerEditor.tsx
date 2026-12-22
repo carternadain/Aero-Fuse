@@ -23,28 +23,28 @@ export default function TickerEditor({
       {symbols.map((s) => (
         <span
           key={s}
-          className="inline-flex items-center gap-1 px-2 py-0.5 max-sm:min-h-8 max-sm:gap-3 rounded-md bg-panel2 border border-edge2 text-caption font-semibold text-dim"
+          className="inline-flex items-center gap-1 pl-3 pr-1 min-h-9 max-sm:min-h-10 max-sm:pr-3 max-sm:gap-3 rounded-full border border-edge2 text-note font-semibold text-txt"
         >
           {s}
           <button
             className="icon-btn"
             onClick={() => onSave(symbols.filter((x) => x !== s))}
-            title={`Remove ${s}`}
+            aria-label={`Remove ${s}`}
           >
-            <X size={11} />
+            <X size={13} />
           </button>
         </span>
       ))}
       <div className="inline-flex items-center gap-1">
         <input
-          className="field !w-20 max-sm:!w-28 !py-1 !px-2 sm:text-caption uppercase"
-          placeholder="TICKER" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="go"
+          className="field !w-32 uppercase placeholder:normal-case"
+          placeholder="Add ticker" aria-label="Ticker to add" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="go"
           value={adding}
           onChange={(e) => setAdding(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <button className="btn !py-1 !px-1.5" onClick={add} title="Add ticker">
-          <Plus size={12} />
+        <button className="btn btn-icon" onClick={add} aria-label="Add ticker">
+          <Plus size={16} />
         </button>
       </div>
     </div>

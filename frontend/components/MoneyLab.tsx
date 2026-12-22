@@ -8,6 +8,8 @@ import { fmtUsd } from "./NetWorth";
 import { isHidden } from "@/lib/privacy";
 import { useAge } from "@/lib/profile";
 import Skeleton from "./Skeleton";
+import { navigate } from "@/lib/bus";
+import { Empty } from "./ui";
 
 // Shares assumptions with the FIRE calculator (same localStorage key, and the same
 // age from lib/profile) so the two panels never disagree. Everything is in today's
@@ -125,7 +127,7 @@ export default function MoneyLab() {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
       {/* 1 — Dollar time machine */}
       <Card icon={<Hourglass size={14} />} title="Dollar time machine">
         <div className="flex items-baseline gap-2 flex-wrap">
@@ -151,7 +153,7 @@ export default function MoneyLab() {
         <div className="flex flex-wrap gap-1.5">
           {([["Coffee", 6], ["Dinner out", 60], ["Sneakers", 180], ["New phone", 1100]] as const).map(([label, v]) => (
             <button key={label} onClick={() => setAmount(String(v))}
-                    className="chip-tap px-3 py-1 rounded-full border border-edge2 text-note text-dim hover:text-txt hover:border-amber/60">
+                    aria-pressed={amount === String(v)} className="chip">
               {label} ${v.toLocaleString("en-US")}
             </button>
           ))}
@@ -221,10 +223,15 @@ export default function MoneyLab() {
 
       {/* 4 — Crossover */}
       <Card icon={<Sprout size={14} />} title="When your money out-earns you">
+        {monthly === 0 ? (
+          <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>
+            Your investments earn about {fmtUsd(growthNow)} a month. Add what you put in to see when they out-earn you.
+          </Empty>
+        ) : <>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-lg bg-panel2/60 p-2.5">
             <div className="text-note text-dim">Your money earns</div>
-            <div className="font-display text-[28px] leading-tight text-txt">{fmtUsd(growthNow)}<span className="text-note text-faint">/mo</span></div>
+            <div className="font-display text-[28px] leading-tight text-txt">{fmtUsd(growthNow)}<span className="text-note text-dim">/mo</span></div>
           </div>
           <div className="rounded-lg bg-panel2/60 p-2.5">
             <div className="text-note text-dim">You put in</div>
@@ -235,9 +242,7 @@ export default function MoneyLab() {
           <div className="h-full rounded-full bg-cyan" style={{ width: `${Math.min(100, monthly ? (growthNow / monthly) * 100 : 0)}%` }} />
         </div>
         <p className="text-note text-dim leading-snug">
-          {monthly === 0
-            ? "Add your contributions in the Savings plan to see this."
-            : calc.crossover === 0
+          {calc.crossover === 0
             ? <>Your investments already earn more each month than you add. Compounding is doing the heavy lifting now.</>
             : calc.crossover > 0
             ? <>Your investments earn {Math.round((growthNow / monthly) * 100)}% of what you add each month. Around{" "}
@@ -245,9 +250,10 @@ export default function MoneyLab() {
                 {" "}({(calc.crossover / 12).toFixed(1)} yrs) they start earning more than you put in, and growth snowballs from there.</>
             : "Not within 40 years at this pace."}
         </p>
+        </>}
       </Card>
 
-      <p className="lg:col-span-2 text-note text-dim flex items-center gap-1.5">
+      <p className="[column-span:all] text-note text-dim flex items-center gap-1.5">
         <FlaskConical size={11} />
         Today&apos;s dollars, {(real * 100).toFixed(1)}%/yr after inflation, age {age}.
         <InfoTip topic="these assumptions" title="Assumptions">

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Flame, Radio } from "lucide-react";
 import type { Signal } from "@/lib/types";
-import { api, fmtPrice, sentence, timeAgo } from "@/lib/api";
+import { api, fmtPrice, sentence, ago } from "@/lib/api";
+import { Empty, MoreButton, Sheet, SheetActions } from "./ui";
 
 const FIRST_ROWS = 6; // on a phone; the rest is one tap away
 
@@ -43,7 +44,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
         </span>
       </div>
       {signals.length === 0 ? (
-        <p className="px-4 py-8 text-center text-body text-dim">No signals yet. They show up here when a TradingView alert fires.</p>
+        <Empty>No signals yet. They show up here when a TradingView alert fires.</Empty>
       ) : (
       <>
       {/* Phones: two-line rows */}
@@ -58,7 +59,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
                 {s.asset} <span className="font-normal text-dim">{s.direction}</span>
                 {confluencePairs.has(s.id) && <Flame size={14} className="text-amber" aria-label="Both indicators agree" />}
               </span>
-              <span className="block text-note text-dim tabular-nums truncate">{sentence(s.indicator)} · {fmtPrice(s.price)} · {timeAgo(s.ts)}</span>
+              <span className="block text-note text-dim tabular-nums truncate">{sentence(s.indicator)} · {fmtPrice(s.price)} · {ago(s.ts)}</span>
             </span>
             {s.taken ? (
               <span className={`shrink-0 text-note font-semibold ${s.outcome === "win" ? "text-up" : s.outcome === "loss" ? "text-down" : "text-txt"}`}>
@@ -69,9 +70,8 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
           </li>
         ))}
       </ul>
-      {!showAll && signals.length > FIRST_ROWS && (
-        <button className="sm:hidden min-h-11 border-t border-edge text-body font-semibold text-up focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up"
-                onClick={() => setShowAll(true)}>Show all {signals.length}</button>
+      {signals.length > FIRST_ROWS && (
+        <div className="sm:hidden"><MoreButton open={showAll} more={`Show all ${signals.length}`} onClick={() => setShowAll(!showAll)} /></div>
       )}
       <div className="hidden sm:block overflow-auto">
         <table className="w-full text-note">
@@ -90,7 +90,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
           <tbody>
             {signals.map((s) => (
               <tr key={s.id} className="border-t border-edge hover:bg-panel2">
-                <td className="px-3 py-2.5 text-faint whitespace-nowrap">{timeAgo(s.ts)}</td>
+                <td className="px-3 py-2.5 text-faint whitespace-nowrap">{ago(s.ts)}</td>
                 <td className="px-3 py-2.5 font-semibold text-txt">
                   <span className="inline-flex items-center gap-1">
                     {s.asset}
@@ -138,7 +138,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
                 </td>
                 <td className="px-3 py-2.5 text-right whitespace-nowrap hidden sm:table-cell">
                   {!s.taken && !s.skip_reason && (
-                    <button className="btn !py-0.5 !px-2" onClick={() => setSkipping(s)}>Skip</button>
+                    <button className="btn" onClick={() => setSkipping(s)}>Skip</button>
                   )}
                 </td>
               </tr>
@@ -150,23 +150,19 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
       )}
 
       {skipping && (
-        <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={() => setSkipping(null)}>
-          <div className="panel w-full max-w-sm p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <h3 className="panel-title">Why skip this signal?</h3>
-            <div className="flex flex-wrap gap-1.5">
-              {["no confluence", "no liquidity sweep", "RR too low", "against HTF trend", "bad sentiment", "choppy market"].map((r) => (
-                <button key={r} className={`btn !py-1 !px-2 ${reason === r ? "btn-primary" : ""}`} onClick={() => setReason(r)}>
-                  {r}
-                </button>
+        <Sheet title="Why skip this signal?" onClose={() => setSkipping(null)}>
+          <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); markSkipped(); }}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Reason">
+              {[["no confluence", "Only one indicator agrees"], ["no liquidity sweep", "No liquidity sweep"], ["RR too low", "Reward too small"],
+                ["against HTF trend", "Against the bigger trend"], ["bad sentiment", "Bad sentiment"], ["choppy market", "Choppy market"]].map(([v, l]) => (
+                <button key={v} type="button" className="chip" aria-pressed={reason === v} onClick={() => setReason(v)}>{l}</button>
               ))}
             </div>
-            <input className="field" autoComplete="off" enterKeyHint="done" placeholder="Or type a reason" value={reason} onChange={(e) => setReason(e.target.value)} onKeyDown={(e) => e.key === "Enter" && markSkipped()} />
-            <div className="flex justify-end gap-2">
-              <button className="btn" onClick={() => setSkipping(null)}>Cancel</button>
-              <button className="btn btn-primary" onClick={markSkipped}>Log skip</button>
-            </div>
-          </div>
-        </div>
+            <label className="field-wrap"><span className="field-label">Or in your own words</span>
+              <input className="field" autoComplete="off" enterKeyHint="done" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+            <SheetActions submit="Skip signal" />
+          </form>
+        </Sheet>
       )}
     </section>
   );

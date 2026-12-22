@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, ChevronDown, FileUp, Trash2, X } from "lucide-react";
+import { Camera, FileUp, Trash2, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { catLabel, curMonth, errorText, kindFor, localToday, monthLabel, monthShift } from "@/lib/categories";
 import { isImageFile, MAX_IMAGE_BYTES, recognizeImages } from "@/lib/ocr";
 import ImportRow, { type PreviewRow, type Row, shortDate } from "./ImportRow";
+import { Disclosure } from "./ui";
 
 interface Preview {
   rows: PreviewRow[];
@@ -234,10 +235,10 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
     <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="import-title"
-           className="bg-bg sm:bg-panel w-full sm:max-w-2xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl sm:border sm:border-edge
-                      flex flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+           className="bg-panel w-full sm:max-w-2xl h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge
+                      flex flex-col overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-2 border-b border-edge">
-          <h2 id="import-title" className="flex-1 text-head font-extrabold text-txt">Import transactions</h2>
+          <h2 id="import-title" className="flex-1 text-title font-bold text-txt">Import transactions</h2>
           <button ref={closeRef} onClick={onClose} aria-label="Close"
                   className="h-10 w-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2
                              focus-visible:outline-2 focus-visible:outline-up">
@@ -254,11 +255,11 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="btn btn-primary !min-h-10 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
+              <label className="btn btn-primary cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
                 <Camera size={14} />Screenshots
                 <input type="file" accept="image/*" multiple className="sr-only" onChange={pickShots} />
               </label>
-              <label className="btn !min-h-10 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
+              <label className="btn cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-up">
                 <FileUp size={14} />Statement
                 <input type="file" accept=".csv,.ofx,.qfx,.pdf,.txt,text/csv,application/pdf,text/plain" className="sr-only" onChange={pickFile} />
               </label>
@@ -340,7 +341,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
               ))}
               {rows.length > shown && (
                 <li className="p-3">
-                  <button className="btn w-full !min-h-10" onClick={() => setShown(shown + PAGE)}>
+                  <button className="btn w-full" onClick={() => setShown(shown + PAGE)}>
                     Show {Math.min(PAGE, rows.length - shown)} more ({rows.length - shown} left)
                   </button>
                 </li>
@@ -353,7 +354,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
                                focus-visible:outline-2 focus-visible:outline-up"
                     aria-expanded={rulesOpen} onClick={() => setRulesOpen(!rulesOpen)}>
               <span className="flex-1">Your category rules <span className="text-faint font-normal tabular-nums">({rules.length})</span></span>
-              <ChevronDown size={16} className={`text-faint transition-transform ${rulesOpen ? "" : "-rotate-90"}`} />
+              <Disclosure open={rulesOpen} />
             </button>
             {rulesOpen && (
               <div className="px-4 pb-3">
@@ -380,9 +381,8 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
           </div>
         </div>
 
-        <div className="flex gap-2 p-3 border-t border-edge bg-bg sm:bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button className="btn !min-h-11 flex-1 sm:flex-none sm:px-6" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary !min-h-11 flex-[2] disabled:opacity-50" disabled={!selected.length || saving || busy || ocrPct !== null}
+        {rows.length > 0 && <div className="px-4 pt-3 border-t border-edge pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button className="btn btn-primary btn-lg w-full" disabled={!selected.length || saving || busy || ocrPct !== null}
                   onClick={commit}>
             {saving ? "Importing…" : !selected.length ? "Import" : (
               <span className="truncate">
@@ -391,7 +391,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
               </span>
             )}
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

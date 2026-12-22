@@ -113,7 +113,7 @@ def build(holdings: list[dict], goals: list[dict]) -> dict:
     if behind:
         g = behind[0]
         items.append({"prio": 35, "icon": "flag", "tone": "amber",
-                      "text": f"“{g['name']}” is behind pace ({g['pct']:.0f}% there)", "go": {"tab": "wealth", "anchor": "sec-goals"}})
+                      "text": f"“{g['name']}” is behind pace ({int(g['pct'])}% there)", "go": {"tab": "wealth", "anchor": "sec-goals"}})
 
     # 7) a starred ticker moving a lot
     for s in extras.starred():

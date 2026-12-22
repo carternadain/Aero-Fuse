@@ -82,7 +82,7 @@ export default function HoldingsImport({ rows, onPending, onSaving, onDone }: {
             <span className="flex-1 basis-52 text-body text-txt leading-snug">Ask Claude for your Robinhood holdings
               <span className="block text-note text-dim">Copies the request and opens a chat. Paste it there and send.</span>
             </span>
-            <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" onClick={copyRequest} className="btn !min-h-10 max-sm:w-full">
+            <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" onClick={copyRequest} className="btn max-sm:w-full">
               Copy and open Claude<ArrowUpRight size={14} aria-hidden />
             </a>
           </li>
@@ -90,7 +90,7 @@ export default function HoldingsImport({ rows, onPending, onSaving, onDone }: {
             <span className="flex-1 basis-52 text-body text-txt leading-snug">Bring the answer back
               <span className="block text-note text-dim">Copy Claude&apos;s list, then paste it here to see what changed.</span>
             </span>
-            <button type="button" onClick={paste} className="btn !min-h-10 max-sm:w-full"><ClipboardPaste size={14} aria-hidden />Paste the list</button>
+            <button type="button" onClick={paste} className="btn max-sm:w-full"><ClipboardPaste size={14} aria-hidden />Paste the list</button>
           </li>
         </ol>
         {err && <p role="alert" className="text-body text-down px-1">{err}</p>}
@@ -171,7 +171,7 @@ export default function HoldingsImport({ rows, onPending, onSaving, onDone }: {
             : count ? [todo.length && `${todo.length} to save`, removing.length && `${removing.length} to remove`].filter(Boolean).join(", ")
             : list.rows.length ? "Everything already matches." : "Nothing saves until you tap Save."}
         </p>
-        <button type="button" className="btn btn-primary !min-h-11 !px-5 !text-head disabled:opacity-40" disabled={saving || !count || needsName} onClick={save}>
+        <button type="button" className="btn btn-primary btn-lg" disabled={saving || !count || needsName} onClick={save}>
           {saving && <Loader2 size={15} className="animate-spin" aria-hidden />}Save
         </button>
       </div>

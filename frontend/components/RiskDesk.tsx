@@ -131,11 +131,11 @@ export default function RiskDesk({ trades }: { trades: Trade[] }) {
           </div>
           {monitor.limitHit ? (
             <div className="flex items-center gap-2 rounded-lg border border-down/50 bg-down/10 px-2.5 py-2 text-down text-note font-bold">
-              <ShieldAlert size={14} /> Daily loss limit hit ({s.dailyLossPct}%). Stop trading for today.
+              <ShieldAlert size={14} /> You hit your {s.dailyLossPct}% daily limit. Stop trading for today.
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-lg border border-up/30 bg-up/5 px-2.5 py-2 text-up text-note font-semibold">
-              <ShieldCheck size={14} /> Within limits ({Math.abs(s.dailyLossPct + monitor.realizedToday).toFixed(1)}% buffer left)
+              <ShieldCheck size={14} /> You can lose {Math.abs(s.dailyLossPct + monitor.realizedToday).toFixed(1)}% more today before your limit
             </div>
           )}
           <label className="flex items-center justify-between text-body text-dim">

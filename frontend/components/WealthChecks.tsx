@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
 import type { RiskReport } from "./RiskRating";
+import { haptic, navigate } from "@/lib/bus";
+import { Empty, Sheet, SheetActions } from "./ui";
 
 // IRS limits for 2026 (IR-2025-111, Nov 13 2025). Update each November.
 const LIMIT_YEAR = 2026;
@@ -20,10 +22,10 @@ interface Contribution {
 }
 interface Holding { kind: string; symbol: string; display: string; value: number | null; label: string }
 
-function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Card({ icon, title, action, children }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="panel">
-      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3></div>
+      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3>{action}</div>
       <div className="p-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -49,6 +51,7 @@ export default function WealthChecks() {
   const [holdings, setHoldings] = useState<Holding[]>([]);
   const [spend, setSpend] = useState<number | null>(null);
   const [spendDraft, setSpendDraft] = useState("");
+  const [editSpend, setEditSpend] = useState(false);
   const age = useAge();
 
   const load = () => {
@@ -68,6 +71,8 @@ export default function WealthChecks() {
   const saveSpend = async () => {
     const v = parseFloat(spendDraft.replace(/[$,]/g, ""));
     await api.put("/api/settings", { monthly_expenses: isNaN(v) ? null : v });
+    setEditSpend(false);
+    haptic();
     load();
   };
 
@@ -97,10 +102,10 @@ export default function WealthChecks() {
     .sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
       <Card icon={<Gift size={14} />} title="Employer match">
         {k401s.length === 0 ? (
-          <p className="text-note text-dim">Mark a Savings plan entry as a 401(k) to check your employer match.</p>
+          <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>Add your 401(k) to the Savings plan to see if you get the full employer match.</Empty>
         ) : (
           <>
             <ul className="space-y-2">
@@ -164,19 +169,7 @@ export default function WealthChecks() {
         <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
-      <Card icon={<LifeBuoy size={14} />} title="Emergency fund">
-        <div className="flex items-end gap-2 flex-wrap max-sm:flex-nowrap">
-          <label className="field-wrap max-sm:flex-1">
-            <span className="field-label">What you spend in a month</span>
-            <span className="relative block">
-              <span className="absolute left-2 top-1/2 -translate-y-1/2 text-faint text-head">$</span>
-              <input className="field !w-32 max-sm:!w-full !pl-5 !py-1 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
-                     value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)}
-                     onKeyDown={(e) => { if (e.key === "Enter") saveSpend(); }} />
-            </span>
-          </label>
-          <button className="btn min-h-10" onClick={saveSpend}>Save</button>
-        </div>
+      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
         {months != null ? (
           <>
             <div className="flex items-baseline gap-2">
@@ -197,13 +190,13 @@ export default function WealthChecks() {
             </p>
           </>
         ) : (
-          <p className="text-note text-dim">Enter a rough monthly spend to see how many months your cash covers. It also sharpens the risk rating.</p>
+          <Empty action={{ label: "Set monthly spending", onClick: () => setEditSpend(true) }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
         )}
       </Card>
 
       <Card icon={<CalendarX2 size={14} />} title="Option expirations">
         {options.length === 0 ? (
-          <p className="text-note text-dim">No options yet. Add one in Accounts.</p>
+          <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Options you hold show up here with the days they have left.</Empty>
         ) : (
           <>
             <ul className="divide-y divide-edge">
@@ -230,6 +223,19 @@ export default function WealthChecks() {
           </>
         )}
       </Card>
+
+      {editSpend && (
+        <Sheet title="What you spend in a month" onClose={() => setEditSpend(false)}>
+          <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); saveSpend(); }}>
+            <label className="field-wrap"><span className="field-label">Monthly spending ($)</span>
+              <input autoFocus className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
+                     value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)} />
+            </label>
+            <p className="text-note text-dim leading-snug">A rough number is fine. Your risk rating uses it too.</p>
+            <SheetActions submit="Save" />
+          </form>
+        </Sheet>
+      )}
     </div>
   );
 }

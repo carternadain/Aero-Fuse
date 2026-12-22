@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bitcoin, RefreshCw } from "lucide-react";
+import { Bitcoin } from "lucide-react";
 import type { CryptoCoin } from "@/lib/types";
 import { api, fmtPct, fmtPrice } from "@/lib/api";
 import ScoreMeter, { bandColor } from "./ScoreMeter";
@@ -9,6 +9,7 @@ import Sparkline from "./Sparkline";
 import { openTicker } from "@/lib/bus";
 import StarButton from "./StarButton";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, RefreshButton } from "./ui";
 
 function pct(n: number | null | undefined) {
   if (n == null) return <span className="text-faint">—</span>;
@@ -47,17 +48,15 @@ export default function CryptoScreener() {
       <div className="panel-head">
         <span className="panel-title">
           <Bitcoin size={14} /> Coins
-          <span className="panel-sub hidden sm:inline text-caption text-faint font-medium ml-1">higher score = cheaper than its own past year</span>
+          <span className="panel-sub hidden sm:inline text-note text-dim font-normal ml-1">A higher score is cheaper than its own past year</span>
         </span>
-        <button className="btn !min-h-10 !min-w-10 !px-2" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh coins">
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-        </button>
+        <RefreshButton what="coins" busy={loading} onClick={load} />
       </div>
 
       {/* Phones: one roomy row per coin. A six-column table doesn't fit a phone. */}
       <ul className="sm:hidden divide-y divide-edge">
         {coins.length === 0 && (loading ? <SkeletonRows rows={5} className="h-14" />
-          : <li className="p-4 text-body text-dim">Couldn&apos;t load coin prices. Try again in a minute.</li>)}
+          : <li><Empty retry={load}>Couldn&apos;t load coin prices.</Empty></li>)}
         {coins.map((c) => (
           <li key={c.id} className="flex items-center">
             <button onClick={() => openTicker({ symbol: c.symbol.toUpperCase(), kind: "crypto", cgId: c.id })}
@@ -70,7 +69,7 @@ export default function CryptoScreener() {
               )}
               <span className="flex-1 min-w-0">
                 <span className="block text-head font-semibold text-txt truncate">{c.name}</span>
-                <span className="block text-note text-dim truncate">{c.score?.label?.replace("Extremely", "Very") ?? c.symbol}</span>
+                <span className="block text-note text-dim truncate">{c.score?.label ?? c.symbol}</span>
               </span>
               <Sparkline data={c.sparkline} width={56} height={28} />
               <span className="shrink-0 w-[76px] text-right tabular-nums">
@@ -101,7 +100,7 @@ export default function CryptoScreener() {
               <tr>
                 <td colSpan={8}>
                   {loading ? <SkeletonRows rows={5} className="h-14" />
-                    : <p className="px-3 py-6 text-center text-body text-dim">Couldn&apos;t load coin prices. Try again in a minute.</p>}
+                    : <Empty retry={load}>Couldn&apos;t load coin prices.</Empty>}
                 </td>
               </tr>
             )}

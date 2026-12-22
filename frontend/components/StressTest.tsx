@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Zap } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
+import { Empty } from "./ui";
 import { BUCKET_COLORS, type RiskReport } from "./RiskRating";
 
 type Bucket = "cash" | "retirement" | "broad" | "stocks" | "crypto_major" | "crypto_alt" | "options" | "leveraged" | "other";
@@ -101,7 +102,7 @@ export default function StressTest() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title"><Zap size={14} />Crash test</span>
-        <span className="flex items-center gap-1 text-caption text-faint">Replay a crash on what you own today
+        <span className="flex items-center gap-2 text-note text-dim">Replay a crash on what you own today
           <InfoTip topic="the stress test" title="How the stress test works">
             <p>Approximate peak-to-bottom drops from each event, applied to your current mix. Real losses depend on exactly what you hold and when you sell. Selling at the bottom is how paper losses become real ones.</p>
             <p>Options move about 3× the market and leveraged ETFs about 2.5×. Altcoins fall harder than BTC.</p>
@@ -109,19 +110,17 @@ export default function StressTest() {
         </span>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 px-3 py-2.5 border-b border-edge">
+      <div className="flex flex-wrap gap-1.5 px-4 py-3 border-b border-edge">
         {[...SCENARIOS.map((s) => ({ key: s.key, name: s.name })), { key: "custom", name: "Custom" }].map((s) => (
           <button key={s.key} onClick={() => setPick(s.key)}
-                  className={`px-2.5 py-1 rounded-md border text-caption font-semibold transition-colors ${
-                    pick === s.key ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"
-                  }`}>
+                  aria-pressed={pick === s.key} className="chip">
             {s.name}
           </button>
         ))}
       </div>
 
       {!risk || risk.buckets.length === 0 ? (
-        <p className="p-4 text-note text-dim">Add holdings or accounts to run a stress test.</p>
+        <Empty>Add holdings or accounts to run a crash test.</Empty>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4">
           <div className="space-y-3">
@@ -182,16 +181,16 @@ export default function StressTest() {
           </div>
 
           <div>
-            <div className="text-caption font-semibold text-dim mb-2">What each part would do</div>
-            <div className="space-y-2">
+            <div className="text-note font-semibold text-dim mb-3">What each part would do</div>
+            <div className="space-y-3">
               {result.rows.map((r) => (
                 <div key={r.key}>
-                  <div className="flex justify-between text-caption mb-0.5">
+                  <div className="flex justify-between text-note mb-1">
                     <span className="text-dim">{r.label}</span>
                     <span className="tabular-nums">
-                      <span className="text-faint">{fmtUsd(r.value)} → </span>
+                      <span className="text-dim max-sm:sr-only">{fmtUsd(r.value)} to </span>
                       <span className="text-txt font-bold">{fmtUsd(r.after)}</span>
-                      <span className="text-down ml-1.5">{r.drop ? `−${r.drop}%` : "±0"}</span>
+                      <span className={`ml-1.5 ${r.drop ? "text-down" : "text-dim"}`}>{r.drop ? `−${r.drop}%` : "no change"}</span>
                     </span>
                   </div>
                   <div className="relative h-2 rounded-full bg-edge overflow-hidden">

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LineChart, RefreshCw } from "lucide-react";
+import { LineChart } from "lucide-react";
 import type { StockScore } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
 import TickerEditor from "./TickerEditor";
 import ScoreHistoryChart from "./ScoreHistoryChart";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, RefreshButton } from "./ui";
 
 export default function StockScreener() {
   const [stocks, setStocks] = useState<StockScore[]>([]);
@@ -42,12 +43,10 @@ export default function StockScreener() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <LineChart size={14} /> Tech Stock Screener
-          <span className="panel-sub text-caption text-faint font-medium ml-1">long-term buy / overbought</span>
+          <LineChart size={14} /> Tech screener
+          <span className="panel-sub text-note text-dim font-normal ml-1">Long-term score for each stock</span>
         </span>
-        <button className="btn !py-1.5 !px-2" onClick={loadScores} disabled={loading} title="Refresh">
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-        </button>
+        <RefreshButton what="stocks" busy={loading} onClick={loadScores} />
       </div>
 
       <div className="px-3 py-2 border-b border-edge">
@@ -58,7 +57,7 @@ export default function StockScreener() {
         {stocks.length === 0 && (
           <div className="col-span-full">
             {loading ? <SkeletonRows className="h-20" />
-              : <p className="px-1 py-6 text-center text-body text-dim">Couldn&apos;t load stock prices. Try again in a minute.</p>}
+              : <Empty retry={loadScores}>Couldn&apos;t load stock prices.</Empty>}
           </div>
         )}
         {stocks.map((s) => (

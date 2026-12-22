@@ -280,11 +280,11 @@ export function RangeTabs({ value, onChange, ranges = ASSET_RANGES }: {
     <div className="flex justify-between sm:justify-start sm:gap-1">
       {ranges.map((r) => (
         <button key={r} aria-pressed={value === r} onClick={() => onChange(r)}
-                className={`px-3 py-1.5 rounded-full text-caption font-bold transition-colors flex items-center gap-1 ${
+                className={`min-h-8 px-3 rounded-full text-note font-semibold transition-colors flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-cyan ${
                   value === r ? "text-up" : "text-dim hover:text-txt"
                 }`}>
           {r === "LIVE" && <span className={`w-1.5 h-1.5 rounded-full bg-down ${value === r ? "live-dot" : ""}`} />}
-          {r}
+          {r === "LIVE" ? "Live" : r === "ALL" ? "All" : r}
         </button>
       ))}
       <Glide className="rounded-full bg-up/15" />

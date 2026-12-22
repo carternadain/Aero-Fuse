@@ -67,7 +67,7 @@ export default function AccountCards() {
               <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full opacity-15" style={{ background: SECTION_COLOR[c.section] }} />
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full" style={{ background: SECTION_COLOR[c.section] }} />
-                <span className="text-caption font-semibold text-faint">{SECTION_LABEL[c.section]}</span>
+                <span className="text-note font-semibold text-dim">{SECTION_LABEL[c.section]}</span>
               </div>
               <div className="text-body font-bold text-txt truncate mt-1">{c.name}</div>
               <div className="text-[22px] font-extrabold text-txt tabular-nums leading-tight mt-0.5">{fmtCents(c.total)}</div>

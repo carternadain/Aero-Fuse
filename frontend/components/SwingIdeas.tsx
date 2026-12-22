@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Lightbulb, RefreshCw } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import type { SwingIdea } from "@/lib/types";
 import { api, fmtPct } from "@/lib/api";
-import { haptic, openTicker } from "@/lib/bus";
+import { openTicker } from "@/lib/bus";
 import { useStars } from "@/lib/stars";
 import StarButton from "./StarButton";
 import Skeleton from "./Skeleton";
+import { Empty, MoreButton, RefreshButton, Seg } from "./ui";
 
 type SortKey = "score" | "chg_1m" | "off_high";
 
@@ -62,7 +63,7 @@ function Row({ s, col }: { s: SwingIdea; col: SortKey }) {
 
 /**
  * Buy ideas from ~115 optionable names. Shows the top few you haven't starred yet;
- * "See all" opens the full list with sector filters and sorting.
+ * "Show all" opens the full list with sector filters and sorting.
  */
 export default function SwingIdeas() {
   const [stocks, setStocks] = useState<SwingIdea[] | null>(null);
@@ -107,20 +108,11 @@ export default function SwingIdeas() {
     <section className="panel overflow-hidden">
       <div className="panel-head">
         <span className="panel-title"><Lightbulb size={14} />{all ? "All ideas" : "Top ideas"}</span>
-        {!all && <span className="text-caption text-faint">1-month move · score</span>}
+        {!all && <span className="text-note text-dim">1-month move and score</span>}
         {all && (
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="Sort by" className="flex rounded-lg border border-edge2 text-caption">
-              {SORTS.map((s) => (
-                <button key={s.key} onClick={() => setSort(s.key)} aria-pressed={sort === s.key}
-                        className={`px-2.5 min-h-10 font-bold transition-colors ${sort === s.key ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            <button className="icon-btn" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh ideas">
-              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-            </button>
+            <Seg compact label="Sort by" value={sort} onChange={setSort} options={SORTS.map((x) => [x.key, x.label] as const)} />
+            <RefreshButton what="ideas" busy={loading} onClick={load} />
           </div>
         )}
       </div>
@@ -128,10 +120,7 @@ export default function SwingIdeas() {
       {all && (
         <div data-noswipe className="flex gap-1.5 px-3 py-2 border-b border-edge overflow-x-auto">
           {["All", ...sectors].map((s) => (
-            <button key={s} onClick={() => setSector(s)} aria-pressed={sector === s}
-                    className={`shrink-0 px-3.5 min-h-10 rounded-full border text-note font-semibold transition-colors ${
-                      sector === s ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"
-                    }`}>
+            <button key={s} onClick={() => setSector(s)} aria-pressed={sector === s} className="chip">
               {s}
             </button>
           ))}
@@ -142,22 +131,13 @@ export default function SwingIdeas() {
         {!stocks ? (
           <div className="p-3 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11" />)}</div>
         ) : list.length === 0 ? (
-          <p className="px-4 py-6 text-center text-dim text-body">
-            {loading ? "Scoring ideas…" : n ? "Nothing new right now. You've starred the best ones." : "No ideas yet. Pull down to refresh."}
-          </p>
+          <Empty>{loading ? "Scoring ideas…" : n ? "Nothing new right now. You've starred the best ones." : "No ideas yet. Pull down to refresh."}</Empty>
         ) : (
           list.map((s) => <Row key={s.symbol} s={s} col={all ? sort : "chg_1m"} />)
         )}
       </div>
 
-      {n > TOP && (
-        <button onClick={() => { haptic(); setAll(!all); }} aria-expanded={all}
-                className="w-full min-h-11 flex items-center justify-center gap-1 border-t border-edge text-body font-semibold text-up
-                           hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-          {all ? "Show top ideas" : `See all ${n}`}
-          <ChevronDown size={15} className={`transition-transform ${all ? "rotate-180" : ""}`} />
-        </button>
-      )}
+      {n > TOP && <MoreButton open={all} more={`Show all ${n}`} less="Show top ideas" onClick={() => setAll(!all)} />}
     </section>
   );
 }

@@ -2,10 +2,10 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, RefreshCw } from "lucide-react";
+import { Flame } from "lucide-react";
 import { api, fmtPct } from "@/lib/api";
 import Skeleton from "./Skeleton";
-import Glide from "./Glide";
+import { RefreshButton, Seg } from "./ui";
 
 interface Liq {
   range: string; source: string; fallback?: boolean; step: number; error?: string;
@@ -201,7 +201,7 @@ export default function LiqHeatmap() {
       <div className="panel-head flex-wrap gap-2">
         <span className="panel-title">
           <Flame size={14} /> BTC liquidation heatmap
-          <span className="panel-sub text-caption text-faint font-medium ml-1 inline-flex items-center gap-1">where leveraged positions get wiped
+          <span className="panel-sub text-note text-dim font-normal ml-1 inline-flex items-center gap-1">Where borrowed bets get wiped out
           <InfoTip topic="the liquidation heatmap" title="How this is estimated">
             <p>{d ? `Estimated from ${d.source} open interest, candles and taker buy/sell volume` : "Estimated from open interest, candles and taker buy/sell volume"}: new positions are spread over 5–100× leverage and removed once price trades through their liquidation price. Like every public heatmap it&apos;s a model of one exchange, not actual orders.</p>
             {d && <p>Updated {new Date(d.updated * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</p>}
@@ -209,16 +209,8 @@ export default function LiqHeatmap() {
           </span>
         </span>
         <div className="flex items-center gap-2">
-          <div className="seg flex rounded-lg border border-edge2 text-caption">
-            {RANGES.map(([k, l]) => (
-              <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}
-                      className={`px-3 py-1.5 font-bold ${range === k ? "text-up" : "text-dim hover:text-txt"}`}>{l}</button>
-            ))}
-            <Glide />
-          </div>
-          <button className="btn !py-1.5 !px-2" onClick={() => load(range)} disabled={loading} title="Refresh">
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          </button>
+          <Seg compact label="Time range" value={range} onChange={setRange} options={RANGES} />
+          <RefreshButton what="the heatmap" busy={loading} onClick={() => load(range)} />
         </div>
       </div>
 
@@ -265,7 +257,7 @@ export default function LiqHeatmap() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 p-4 border-t border-edge">
           {([["Biggest above (shorts)", d.above, "text-down"], ["Biggest below (longs)", d.below, "text-up"]] as const).map(([title, rows, tone]) => (
             <div key={title}>
-              <div className="text-caption font-semibold text-faint mb-1">{title}</div>
+              <div className="text-note font-semibold text-dim mb-1">{title}</div>
               {rows.map((c) => (
                 <div key={c.price} className="flex justify-between text-note py-0.5 tabular-nums">
                   <span className="font-bold text-txt">{px(c.price)}</span>

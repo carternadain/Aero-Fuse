@@ -4,15 +4,15 @@
 // sell and let the math happen, or import a list from Claude or a brokerage. Nothing saves until "Save".
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Minus, Pencil, Plus, Sparkles, X } from "lucide-react";
+import { Loader2, Minus, Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { accountsChanged, haptic, on, toast } from "@/lib/bus";
 import { refreshLive } from "@/lib/live";
 import { CRYPTO, costAfterBuy } from "@/lib/holdingsPaste";
 import { askConfirm } from "./DialogHost";
 import { fmtUsd } from "./NetWorth";
-import Glide from "./Glide";
 import HoldingsImport from "./HoldingsImport";
+import { Seg } from "./ui";
 
 interface Holding {
   id: number; symbol: string; kind: "crypto" | "stock" | "option"; display: string; multiplier: number;
@@ -130,24 +130,16 @@ export default function HoldingsEditor() {
     <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="hold-title"
-           className="w-full sm:max-w-2xl h-[92dvh] sm:h-[min(760px,86dvh)] flex flex-col bg-panel border border-edge2 rounded-t-3xl sm:rounded-3xl shadow-[0_18px_50px_var(--color-shade-float)] overflow-hidden">
+           className="w-full sm:max-w-2xl h-[92dvh] sm:h-[min(760px,86dvh)] flex flex-col bg-panel border border-edge2 rounded-t-2xl sm:rounded-2xl shadow-[0_18px_50px_var(--color-shade-float)] overflow-hidden">
         <div className="flex items-center gap-2 pl-4 pr-1.5 min-h-14 border-b border-edge">
-          <h2 id="hold-title" className="flex-1 font-display text-title text-txt">Update holdings</h2>
+          <h2 id="hold-title" className="flex-1 text-title font-bold text-txt">Update holdings</h2>
           <button ref={closeBtn} type="button" onClick={close} aria-label="Close"
                   className="w-10 h-10 grid place-items-center rounded-full text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan">
             <X size={18} aria-hidden />
           </button>
         </div>
 
-        <div role="tablist" aria-label="How to update" className="seg flex gap-1 p-1 m-3 mb-0 rounded-xl border border-edge bg-bg/50 w-fit">
-          {([["edit", "Edit each one", Pencil], ["paste", "Import", Sparkles]] as const).map(([id, name, Icon]) => (
-            <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setErr(null); setPasteCount(0); }}
-                    className={`flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-body font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${tab === id ? "text-up" : "text-dim hover:text-txt"}`}>
-              <Icon size={14} aria-hidden />{name}
-            </button>
-          ))}
-          <Glide className="rounded-lg bg-panel2 shadow-sm" />
-        </div>
+        <Seg className="m-4 mb-0" label="How to update" value={tab} onChange={(id) => { setTab(id); setErr(null); setPasteCount(0); }} options={[["edit", "Edit each one"], ["paste", "Import"]]} />
 
         {tab === "paste" && rows != null && (
           <HoldingsImport rows={rows} onPending={setPasteCount} onSaving={setSaving}
@@ -188,10 +180,10 @@ export default function HoldingsEditor() {
                           </label>
                           <button type="button" aria-label={`Log a buy of ${h.display}`} aria-expanded={t?.side === "buy"}
                                   onClick={() => setTrade(t?.side === "buy" ? null : { id: h.id, side: "buy", shares: "", price: h.price != null ? trim(h.price, 4) : "" })}
-                                  className="btn !w-10 !h-10 !p-0 shrink-0"><Plus size={16} aria-hidden /></button>
+                                  className="btn btn-icon shrink-0"><Plus size={16} aria-hidden /></button>
                           <button type="button" aria-label={`Log a sale of ${h.display}`} aria-expanded={t?.side === "sell"}
                                   onClick={() => setTrade(t?.side === "sell" ? null : { id: h.id, side: "sell", shares: "", price: "" })}
-                                  className="btn !w-10 !h-10 !p-0 shrink-0"><Minus size={16} aria-hidden /></button>
+                                  className="btn btn-icon shrink-0"><Minus size={16} aria-hidden /></button>
                         </div>
                         {t && (
                           <form className="flex items-end gap-2 rounded-xl bg-bg/60 border border-edge p-2.5"
@@ -208,7 +200,7 @@ export default function HoldingsEditor() {
                                        onChange={(e) => setTrade({ ...t, price: e.target.value })} />
                               </label>
                             )}
-                            <button type="submit" className="btn btn-primary !min-h-10 shrink-0" disabled={!(toNum(t.shares) > 0)}>Apply</button>
+                            <button type="submit" className="btn btn-primary shrink-0" disabled={!(toNum(t.shares) > 0)}>Apply</button>
                           </form>
                         )}
                       </li>
@@ -219,7 +211,7 @@ export default function HoldingsEditor() {
             )))}
 
           {tab === "edit" && rows != null && (add == null
-            ? <button type="button" className="btn w-full !min-h-11 !text-body" onClick={() => setAdd({ symbol: "", qty: "", cost: "" })}><Plus size={15} aria-hidden />Add a holding</button>
+            ? <button type="button" className="btn w-full btn-lg !text-body" onClick={() => setAdd({ symbol: "", qty: "", cost: "" })}><Plus size={15} aria-hidden />Add a holding</button>
             : (
               <form aria-label="Add a holding" className="rounded-2xl border border-edge2 bg-bg/60 p-3 space-y-2.5" onSubmit={(e) => { e.preventDefault(); addOne(); }}>
                 <div className="flex items-end gap-2">
@@ -244,8 +236,8 @@ export default function HoldingsEditor() {
                 </label>
                 {addHeld && <p className="text-note text-warn">You already hold {addSym}. Change its amount above instead.</p>}
                 <div className="flex justify-end gap-2">
-                  <button type="button" className="btn !min-h-10" onClick={() => setAdd(null)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary !min-h-10" disabled={!addOk || adding}>
+                  <button type="button" className="btn" onClick={() => setAdd(null)}>Cancel</button>
+                  <button type="submit" className="btn btn-primary" disabled={!addOk || adding}>
                     {adding && <Loader2 size={14} className="animate-spin" aria-hidden />}Add
                   </button>
                 </div>
@@ -253,14 +245,14 @@ export default function HoldingsEditor() {
             ))}
         </div>
 
-        <div className="border-t border-edge p-3 pb-[max(12px,env(safe-area-inset-bottom))] flex items-center gap-3">
-          <p className="flex-1 text-note text-dim" aria-live="polite">
-            {invalid ? "Fix the highlighted amount first." : changes.length ? `${changes.length} change${changes.length === 1 ? "" : "s"} ready` : "Change an amount, or tap + or − to log a trade."}
+        <div className="border-t border-edge px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] space-y-2">
+          <p className="text-note text-dim" aria-live="polite">
+            {invalid ? "Fix the highlighted amount first." : changes.length ? "Nothing is saved until you tap Save." : "Change an amount, or tap + or − to log a trade."}
           </p>
-          <button type="button" className="btn btn-primary !min-h-11 !px-5 !text-head disabled:opacity-40"
+          <button type="button" className="btn btn-primary btn-lg w-full"
                   disabled={saving || !changes.length || invalid}
                   onClick={save}>
-            {saving && <Loader2 size={15} className="animate-spin" aria-hidden />}Save
+            {saving && <Loader2 size={15} className="animate-spin" aria-hidden />}{changes.length ? `Save ${changes.length} change${changes.length === 1 ? "" : "s"}` : "Save changes"}
           </button>
         </div>
         </>}

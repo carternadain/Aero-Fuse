@@ -7,6 +7,7 @@ import { haptic, toast } from "@/lib/bus";
 import { shareWeekCard } from "@/lib/shareCard";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import { Empty } from "./ui";
 
 interface Mover { symbol: string; display: string; pct: number; usd: number }
 interface Recap {
@@ -65,10 +66,7 @@ export default function WeekRecap() {
       </div>
       <div className="px-4 py-3">
         {!r && failed ? (
-          <div className="py-2">
-            <p className="text-body text-dim">Couldn&apos;t load your week.</p>
-            <button className="btn min-h-10 mt-2" onClick={load}>Try again</button>
-          </div>
+          <Empty retry={load}>Couldn&apos;t load your week.</Empty>
         ) : !r ? (
           <div className="space-y-3">
             <Skeleton className="h-9 w-40" />

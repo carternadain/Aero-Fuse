@@ -15,6 +15,7 @@
   --color-down: #f4a261;
   --color-warn: #e9b872;
   --color-on-up: #0b1626;
+  --color-knob: #fdfbf7; /* the dot in an on/off switch */
   --color-amber: #ffc24d;
   --color-cyan: #9ccfe6;
   /* Categorical series (spending pie, risk buckets). Not good/bad, just different. */
@@ -185,7 +186,7 @@ input, select, textarea {
   gap: 5px;
   border: 1px solid var(--color-edge2);
   border-radius: 10px;
-  min-height: 32px;
+  min-height: 36px;
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 600;
@@ -199,6 +200,14 @@ input, select, textarea {
   border-color: var(--color-up);
   color: var(--color-up);
 }
+/* Sizes and roles: .btn-lg ends a form, .btn-icon is square, danger fills only once you are asked to confirm */
+.btn-lg { min-height: 44px; font-size: 15px; }
+.btn-icon { min-width: 36px; padding: 6px; }
+.btn-danger, .btn-danger:hover { background: var(--color-down); border-color: var(--color-down); color: var(--color-bg); }
+.btn-quiet-danger, .btn-quiet-danger:hover { color: var(--color-down); }
+.btn-quiet-danger:hover { border-color: var(--color-down); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 2px; }
 .btn-primary {
   background: linear-gradient(180deg, color-mix(in srgb, var(--color-up) 90%, var(--color-txt)), var(--color-up));
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22),
@@ -212,6 +221,51 @@ input, select, textarea {
   color: var(--color-on-up);
 }
 
+/* A pill you tap to choose or fill something in. aria-pressed turns it on. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-edge2);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-dim);
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+.chip:hover { color: var(--color-txt); }
+.chip[aria-pressed="true"] {
+  color: var(--color-txt);
+  border-color: color-mix(in srgb, var(--color-up) 60%, transparent);
+  background: color-mix(in srgb, var(--color-up) 14%, transparent);
+}
+.chip:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 2px; }
+
+/* A tool opened inside a list row: the row already names it, so its own card, title and edge drop away */
+.tool-body > .panel { background: none; border: 0; border-radius: 0; box-shadow: none; }
+.tool-body > .panel > .panel-head { justify-content: flex-end; border-bottom: 0; padding-bottom: 0; }
+.tool-body > .panel > .panel-head .panel-title { display: none; }
+
+/* The heading of a group inside a list */
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--color-edge);
+  background: color-mix(in srgb, var(--color-panel2) 70%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-dim);
+}
+.panel-head + .list-head, .list-head:first-child { border-top: 0; }
+
 .icon-btn {
   display: inline-flex;
   align-items: center;
@@ -222,7 +276,7 @@ input, select, textarea {
   transition: color 0.15s;
 }
 .icon-btn:hover {
-  color: var(--color-down);
+  color: var(--color-txt);
 }
 
 
@@ -352,6 +406,9 @@ input, select, textarea {
 /* Label + field pair; labels stay visible after you start typing (unlike placeholders):
    <label className="field-wrap"><span className="field-label">Entry</span><input className="field" /></label> */
 .field-wrap { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.uppercase::placeholder { text-transform: none; }
+.sheet-form, .sheet-body { padding-inline: 16px; }
+.sheet-form > * + *, .sheet-body > * + * { margin-top: 16px; }
 .field-label { font-size: 12px; font-weight: 600; color: var(--color-dim); }
 
 /* Segmented control: the end buttons carry the rounding, so the group needn't clip
@@ -386,10 +443,12 @@ input, select, textarea {
   /* Header buttons sit edge to edge, so give them their full 40px box instead */
   .header-tools .icon-btn { width: 40px; height: 40px; margin: 0; }
   .btn { min-height: 40px; min-width: 40px; }
+  .btn-lg { min-height: 44px; }
   /* Panel titles: the description drops under the title instead of squeezing it onto two lines */
   .panel-title { flex-wrap: wrap; row-gap: 2px; }
   .panel-title:has(.panel-sub) { flex: 1 1 60%; min-width: 0; }
   .panel-sub { flex-basis: 100%; margin-left: 0 !important; padding-left: 31px; }
+  .chip { min-height: 40px; }
   .chip-tap { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
   /* Wrapping rows of chips: tall enough, and far enough apart that neighbours' hit areas don't overlap */
   .flex-wrap > button { min-height: 40px; min-width: 40px; }
@@ -868,3 +927,6 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 
 /* News tickers: a small chip to look at, a full-size target to tap (the ::after above) */
 .flex-wrap > .news-ticker { min-height: 26px; min-width: 0; }
+
+/* Mono on dark: "on" is nearly white, so the switch's dot turns dark */
+:root[data-palette="mono"]:not([data-theme="light"]) [aria-checked="true"] .bg-knob { background: var(--color-on-up); }

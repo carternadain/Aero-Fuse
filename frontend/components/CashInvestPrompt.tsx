@@ -10,7 +10,8 @@ import { haptic, toast } from "@/lib/bus";
 import { fmtQty, usePrivacy } from "@/lib/privacy";
 import { dayLabel } from "@/lib/categories";
 import { parseAmount } from "./AutoInvest";
-import { apiError, FieldError, money, Seg, Sheet, type CashPayload, type ToInvest } from "./cashShared";
+import { apiError, money, type CashPayload, type ToInvest } from "./cashShared";
+import { FieldError, Seg, Sheet, SheetActions } from "./ui";
 
 type AssetKind = "stock" | "crypto";
 interface IndexTicker { symbol: string; kind: AssetKind | "option"; name: string | null }
@@ -36,8 +37,9 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
   };
 
   return (
-    <section className="panel p-4" aria-label={`${entry.name} waiting to invest`}>
-      <div className="flex items-start gap-3">
+    <section className="panel p-4 @container" aria-label={`${entry.name} waiting to invest`}>
+      <div className="@2xl:flex items-center gap-4">
+      <div className="flex-1 flex items-start gap-3">
         <span className="shrink-0 size-9 rounded-[10px] flex items-center justify-center bg-up/15 text-up"><CircleDollarSign size={19} strokeWidth={2.2} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-head font-semibold text-txt leading-tight tabular-nums">{entry.name}: {money(entry.balance)} waiting</h2>
@@ -46,9 +48,10 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 mt-3.5 sm:max-w-sm">
-        <button className="btn btn-primary !min-h-11 !text-head" onClick={() => { haptic(); setSheet(true); }}>Yes, log it</button>
-        <button className="btn !min-h-11 !text-head" disabled={busy} onClick={snooze}>{busy ? "One moment…" : "Not yet"}</button>
+      <div className="grid grid-cols-2 gap-2 mt-3.5 sm:max-w-sm @2xl:mt-0 @2xl:w-72">
+        <button className="btn btn-primary btn-lg" onClick={() => { haptic(); setSheet(true); }}>Yes, log it</button>
+        <button className="btn btn-lg" disabled={busy} onClick={snooze}>{busy ? "One moment…" : "Not yet"}</button>
+      </div>
       </div>
       <FieldError msg={err} />
       {sheet && <LogSheet entry={entry} onClose={() => setSheet(false)} onDone={(p) => { setSheet(false); onDone(p); }} />}
@@ -116,7 +119,7 @@ function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => 
 
   return (
     <Sheet title="Log your buy" onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <p className="text-body text-dim leading-snug">What did you buy with the {money(entry.balance)} in {entry.name}?</p>
 
         <div className="space-y-2">
@@ -160,11 +163,7 @@ function LogSheet({ entry, onClose, onDone }: { entry: ToInvest; onClose: () => 
           </label>
         </div>
         {tried && <FieldError msg={errs.amount ?? errs.price} />}
-        <FieldError msg={err} />
-
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-head disabled:opacity-40">
-          {busy ? "Saving…" : "Add to my holdings"}
-        </button>
+        <SheetActions error={err} busy={busy} submit={"Add to my holdings"} />
       </form>
     </Sheet>
   );

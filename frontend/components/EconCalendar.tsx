@@ -34,7 +34,7 @@ export default function EconCalendar() {
       <div className="panel-head">
         <span className="panel-title">
           <CalendarDays size={14} /> Economy
-          <span className="panel-sub text-caption text-faint font-medium ml-1">reports that move the market</span>
+          <span className="panel-sub text-note text-dim font-normal ml-1">reports that move the market</span>
         </span>
       </div>
       <div className="divide-y divide-edge">

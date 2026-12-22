@@ -123,7 +123,7 @@ async function loadSummaries(): Promise<Summaries> {
   }
   if (goals?.goals) {
     const g = goals.goals;
-    out.goals = g.length ? `${g[0].name}: ${Math.round(g[0].pct)}%${g.length > 1 ? ` · ${g.length - 1} more` : ""}` : "Set a target, check free money";
+    out.goals = g.length ? `${g[0].name}: ${Math.floor(g[0].pct)}%${g.length > 1 ? ` · ${g.length - 1} more` : ""}` : "Set a target, check free money";
   }
   return out;
 }

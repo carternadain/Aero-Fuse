@@ -5,6 +5,7 @@ import { Layers, Plus, TriangleAlert } from "lucide-react";
 import type { Level } from "@/lib/types";
 import { api, fmtPrice, sentence } from "@/lib/api";
 import SwipeRow, { deferDelete } from "./SwipeRow";
+import { Empty, Sheet, SheetActions } from "./ui";
 
 const KIND_COLORS: Record<string, string> = {
   liquidity: "text-cyan",
@@ -24,11 +25,13 @@ export default function KeyLevels({
 }) {
   const [f, setF] = useState({ asset: "SOL", price: "", label: "", kind: "liquidity" });
   const [adding, setAdding] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]); // deleted, waiting out the Undo window
 
   const add = async () => {
     const price = parseFloat(f.price);
-    if (isNaN(price)) return;
+    if (!f.asset || isNaN(price)) { setErr("Enter an asset and a price."); return; }
+    setErr(null);
     await api.post("/api/levels", { ...f, price });
     setF({ ...f, price: "", label: "" });
     setAdding(false);
@@ -45,47 +48,18 @@ export default function KeyLevels({
     <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
         <span className="panel-title"><Layers size={14} />Key levels</span>
-        <button className="btn btn-primary !py-1" onClick={() => setAdding(!adding)}>
-          <Plus size={14} strokeWidth={2.6} />Add
-        </button>
+        <button className="btn btn-primary btn-icon" onClick={() => setAdding(true)} aria-label="Add a level"><Plus size={16} /></button>
       </div>
-
-      {adding && (
-        <div className="p-3 border-b border-edge space-y-2 bg-panel2">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="field-wrap"><span className="field-label">Asset</span>
-              <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => setF({ ...f, asset: e.target.value.toUpperCase() })} />
-            </label>
-            <label className="field-wrap"><span className="field-label">Price</span>
-              <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
-            </label>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className="field-wrap"><span className="field-label">Label</span>
-              <input className="field" autoComplete="off" enterKeyHint="go" placeholder="e.g. weekly high sweep" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} onKeyDown={(e) => e.key === "Enter" && add()} />
-            </label>
-            <label className="field-wrap"><span className="field-label">Kind</span>
-              <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-                <option value="liquidity">Liquidity</option>
-                <option value="support">Support</option>
-                <option value="resistance">Resistance</option>
-                <option value="fib">Fib</option>
-              </select>
-            </label>
-          </div>
-          <button className="btn btn-primary w-full" onClick={add}>Save level</button>
-        </div>
-      )}
 
       <div className="overflow-y-auto">
         {shownLevels.length === 0 && (
-          <p className="px-4 py-8 text-center text-body text-dim">Save prices you want to watch, like last week&apos;s high.</p>
+          <Empty action={{ label: "Add a level", onClick: () => setAdding(true) }}>Save prices you want to watch, like last week&apos;s high.</Empty>
         )}
         {Object.entries(grouped).map(([asset, ls]) => {
           const live = prices[asset];
           return (
-            <div key={asset} className="border-b border-edge last:border-b-0 pb-1">
-              <div className="px-4 pt-3 pb-1 text-note font-semibold text-txt flex justify-between">
+            <div key={asset}>
+              <div className="list-head">
                 <span>{asset}</span>
                 {live && <span className="font-normal text-dim tabular-nums">now ${fmtPrice(live)}</span>}
               </div>
@@ -94,7 +68,7 @@ export default function KeyLevels({
                 const near = proximity !== null && proximity < 0.015; // within 1.5%
                 return (
                   <SwipeRow key={l.id} label="Delete level"
-                            className={`flex items-center gap-3 pl-4 pr-4 [@media(hover:hover)]:pr-1 min-h-11 text-body ${near ? "!bg-amber/10" : ""}`}
+                            className={`flex items-center gap-3 pl-4 pr-4 min-h-11 text-body ${near ? "!bg-amber/10" : ""}`}
                             onDelete={() => {
                               const id = String(l.id);
                               deferDelete({
@@ -117,6 +91,34 @@ export default function KeyLevels({
           );
         })}
       </div>
+      {adding && (
+        <Sheet title="Add a level" onClose={() => setAdding(false)}>
+          <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="field-wrap"><span className="field-label">Asset</span>
+              <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => setF({ ...f, asset: e.target.value.toUpperCase() })} />
+            </label>
+            <label className="field-wrap"><span className="field-label">Price</span>
+              <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="field-wrap"><span className="field-label">Label</span>
+              <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Weekly high" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
+            </label>
+            <label className="field-wrap"><span className="field-label">Kind</span>
+              <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+                <option value="liquidity">Liquidity</option>
+                <option value="support">Support</option>
+                <option value="resistance">Resistance</option>
+                <option value="fib">Fib</option>
+              </select>
+            </label>
+          </div>
+          <SheetActions error={err} submit="Add level" />
+          </form>
+        </Sheet>
+      )}
     </section>
   );
 }

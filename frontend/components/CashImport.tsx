@@ -7,7 +7,8 @@ import { useRef, useState } from "react";
 import { Check, FileUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
-import { apiError, FieldError, Sheet, type CashPayload } from "./cashShared";
+import { apiError, type CashPayload } from "./cashShared";
+import { FieldError, Sheet } from "./ui";
 
 type Status = "new" | "exists" | "update";
 interface Row { key: string; section: string; label: string; detail: string; status: Status }
@@ -83,7 +84,7 @@ export default function CashImport({ onClose, onDone }: { onClose: () => void; o
             <span className="shrink-0 size-9 rounded-full flex items-center justify-center bg-up/15 text-up"><Check size={18} strokeWidth={2.6} /></span>
             <p className="text-head text-txt leading-snug pt-1.5">{parts.length ? `Added ${parts.join(", ")}.` : "Nothing new to add. Your plan is already up to date."}</p>
           </div>
-          <button className="btn btn-primary w-full !min-h-11 !text-head" onClick={() => onDone(done.cash)}>Done</button>
+          <button className="btn btn-primary w-full btn-lg" onClick={() => onDone(done.cash)}>Done</button>
         </div>
       </Sheet>
     );
@@ -131,8 +132,8 @@ export default function CashImport({ onClose, onDone }: { onClose: () => void; o
           ))}
           <FieldError msg={err} />
           <div className="grid grid-cols-[auto_1fr] gap-2">
-            <button className="btn !min-h-11" onClick={() => { setPreview(null); setErr(null); }}>Back</button>
-            <button className="btn btn-primary !min-h-11 !text-head disabled:opacity-40" disabled={busy || n === 0 || preview.errors.length > 0} onClick={run}>
+            <button className="btn btn-lg" onClick={() => { setPreview(null); setErr(null); }}>Back</button>
+            <button className="btn btn-primary btn-lg" disabled={busy || n === 0 || preview.errors.length > 0} onClick={run}>
               {busy ? "Adding…" : n === 0 ? "Nothing to add" : `Add ${n} ${n === 1 ? "item" : "items"}`}
             </button>
           </div>
@@ -144,7 +145,7 @@ export default function CashImport({ onClose, onDone }: { onClose: () => void; o
   // ── choose ──
   return (
     <Sheet title="Import a plan file" onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); runPreview(); }}>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); runPreview(); }}>
         <p className="text-body text-dim leading-snug">
           Bring in your accounts, paychecks, bills and recurring buys from a plan file. You&apos;ll see everything before it&apos;s added.
         </p>
@@ -159,7 +160,7 @@ export default function CashImport({ onClose, onDone }: { onClose: () => void; o
                     value={text} onChange={(e) => { setText(e.target.value); setFileName(null); }} placeholder='{ "version": 1, ... }' />
         </label>
         <FieldError msg={err} />
-        <button type="submit" disabled={busy || !text.trim()} className="btn btn-primary w-full !min-h-11 !text-head disabled:opacity-40">
+        <button type="submit" disabled={busy || !text.trim()} className="btn btn-primary w-full btn-lg">
           {busy ? "Checking…" : "Preview"}
         </button>
       </form>

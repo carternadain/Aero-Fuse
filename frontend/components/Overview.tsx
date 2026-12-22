@@ -118,7 +118,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     node: (
       <div className="grid grid-cols-2 gap-3">
         <button onClick={() => onNavigate("wealth")} className="panel p-4 text-left hover:border-edge2 transition-colors">
-          <div className="text-caption font-semibold text-faint">Risk level</div>
+          <div className="text-note font-semibold text-dim">Risk level</div>
           <div className="font-display text-[28px] sm:text-[34px] leading-tight" style={{ color: risk?.score != null ? riskColor(risk.score) : undefined }}>
             {risk?.score != null ? risk.label : "—"}
           </div>
@@ -128,7 +128,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
         </button>
 
         <button onClick={() => onNavigate("wealth")} className="panel p-4 text-left hover:border-edge2 transition-colors">
-          <div className="text-caption font-semibold text-faint">Saving each month</div>
+          <div className="text-note font-semibold text-dim">Saving each month</div>
           <div className="font-display text-[28px] sm:text-[34px] leading-tight text-txt">{plan ? fmtUsd(monthly) : "—"}</div>
           <div className="text-caption text-dim">
             {plan?.monthly_match ? <>incl. <span className="text-cyan">{fmtUsd(plan.monthly_match)}</span> employer match</> : "Set up your plan in Wealth"}
@@ -141,7 +141,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     id: "home-guide", label: "Where to go", span: "lg:col-span-12",
     node: (
       <div>
-        <div className="hidden lg:block text-caption font-semibold text-faint mb-2">Where to go</div>
+        <div className="hidden lg:block text-note font-semibold text-dim mb-2">Where to go</div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {TABS.filter((t) => t.key !== "home" && (t.key !== "trading" || prefs.botTools)).map(({ key, label, icon: Icon }) => {
             const g = GUIDE[key as Exclude<TabKey, "home">];

@@ -1,10 +1,11 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X, ListOrdered } from "lucide-react";
 import type { Trade } from "@/lib/types";
 import { ago, api, fmtPnl, fmtPrice, sentence } from "@/lib/api";
 import { askConfirm } from "./DialogHost";
+import { Empty, Seg, Sheet, SheetActions, Toggle } from "./ui";
 
 const SOURCES = ["both", "neurowave", "kryptonite", "manual"];
 
@@ -45,7 +46,7 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   const submit = async () => {
     if (isNaN(entry) || isNaN(sl)) { setErr("Enter an entry and a stop."); return; }
     if (rr !== null && rr < 2) {
-      if (!(await askConfirm(`This trade pays ${rr} to 1, below your 2 to 1 minimum. Take it anyway?`, false))) return;
+      if (!(await askConfirm(`This trade pays ${rr} to 1, below your 2 to 1 minimum. Take it anyway?`, false, "Take it"))) return;
     }
     try {
       await api.post("/api/trades", {
@@ -66,10 +67,9 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   };
 
   return (
-    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
-      <div className="panel w-full max-w-lg p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <h3 className="panel-title">New trade</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <Sheet title="Log a trade" onClose={onCancel} wide>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <label className="field-wrap"><span className="field-label">Asset</span>
             <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => set("asset", e.target.value.toUpperCase())} />
           </label>
@@ -87,15 +87,15 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.risk_pct} onChange={(e) => set("risk_pct", e.target.value)} />
           </label>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="field-wrap"><span className="field-label">Entry *</span>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="field-wrap"><span className="field-label">Entry</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.entry} onChange={(e) => set("entry", e.target.value)} />
           </label>
-          <label className="field-wrap"><span className="field-label">Stop loss *</span>
+          <label className="field-wrap"><span className="field-label">Stop loss</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.sl} onChange={(e) => set("sl", e.target.value)} />
           </label>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
           <label className="field-wrap"><span className="field-label">Target 1</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.tp1} onChange={(e) => set("tp1", e.target.value)} />
           </label>
@@ -105,31 +105,18 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
           <label className="field-wrap"><span className="field-label">Target 3</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.tp3} onChange={(e) => set("tp3", e.target.value)} />
           </label>
-          <button className="btn max-sm:self-end" title="Auto-fill fib extensions from entry/SL" onClick={autoFib}>Fib</button>
+          <button type="button" className="btn self-end sm:h-10" onClick={autoFib} disabled={isNaN(entry) || isNaN(sl)} title="Work out three targets from your entry and stop">Fill targets</button>
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-note text-dim">
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={f.liquidity_sweep} onChange={(e) => set("liquidity_sweep", e.target.checked)} />
-            Liquidity sweep
-          </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={f.htf_aligned} onChange={(e) => set("htf_aligned", e.target.checked)} />
-            Higher timeframe agrees
-          </label>
-          {rr !== null && (
-            <span className={`ml-auto font-bold ${rr >= 2 ? "text-up" : "text-down"}`}>{rr} to 1</span>
-          )}
+        <div className="grid sm:grid-cols-2 gap-x-6">
+          <Toggle label="Liquidity sweep" checked={f.liquidity_sweep} onChange={(v) => set("liquidity_sweep", v)} />
+          <Toggle label="Bigger trend agrees" checked={f.htf_aligned} onChange={(v) => set("htf_aligned", v)} />
         </div>
         <label className="field-wrap"><span className="field-label">Notes</span>
           <textarea className="field" rows={2} autoComplete="off" enterKeyHint="done" placeholder="Setup description" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
         </label>
-        {err && <p className="text-caption text-down">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit}>Log trade</button>
-        </div>
-      </div>
-    </div>
+        <SheetActions error={err} submit="Log trade" />
+      </form>
+    </Sheet>
   );
 }
 
@@ -157,40 +144,32 @@ function CloseDialog({ trade, onDone, onCancel }: { trade: Trade; onDone: () => 
   };
 
   return (
-    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
-      <div className="panel w-full max-w-sm p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-        <h3 className="panel-title">#{trade.id} {trade.asset} {trade.direction}</h3>
-        <div className="flex gap-2">
-          <button className={`btn flex-1 ${mode === "close" ? "btn-primary" : ""}`} onClick={() => setMode("close")}>Full close</button>
-          <button className={`btn flex-1 ${mode === "partial" ? "btn-primary" : ""}`} onClick={() => setMode("partial")}>Partial</button>
-        </div>
-        <label className="field-wrap"><span className="field-label">Exit price *</span>
+    <Sheet title={`Close ${trade.asset} ${trade.direction}`} onClose={onCancel}>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Seg label="How much" value={mode} onChange={setMode} options={[["close", "All of it"], ["partial", "Part of it"]]} />
+        <label className="field-wrap"><span className="field-label">Exit price</span>
           <input className="field" inputMode="decimal" enterKeyHint="next" value={price} onChange={(e) => setPrice(e.target.value)} />
         </label>
         {mode === "partial" && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="field-wrap"><span className="field-label">% closed</span>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="field-wrap"><span className="field-label">Percent sold</span>
               <input className="field" inputMode="decimal" enterKeyHint="done" value={pct} onChange={(e) => setPct(e.target.value)} />
             </label>
             <label className="field-wrap"><span className="field-label">Level</span>
               <select className="field" value={level} onChange={(e) => setLevel(e.target.value)}>
-                {["TP1", "TP2", "TP3", "manual"].map((l) => <option key={l}>{l}</option>)}
+                {["TP1", "TP2", "TP3", "manual"].map((l) => <option key={l} value={l}>{l === "manual" ? "Other" : l.replace("TP", "Target ")}</option>)}
               </select>
             </label>
           </div>
         )}
         {mode === "close" && (
           <label className="field-wrap"><span className="field-label">Notes</span>
-            <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} />
+            <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Optional" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
         )}
-        {err && <p className="text-caption text-down">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button className="btn" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-primary" onClick={submit}>{mode === "close" ? "Close trade" : "Log partial"}</button>
-        </div>
-      </div>
-    </div>
+        <SheetActions error={err} submit={mode === "close" ? "Close trade" : "Save"} />
+      </form>
+    </Sheet>
   );
 }
 
@@ -215,7 +194,7 @@ function Details({ t, onClose, onDelete }: { t: Trade; onClose: () => void; onDe
       {t.notes && <p className="text-dim">{t.notes}</p>}
       <div className="sm:hidden flex gap-2">
         {t.status !== "closed" && <button className="btn" onClick={onClose}><X size={14} />Close trade</button>}
-        <button className="btn hover:!text-down hover:!border-down" onClick={onDelete}><Trash2 size={14} />Delete</button>
+        <button className="btn btn-quiet-danger" onClick={onDelete}><Trash2 size={14} />Delete</button>
       </div>
     </div>
   );
@@ -239,7 +218,7 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
   );
 
   const del = async (id: number) => {
-    if (!(await askConfirm(`Delete trade #${id}? This can't be undone.`))) return;
+    if (!(await askConfirm("Delete this trade? This can't be undone."))) return;
     await api.del(`/api/trades/${id}`);
     onChanged();
   };
@@ -247,26 +226,26 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
   return (
     <section className="panel flex flex-col sm:max-h-[640px]">
       <div className="panel-head">
-        <div className="flex items-center gap-2 w-full sm:justify-end">
-          <select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 !py-1" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
+        <span className="panel-title"><ListOrdered size={14} />Trades</span>
+        <div className="flex items-center gap-2 max-sm:w-full">
+          <select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
             <option value="">All trades</option><option value="open">Open</option><option value="closed">Closed</option>
           </select>
-          <select aria-label="Filter by asset" className="field !w-auto max-sm:flex-1 min-w-0 !py-1" value={filter.asset} onChange={(e) => setFilter({ ...filter, asset: e.target.value })}>
+          <select aria-label="Filter by asset" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.asset} onChange={(e) => setFilter({ ...filter, asset: e.target.value })}>
             <option value="">All assets</option>
             {assets.map((a) => <option key={a}>{a}</option>)}
           </select>
-          <select aria-label="Filter by signal source" className="field !w-auto !py-1 hidden sm:block" value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
+          <select aria-label="Filter by signal source" className="field !w-auto min-h-9 hidden sm:block" value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
             <option value="">All sources</option>
             {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
           </select>
-          <button className="btn btn-primary shrink-0 sm:ml-auto sm:order-first sm:!mr-auto sm:!ml-0" onClick={() => setShowForm(true)}>
-            <Plus size={14} strokeWidth={2.6} />Log<span className="max-sm:sr-only"> trade</span>
-          </button>
+          <button className="btn btn-primary btn-icon shrink-0" onClick={() => setShowForm(true)} aria-label="Log a trade"><Plus size={16} /></button>
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <p className="px-4 py-8 text-center text-body text-dim">{trades.length ? "No trades match these filters." : "No trades yet. Log one, or let a signal open it."}</p>
+        trades.length ? <Empty>No trades match these filters.</Empty>
+          : <Empty action={{ label: "Log a trade", onClick: () => setShowForm(true) }}>No trades yet. Log one, or let a signal open it.</Empty>
       ) : (
       <>
       {/* Phones: two-line rows that open for the details */}
@@ -353,11 +332,11 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
                   </td>
                   <td className="px-3 py-2.5 text-right whitespace-nowrap hidden sm:table-cell" onClick={(e) => e.stopPropagation()}>
                     {t.status !== "closed" && (
-                      <button className="btn !py-1 !px-2 mr-1" title="Close or take some off" aria-label={`Close ${t.asset} trade`} onClick={() => setClosing(t)}>
+                      <button className="btn btn-icon mr-1" title="Close or take some off" aria-label={`Close ${t.asset} trade`} onClick={() => setClosing(t)}>
                         <X size={14} />
                       </button>
                     )}
-                    <button className="btn !py-1 !px-2 hover:!text-down hover:!border-down" title="Delete" aria-label={`Delete ${t.asset} trade`} onClick={() => del(t.id)}>
+                    <button className="btn btn-icon" title="Delete" aria-label={`Delete ${t.asset} trade`} onClick={() => del(t.id)}>
                       <Trash2 size={14} />
                     </button>
                   </td>

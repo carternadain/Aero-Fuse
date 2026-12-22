@@ -79,12 +79,12 @@ export default function TradeCalendar({ trades }: { trades: Trade[] }) {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title"><CalendarDays size={14} />Trading calendar</span>
-        <span className="text-caption text-faint tabular-nums">
+        <span className="text-note text-dim tabular-nums">
           {hover ? `${new Date(hover.d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" })} · ${hover.n} trade${hover.n > 1 ? "s" : ""} · ${fmtPct(hover.pnl, 2)}`
-            : `last ${WEEKS} weeks · closed P&L by day`}
+            : `Last ${WEEKS} weeks, one square a day`}
         </span>
       </div>
-      <div className="p-3">
+      <div className="p-4 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-center">
         <div className="flex gap-[3px] overflow-x-auto pb-1" data-noswipe>
           <div className="flex flex-col justify-around pr-1.5 text-caption text-faint">
             {DOW.map((d, i) => <span key={d} className="flex-1 flex items-center leading-none">{i % 2 ? d[0] : ""}</span>)}
@@ -107,14 +107,14 @@ export default function TradeCalendar({ trades }: { trades: Trade[] }) {
         {s.total === 0 ? (
           <p className="text-note text-dim mt-3">Close a few trades in the log and your days, streaks and best weekday show up here.</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+          <div className="grid grid-cols-2 gap-2 max-lg:mt-3">
             <Stat k="Current streak" tone={s.curKind === "win" ? "text-up" : s.curKind === "loss" ? "text-down" : undefined}
                   v={s.curKind ? <span className="flex items-center gap-1">{s.curKind === "win" && s.cur >= 3 && <Flame size={13} />}{s.cur} {s.curKind === "win" ? "won" : "lost"}</span> : "—"} />
             <Stat k="Best win streak" v={s.bestWin || "—"} />
             <Stat k={`Win rate, last ${s.n20}`} v={s.wr20 != null ? `${s.wr20.toFixed(0)}%` : "—"}
                   tone={s.wr20 != null ? (s.wr20 >= 50 ? "text-up" : "text-down") : undefined} />
             <Stat k="This month" v={`${s.monthN} · ${fmtPct(s.monthPnl, 1)}`} tone={s.monthPnl >= 0 ? "text-up" : "text-down"} />
-            <Stat k="Avg hold" v={hold} />
+            <Stat k="Average hold" v={hold} />
             <Stat k="Best day to open" v={s.bestDow ? `${DOW[s.bestDow.i]} · ${(s.bestDow.pnl / s.bestDow.n).toFixed(1)}%` : "Not enough trades yet"} />
           </div>
         )}

@@ -7,6 +7,7 @@ import { api, fmtPct } from "@/lib/api";
 import { on, openReport } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import { SHEET_BTN } from "./ui";
 
 interface Mover { symbol: string; pct: number; usd: number }
 interface Report {
@@ -56,18 +57,18 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
   );
 
   return (
-    <div className="sheet-back fixed inset-0 z-[86] bg-black/70 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-edge2
+      <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-edge
                       bg-gradient-to-b from-panel2 via-panel to-bg pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 px-3 pt-3">
-          <button className="icon-btn" aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
+          <button className={SHEET_BTN} aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
           <div className="flex-1 text-center">
-            <div className="text-caption font-semibold text-faint">Monthly report</div>
+            <div className="text-note font-semibold text-dim">Monthly report</div>
             <div className="font-display text-[28px] leading-tight text-txt">{r?.label ?? new Date(month + "-15").toLocaleDateString([], { month: "long", year: "numeric" })}</div>
           </div>
-          <button className="icon-btn" aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} /></button>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className={SHEET_BTN} aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} /></button>
+          <button className={SHEET_BTN} onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
 
         {!r ? (
@@ -121,7 +122,7 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
 
             {(r.top.length > 0 || r.bottom.length > 0) && (
               <div className="mt-4">
-                <div className="text-caption font-semibold text-faint">What moved you</div>
+                <div className="text-note font-semibold text-dim">What moved you</div>
                 {r.top.filter((m) => m.usd > 0).map((m) => <Row key={m.symbol} m={m} tone="up" />)}
                 {r.bottom.length > 0 && <div className="border-t border-edge/60 my-1" />}
                 {r.bottom.map((m) => <Row key={m.symbol} m={m} tone="down" />)}

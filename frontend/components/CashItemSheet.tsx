@@ -9,10 +9,8 @@ import { haptic } from "@/lib/bus";
 import { catLabel, EXPENSE_CATS, localToday } from "@/lib/categories";
 import { usePrivacy } from "@/lib/privacy";
 import { parseAmount } from "./AutoInvest";
-import {
-  apiError, FieldError, ordinal, parseDay, Seg, Sheet, Toggle, weekdayIdx,
-  type CashAccount, type CashItem, type CashPayload, type Frequency, type ItemType,
-} from "./cashShared";
+import { apiError, ordinal, parseDay, weekdayIdx, type CashAccount, type CashItem, type CashPayload, type Frequency, type ItemType } from "./cashShared";
+import { FieldError, Seg, Sheet, Toggle, SheetActions } from "./ui";
 
 const TYPES: [ItemType, string][] = [["income", "Income"], ["bill", "Bill"], ["debt", "Debt"], ["save", "Savings"], ["invest", "Invest"]];
 const FREQS: [Frequency, string][] = [
@@ -73,7 +71,6 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
   const [extra, setExtra] = useState<CashAccount[]>([]); // accounts made in this sheet (kept if the save fails)
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((c) => ({ ...c, [k]: v }));
@@ -171,7 +168,7 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <form className="px-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
+      <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); save(); }} noValidate>
         <Seg label="What is it" value={f.type} onChange={setType} options={TYPES} />
 
         <label className="field-wrap">
@@ -303,28 +300,12 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
         )}
 
         {!isNew && (
-          <Toggle label="Pause" sub={f.paused ? "Nothing is added until you turn this off." : undefined} checked={f.paused} onChange={(v) => set("paused", v)} />
+          <Toggle label="Paused" sub={f.paused ? "Nothing is added until you turn this off." : undefined} checked={f.paused} onChange={(v) => set("paused", v)} />
         )}
 
-        <FieldError msg={err} />
-        <button type="submit" disabled={busy} className="btn btn-primary w-full !min-h-11 !text-head disabled:opacity-40">
-          {busy ? "Saving…" : isNew ? "Add" : "Save changes"}
-        </button>
+        <SheetActions error={err} busy={busy} submit={isNew ? "Add to plan" : "Save changes"}
+                      del={isNew ? undefined : { label: "Delete", ask: `Delete ${item!.name}? What it already added stays in your history.`, run: remove }} />
       </form>
-
-      {!isNew && (
-        <div className="px-4 pt-4">
-          {!confirmDel ? (
-            <button type="button" onClick={() => setConfirmDel(true)} className="btn w-full !min-h-11 !text-down">Delete</button>
-          ) : (
-            <div role="group" aria-labelledby="ci-del-h" className="rounded-xl border border-edge2 p-3 space-y-2">
-              <p id="ci-del-h" className="text-head text-txt">Delete this? Entries already posted stay in your history.</p>
-              <button type="button" disabled={busy} className="btn w-full !min-h-11 !bg-down !border-down !text-bg" onClick={remove}>{busy ? "Deleting…" : "Yes, delete"}</button>
-              <button type="button" className="btn w-full !min-h-10" onClick={() => setConfirmDel(false)}>Keep it</button>
-            </div>
-          )}
-        </div>
-      )}
     </Sheet>
   );
 }

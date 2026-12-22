@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, RefreshCw } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import type { EarningsRow } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, MoreButton, RefreshButton } from "./ui";
 
 const FIRST = 8; // rows shown before "Show more"
 
@@ -46,16 +47,14 @@ export default function EarningsCalendar() {
       <div className="panel-head">
         <span className="panel-title">
           <CalendarClock size={14} /> Earnings
-          <span className="panel-sub text-caption text-faint font-medium ml-1">date · average analyst target</span>
+          <span className="panel-sub text-note text-dim font-normal ml-1">Next report, and what analysts expect</span>
         </span>
-        <button className="btn !py-1.5 !px-2" onClick={load} disabled={loading} title="Refresh">
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-        </button>
+        <RefreshButton what="earnings" busy={loading} onClick={load} />
       </div>
 
       <div role="region" aria-label="Upcoming earnings">
         {rows.length === 0 && (
-          loading ? <SkeletonRows /> : <p className="p-4 text-body text-dim">No earnings dates came back. Try refreshing.</p>
+          loading ? <SkeletonRows /> : <Empty retry={load}>No earnings dates came back.</Empty>
         )}
         {(all ? rows : rows.slice(0, FIRST)).map((r) => {
           const gap = r.price && r.target_mean ? (r.target_mean / r.price - 1) * 100 : null;
@@ -77,11 +76,7 @@ export default function EarningsCalendar() {
             </button>
           );
         })}
-        {!all && rows.length > FIRST && (
-          <button onClick={() => setAll(true)} className="w-full min-h-11 text-body font-semibold text-up hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-            Show {rows.length - FIRST} more
-          </button>
-        )}
+        {rows.length > FIRST && <MoreButton open={all} more={`Show all ${rows.length}`} onClick={() => setAll(!all)} />}
       </div>
       <p className="px-3 py-2 text-note text-dim border-t border-edge">
         Targets are the analyst average from Yahoo Finance, compared with today&apos;s price.

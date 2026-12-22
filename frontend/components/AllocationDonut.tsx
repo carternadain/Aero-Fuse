@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, PieChart as PieIcon } from "lucide-react";
+import { PieChart as PieIcon } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { sectionForAccount, sectionForLabel, useLive, type Section } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
-import Glide from "./Glide";
 import Ring from "./Ring";
 import AnimatedNumber from "./AnimatedNumber";
+import { Empty, MoreButton, Seg } from "./ui";
 
 export const SECTION_COLOR: Record<Section, string> = {
   investing: "var(--color-up)",
@@ -91,21 +91,13 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
     <section className="panel h-full">
       <div className="panel-head">
         <span className="panel-title"><PieIcon size={14} />Allocation</span>
-        <div role="group" aria-label="Split by" className="flex p-0.5 rounded-lg border border-edge bg-bg/50">
-          {([["groups", "By type"], ["holdings", "By holding"]] as const).map(([id, name]) => (
-            <button key={id} type="button" aria-pressed={mode === id} onClick={() => { if (mode !== id) haptic(); setMode(id); setHover(null); }}
-                    className={`min-h-10 sm:min-h-8 px-3 rounded-md text-note font-bold focus-visible:outline-2 focus-visible:outline-cyan ${mode === id ? "text-up" : "text-dim hover:text-txt"}`}>
-              {name}
-            </button>
-          ))}
-          <Glide className="rounded-md bg-panel2 shadow-sm" />
-        </div>
+        <Seg compact label="Split by" value={mode} onChange={(m) => { setMode(m); setHover(null); }} options={[["groups", "By type"], ["holdings", "By holding"]]} />
       </div>
       {!loaded ? (
         <div className="p-4 space-y-4"><Skeleton className="w-[200px] h-[200px] mx-auto !rounded-full" /><div className="space-y-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6" />)}</div></div>
       ) : byHolding && held.list.length === 0 ? (
-        <p className="p-6 text-center text-body text-dim">No priced holdings to chart right now.</p>
+        <Empty>No priced holdings to chart right now.</Empty>
       ) : (
         <>
         <div className="@container p-4">
@@ -142,12 +134,8 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
           </p>
         )}
         {byHolding && held.list.length > rows.length - (held.rest ? 1 : 0) && (
-          <div className="border-t border-edge">
-            <button type="button" aria-expanded={all} onClick={() => setAll(!all)}
-                    className="w-full min-h-11 px-4 flex items-center justify-between text-note font-semibold text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-cyan">
-              {all ? "Hide the full list" : `See all ${held.list.length} holdings`}
-              <ChevronDown size={15} aria-hidden className={`transition-transform ${all ? "rotate-180" : ""}`} />
-            </button>
+          <div>
+            <MoreButton open={all} more={`Show all ${held.list.length} holdings`} onClick={() => setAll(!all)} />
             {all && (
               <ol className="px-4 pb-3 space-y-1.5">
                 {held.list.map((r, i) => (

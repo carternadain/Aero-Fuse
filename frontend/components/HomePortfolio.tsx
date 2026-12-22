@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Bitcoin, Briefcase, ChevronDown, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Pencil, Bitcoin, Briefcase, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
@@ -10,6 +10,7 @@ import { openHoldings } from "@/lib/bus";
 import AssetDetail, { type LiveHolding } from "./AssetDetail";
 
 import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type Section } from "@/lib/live";
+import { Disclosure } from "./ui";
 
 const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: number }> = {
   investing: { title: "Investing", icon: Briefcase, order: 0 },
@@ -135,12 +136,12 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
         </span>
         <span className="flex items-center gap-2">
           {holdings.length > 0 && (
-            <button onClick={() => openHoldings()} className="min-h-10 flex items-center gap-1.5 text-caption font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
+            <button onClick={() => openHoldings()} className="btn">
               <Pencil size={12} aria-hidden />Update
             </button>
           )}
-          <button onClick={cyclePill} className="min-h-10 text-caption font-semibold text-dim hover:text-txt px-3 rounded-md border border-edge2 focus-visible:outline-2 focus-visible:outline-up">
-            Showing: <span className="text-txt">{pill === "price" ? "Price" : pill === "change" ? "Today %" : "Equity"}</span>
+          <button onClick={cyclePill} title="Change what each row shows" aria-label={`Rows show ${pill === "price" ? "price" : pill === "change" ? "today's change" : "value"}. Tap to change`} className="btn">
+            <ArrowLeftRight size={13} aria-hidden />{pill === "price" ? "Price" : pill === "change" ? "Today %" : "Value"}
           </button>
         </span>
       </div>
@@ -157,11 +158,11 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
               <h3 className="text-head font-extrabold text-txt">{SECTION_META[s].title}</h3>
               <span className="ml-auto text-body font-bold tabular-nums text-dim">{sBlind && sTotal === 0 ? "—" : fmtCents(sTotal)}{sBlind && sTotal !== 0 ? "+" : ""}</span>
             </div>
-            <div className="space-y-2">
+            <div className="panel divide-y divide-edge">
               {sc.map((c) => {
                 const isOpen = open[c.key] ?? c.live.length > 0;
                 return (
-                  <div key={c.key} id={accountAnchor(c.name)} className="panel scroll-mt-28">
+                  <div key={c.key} id={accountAnchor(c.name)} className="scroll-mt-28">
                     <button className="w-full flex items-center gap-3 px-4 py-3 text-left"
                             onClick={() => c.live.length && setOpen({ ...open, [c.key]: !isOpen })}>
                       <div className="min-w-0 flex-1">
@@ -184,7 +185,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                         )}
                       </div>
                       {c.live.length > 0 && (
-                        <ChevronDown size={16} className={`text-faint transition-transform ${isOpen ? "" : "-rotate-90"}`} />
+                        <Disclosure open={isOpen} />
                       )}
                     </button>
 

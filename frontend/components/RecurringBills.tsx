@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, ChevronDown, Eye, EyeOff, TrendingUp } from "lucide-react";
+import { CalendarClock, TrendingUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
-import { onBudgetChanged, toast } from "@/lib/bus";
+import { navigate, onBudgetChanged, toast } from "@/lib/bus";
 import { catLabel, errorText } from "@/lib/categories";
 import StatTile, { StatRow } from "./StatTile";
+import { Disclosure, Empty, MoreButton } from "./ui";
 
 type Cadence = "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
 
@@ -35,7 +36,7 @@ interface Recurring {
 }
 
 const CADENCE_LABEL: Record<Cadence, string> = {
-  weekly: "weekly", biweekly: "every 2 weeks", monthly: "monthly", quarterly: "every 3 months", yearly: "yearly",
+  weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", quarterly: "Every 3 months", yearly: "Yearly",
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -43,7 +44,6 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 const parse = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
 const dayDiff = (iso: string, today: Date) => Math.round((parse(iso).getTime() - parse(isoDay(today)).getTime()) / 86_400_000);
 const fmtDay = (iso: string) => parse(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-const fmtLong = (iso: string) => parse(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
 /** Bills care about the cents ($17.49, not $17); fmtUsd still decides when to mask. */
 function usd(n: number): string {
@@ -100,7 +100,7 @@ export default function RecurringBills() {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-body text-txt">{it.merchant}</span>
             <span className="block truncate text-note text-dim">
-              {dim ? `no charge since ${fmtDay(it.last_date)}` : `${CADENCE_LABEL[it.cadence]} · ${it.next_date < new Date().toLocaleDateString("en-CA") ? "was due" : "next"} ${fmtDay(it.next_date)}`}
+              {dim ? `No charge since ${fmtDay(it.last_date)}` : `${CADENCE_LABEL[it.cadence]} · ${it.next_date < new Date().toLocaleDateString("en-CA") ? "was due" : "next"} ${fmtDay(it.next_date)}`}
               {it.override === "confirmed" ? " · kept" : ""}
             </span>
           </span>
@@ -108,25 +108,23 @@ export default function RecurringBills() {
             <span className={`block text-body font-semibold tabular-nums ${it.kind === "income" ? "text-up" : "text-txt"}`}>
               {usd(it.amount)}
             </span>
-            <span className="block text-note text-dim tabular-nums">
-              {it.cadence === "monthly" ? "per month" : `${usd(it.monthly_cost)}/mo`}
-            </span>
+            {it.cadence !== "monthly" && it.kind !== "income" && <span className="block text-note text-dim tabular-nums">{usd(it.monthly_cost)}/mo</span>}
           </span>
-          <ChevronDown size={14} className={`shrink-0 text-faint transition-transform ${expanded ? "rotate-180" : ""}`} />
+          <Disclosure open={expanded} />
         </button>
         {expanded && (
-          <div className="px-3 pb-3 pt-1 bg-panel2 space-y-2">
+          <div className="px-4 pb-4 pt-1 bg-panel2/40 space-y-3">
             <p className="text-note text-dim tabular-nums">
               {catLabel(it.category)} · seen {it.occurrences} times · about {usd(it.annual_cost)} a year
             </p>
             <div className="flex gap-2">
-              <button className="btn !min-h-10 flex-1" onClick={() => choose(it, "ignored", `${it.merchant} hidden`)}>
+              <button className="btn flex-1" onClick={() => choose(it, "ignored", `${it.merchant} hidden`)}>
                 Not a {it.kind === "income" ? "paycheck" : "bill"}
               </button>
               {it.override === "confirmed" ? (
-                <button className="btn !min-h-10 flex-1" onClick={() => choose(it, null, "Back to automatic")}>Stop keeping</button>
+                <button className="btn flex-1" onClick={() => choose(it, null, "Back to automatic")}>Stop keeping</button>
               ) : (
-                <button className="btn btn-primary !min-h-10 flex-1" onClick={() => choose(it, "confirmed", `Keeping ${it.merchant}`)}>Keep</button>
+                <button className="btn btn-primary flex-1" onClick={() => choose(it, "confirmed", `Keeping ${it.merchant}`)}>Keep</button>
               )}
             </div>
           </div>
@@ -142,16 +140,13 @@ export default function RecurringBills() {
       </div>
 
       {failed && !data && (
-        <div className="p-3">
-          <p className="text-body text-dim">Couldn&apos;t load your bills.</p>
-          <button className="btn min-h-10 mt-2" onClick={() => { setFailed(false); refresh(); }}>Try again</button>
-        </div>
+        <Empty retry={() => { setFailed(false); refresh(); }}>Couldn&apos;t load your bills.</Empty>
       )}
 
       {data && visible.length === 0 && hidden.length === 0 && (
-        <p className="p-4 text-note text-dim text-center">
+        <Empty action={{ label: "Import a statement", onClick: () => navigate({ tab: "wealth", anchor: "sec-budget" }) }}>
           Import a few months of statements and your bills and subscriptions show up here.
-        </p>
+        </Empty>
       )}
 
       {data && (visible.length > 0 || hidden.length > 0) && (
@@ -177,14 +172,14 @@ export default function RecurringBills() {
           )}
 
           <div className="border-b border-edge">
-            <div className="flex items-baseline justify-between px-4 pt-4 pb-1.5">
-              <h2 className="text-body font-semibold text-txt">Next 30 days</h2>
+            <div className="list-head !border-t-0">
+              <h2>Next 30 days</h2>
               {(t?.upcoming_count ?? 0) > 0 && (
-                <span className="text-note text-dim tabular-nums">{t?.upcoming_count} bills · {fmtUsd(t?.upcoming_total ?? 0)}</span>
+                <span className="font-normal tabular-nums">{t?.upcoming_count} bills · {fmtUsd(t?.upcoming_total ?? 0)}</span>
               )}
             </div>
             {soon.length === 0 ? (
-              <p className="px-3 pb-3 text-note text-dim">Nothing due in the next 30 days.</p>
+              <p className="px-4 py-3 text-body text-dim">Nothing due in the next 30 days.</p>
             ) : (
               <div className="pb-1">
                 {Object.entries(byDate).map(([date, list]) => (
@@ -211,28 +206,24 @@ export default function RecurringBills() {
           </div>
 
           <div>
-            {bills.length > 0 && <h2 className="px-4 pt-4 pb-1.5 text-body font-semibold text-txt">All bills</h2>}
+            {bills.length > 0 && <h2 className="list-head !border-t-0">All bills</h2>}
             {bills.map(row)}
             {paydays.length > 0 && (
-              <h2 className="px-4 pt-4 pb-1.5 text-body font-semibold text-txt border-t border-edge">
-                Regular income{t && t.income_monthly > 0 ? ` · about ${fmtUsd(t.income_monthly)}/mo` : ""}
+              <h2 className="list-head">
+                Regular income{t && t.income_monthly > 0 && <span className="font-normal tabular-nums">about {fmtUsd(t.income_monthly)} a month</span>}
               </h2>
             )}
             {paydays.map(row)}
           </div>
 
           {hidden.length > 0 && (
-            <div className="border-t border-edge">
-              <button className="w-full flex items-center gap-2 px-3 min-h-10 text-caption text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-up"
-                      aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>
-                {showHidden ? <EyeOff size={13} /> : <Eye size={13} />}
-                {showHidden ? "Hide" : "Show"} {hidden.length} hidden
-              </button>
+            <div>
+              <MoreButton open={showHidden} more={`Show ${hidden.length} hidden`} less="Hide these" onClick={() => setShowHidden(!showHidden)} />
               {showHidden && hidden.map((it) => (
-                <div key={it.merchant + it.kind} className="flex items-center gap-2 pl-3 pr-1 min-h-12 border-t border-edge opacity-80">
-                  <span className="min-w-0 flex-1 truncate text-note text-dim">{it.merchant}</span>
-                  <span className="shrink-0 text-caption text-dim tabular-nums">{usd(it.amount)}</span>
-                  <button className="btn !min-h-10 shrink-0" onClick={() => choose(it, null, `${it.merchant} is back`)}>Show again</button>
+                <div key={it.merchant + it.kind} className="flex items-center gap-2 px-4 min-h-14 border-t border-edge">
+                  <span className="min-w-0 flex-1 truncate text-body text-dim">{it.merchant}</span>
+                  <span className="shrink-0 text-body text-dim tabular-nums">{usd(it.amount)}</span>
+                  <button className="btn shrink-0" onClick={() => choose(it, null, `${it.merchant} is back`)}>Show again</button>
                 </div>
               ))}
             </div>

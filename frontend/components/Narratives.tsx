@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame, RefreshCw } from "lucide-react";
+import { Flame } from "lucide-react";
 import type { Narrative } from "@/lib/types";
 import { api, fmtPct } from "@/lib/api";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, RefreshButton } from "./ui";
 
 function mcap(n: number) {
   if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
@@ -33,15 +34,13 @@ export default function Narratives() {
       <div className="panel-head">
         <span className="panel-title">
           <Flame size={14} /> Themes
-          <span className="panel-sub text-caption text-faint font-medium ml-1">moves today</span>
+          <span className="panel-sub text-note text-dim font-normal ml-1">How each group moved today</span>
         </span>
-        <button className="btn !py-1.5 !px-2" onClick={load} disabled={loading} title="Refresh">
-          <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-        </button>
+        <RefreshButton what="themes" busy={loading} onClick={load} />
       </div>
       <div className="overflow-y-auto max-h-[560px]">
         {items.length === 0 && (
-          loading ? <SkeletonRows rows={5} /> : <p className="p-4 text-body text-dim">Couldn't load narratives. Try refreshing.</p>
+          loading ? <SkeletonRows rows={5} /> : <Empty retry={load}>Couldn&apos;t load themes.</Empty>
         )}
         {items.map((n) => (
           <div key={n.name} className="flex items-center gap-3 px-4 py-2.5 border-b border-edge hover:bg-panel2 transition-colors">

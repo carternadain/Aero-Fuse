@@ -20,6 +20,7 @@ import PalettePicker from "./PalettePicker";
 import ThemePicker from "./ThemePicker";
 import PasskeySettings from "./PasskeySettings";
 import BackupPanel from "./BackupPanel";
+import { Seg } from "./ui";
 
 /** Invest/News panels you can switch on or off. `pro` = hidden by default in Simple view. */
 const PANELS: { id: string; label: string; pro: boolean; group: string }[] = [
@@ -45,7 +46,7 @@ function Group({ title, note, children }: { title?: string; note?: React.ReactNo
     <div>
       {title && <h3 className="px-4 pb-1.5 text-note font-semibold text-dim">{title}</h3>}
       <div className="rounded-xl border border-edge bg-panel overflow-hidden divide-y divide-edge">{children}</div>
-      {note && <p className="px-4 pt-1.5 text-note text-faint leading-snug">{note}</p>}
+      {note && <p className="px-4 pt-1.5 text-note text-dim leading-snug">{note}</p>}
     </div>
   );
 }
@@ -61,7 +62,7 @@ function Switch({ label, sub, checked, onChange, icon }: {
         {sub && <span className="block text-note text-dim leading-snug">{sub}</span>}
       </span>
       <span aria-hidden className={`relative w-[46px] h-7 rounded-full shrink-0 transition-colors ${checked ? "bg-up" : "bg-edge2"}`}>
-        <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-txt shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
+        <span className={`absolute top-0.5 left-0.5 size-6 rounded-full bg-knob shadow transition-transform motion-reduce:transition-none ${checked ? "translate-x-[18px]" : ""}`} />
       </span>
     </button>
   );
@@ -83,18 +84,10 @@ function NavRow({ label, sub, icon, onClick }: { label: string; sub?: string; ic
 function ViewRow() {
   const { mode } = usePrefs();
   return (
-    <div className="flex items-center gap-3 px-4 min-h-12">
+    <div className="flex items-center gap-3 px-4 py-1.5 min-h-[60px]">
       <Icon icon={LayoutGrid} />
       <span id="set-view" className="flex-1 text-head text-txt">View</span>
-      <div role="radiogroup" aria-labelledby="set-view" data-noswipe className="flex p-0.5 rounded-lg bg-panel2 text-body font-semibold">
-        {(["simple", "pro"] as const).map((m) => (
-          <button key={m} role="radio" aria-checked={mode === m} onClick={() => { if (mode !== m) haptic(); setMode(m); }}
-                  className={`min-h-10 min-w-[64px] px-3 rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                    mode === m ? "bg-edge2 text-txt shadow-sm" : "text-dim hover:text-txt"}`}>
-            {m === "simple" ? "Simple" : "Pro"}
-          </button>
-        ))}
-      </div>
+      <Seg compact label="View" value={mode} onChange={setMode} options={[["simple", "Simple"], ["pro", "Pro"]]} />
     </div>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flag, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Flag, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import { Empty, FieldError, Sheet, SheetActions } from "./ui";
 
 interface Goal {
   id: string; name: string; target: number; date: string | null; metric: "net_worth" | "invested" | "cash";
@@ -67,16 +68,22 @@ function Form({ g, accounts, onDone }: { g?: Partial<Goal>; accounts: AssetAcct[
       setBusy(false);
     }
   };
+  const del = async () => {
+    setBusy(true); setErr(null);
+    try { onDone((await api.del<{ goals: Goal[] }>(`/api/goals/${g!.id}`)).goals); haptic(); }
+    catch { setErr("Couldn't delete that goal. Try again."); setBusy(false); }
+  };
   const tracked = !!f.account;
   const known = accounts.some((a) => String(a.id) === f.account);
   return (
-    <form noValidate onSubmit={save} className="p-4 space-y-3 border-t border-edge bg-panel2/30">
+    <Sheet title={g ? "Edit goal" : "New goal"} onClose={() => onDone()}>
+    <form noValidate onSubmit={save} className="sheet-form">
       <div className="field-wrap">
         <label htmlFor="goal-name" className="field-label">Goal name</label>
         <input id="goal-name" className="field" placeholder="e.g. $100k club" autoComplete="off" enterKeyHint="next" value={f.name}
                aria-invalid={!!show("name")} aria-describedby={show("name") ? "goal-name-err" : undefined}
                onChange={(e) => setF({ ...f, name: e.target.value })} />
-        {show("name") && <p id="goal-name-err" role="alert" className="text-body text-down">{show("name")}</p>}
+        <FieldError id="goal-name-err" msg={show("name")} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
         <div className="field-wrap">
@@ -84,7 +91,7 @@ function Form({ g, accounts, onDone }: { g?: Partial<Goal>; accounts: AssetAcct[
           <input id="goal-target" className="field tabular-nums" type="text" inputMode="decimal" placeholder="$100,000" autoComplete="off" autoCorrect="off"
                  enterKeyHint="next" value={f.target} aria-invalid={!!show("target")} aria-describedby={show("target") ? "goal-target-err" : undefined}
                  onChange={(e) => setF({ ...f, target: e.target.value })} />
-          {show("target") && <p id="goal-target-err" role="alert" className="text-body leading-snug text-down">{show("target")}</p>}
+          <FieldError id="goal-target-err" msg={show("target")} />
         </div>
         <label className="field-wrap"><span className="field-label">Target date (optional)</span>
           <input className="field tabular-nums" type="date" enterKeyHint="done" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
@@ -105,13 +112,20 @@ function Form({ g, accounts, onDone }: { g?: Partial<Goal>; accounts: AssetAcct[
           </span>
         </label>
       )}
-      {err && <p role="alert" className="text-body leading-snug text-down">{err}</p>}
-      <div className="flex gap-2 justify-end">
-        <button type="button" className="btn" disabled={busy} onClick={() => onDone()}>Cancel</button>
-        <button type="submit" className="btn btn-primary disabled:opacity-40" disabled={busy}>{busy ? "Saving…" : "Save goal"}</button>
-      </div>
+      <SheetActions error={err} busy={busy} submit={g ? "Save changes" : "Add goal"}
+                    del={g?.id ? { label: "Delete goal", ask: `Delete the goal “${g.name}”?`, run: del } : undefined} />
     </form>
+    </Sheet>
   );
+}
+
+/** A goal opens its sheet from anywhere on the row; on Home it is just a readout. */
+function Row({ onClick, label, children }: { onClick?: () => void; label: string; children: React.ReactNode }) {
+  const cls = "block w-full text-left border-t border-edge/50 first:border-t-0";
+  return onClick
+    ? <button type="button" aria-label={label} onClick={onClick}
+              className={`${cls} active:bg-panel2 [@media(hover:hover)]:hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan`}>{children}</button>
+    : <div className={cls}>{children}</div>;
 }
 
 /** Goals with a progress ring and simple pace math from the savings plan. */
@@ -119,8 +133,6 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
   const [goals, setGoals] = useState<Goal[] | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [accounts, setAccounts] = useState<AssetAcct[]>([]);
-  const [confirmDel, setConfirmDel] = useState<string | null>(null);
-  const [delErr, setDelErr] = useState<string | null>(null);
 
   useEffect(() => { api.get<{ goals: Goal[] }>("/api/goals").then((r) => setGoals(r.goals)).catch(() => setGoals([])); }, []);
   useEffect(() => {
@@ -130,11 +142,6 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
   }, []);
 
   const done = (rows?: Goal[]) => { if (rows) setGoals(rows); setEditing(null); };
-  const del = async (id: string) => {
-    setDelErr(null);
-    try { const r = await api.del<{ goals: Goal[] }>(`/api/goals/${id}`); setGoals(r.goals); setConfirmDel(null); haptic(); }
-    catch { setDelErr("Couldn't delete that goal. Try again."); }
-  };
   const acctName = (id?: number | null) => (id == null ? null : accounts.find((a) => a.id === id)?.name ?? "Linked account");
 
   const shown = compact ? (goals ?? []).slice(0, 2) : goals ?? [];
@@ -146,28 +153,23 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
         {compact ? <span className="panel-title"><Flag size={14} />Goals</span>
           : <span className="panel-title"><Flag size={14} />Your goals</span>}
         {compact ? (
-          <button className="min-h-10 px-2 -mx-2 text-caption font-bold text-dim hover:text-txt focus-visible:outline-2 focus-visible:outline-cyan rounded" onClick={() => navigate({ tab: "wealth", anchor: "sec-goals" })}>Manage</button>
+          <button className="btn" onClick={() => navigate({ tab: "wealth", anchor: "sec-goals" })}>Manage</button>
         ) : (
-          <button className="icon-btn" onClick={() => setEditing("new")} title="New goal"><Plus size={14} /></button>
+          <button className="btn btn-primary btn-icon" onClick={() => setEditing("new")} aria-label="Add a goal"><Plus size={16} /></button>
         )}
       </div>
       {!goals ? (
         <div className="p-3"><Skeleton className="h-16" /></div>
-      ) : !goals.length && editing !== "new" ? (
-        <div className="px-4 py-5 text-note text-dim">
-          Set a target, like <b className="text-txt">$100k by June 2027</b>, and see whether your plan gets you there on time.
-          <div className="mt-3">
-            <button className="btn btn-primary" onClick={() => compact ? navigate({ tab: "wealth", anchor: "sec-goals" }) : setEditing("new")}>
-              <Plus size={13} /> Add a goal
-            </button>
-          </div>
-        </div>
+      ) : !goals.length ? (
+        <Empty action={{ label: "Add a goal", onClick: () => compact ? navigate({ tab: "wealth", anchor: "sec-goals" }) : setEditing("new") }}>
+          Set a target, like $100k by June 2027, and see whether your plan gets you there on time.
+        </Empty>
       ) : (
         <div>
           {shown.map((g) => {
             const tone = g.pct >= 100 ? "var(--color-up)" : g.on_pace === false ? "var(--color-amber)" : "var(--color-cyan)";
             return (
-              <div key={g.id} className="border-t border-edge/50 first:border-t-0">
+              <Row key={g.id} onClick={compact ? undefined : () => setEditing(g.id)} label={`Edit ${g.name}`}>
                 <div className="flex items-center gap-3 px-4 py-3">
                   <div className="relative">
                     <Ring pct={g.pct} tone={tone} size={compact ? 54 : 64} />
@@ -189,12 +191,7 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
                       {whole(g.current)} of {whole(g.target)} {g.account_id != null ? ` · ${acctName(g.account_id)}` : g.name.toLowerCase().includes(METRIC[g.metric].toLowerCase()) ? "" : ` · ${METRIC[g.metric]}`}{g.date && ` · by ${monthYear(g.date)}`}
                     </div>
                   </div>
-                  {!compact && (
-                    <div className="flex -mr-2">
-                      <button className="w-10 h-10 grid place-items-center rounded-full text-faint hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => setEditing(g.id)} title="Edit" aria-label={`Edit ${g.name}`}><Pencil size={15} /></button>
-                      <button className="w-10 h-10 grid place-items-center rounded-full text-faint hover:text-down hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => { setDelErr(null); setConfirmDel(confirmDel === g.id ? null : g.id); }} title="Delete" aria-label={`Delete ${g.name}`}><Trash2 size={15} /></button>
-                    </div>
-                  )}
+                  {!compact && <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden />}
                 </div>
                 {!compact && g.pct < 100 && (
                   <p className="px-4 pb-4 -mt-1 text-note text-dim leading-relaxed tabular-nums">
@@ -205,23 +202,12 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
                     {g.on_pace === false && g.monthly_needed != null && <> Saving {isHidden() ? "•••" : whole(g.monthly_needed)} a month gets you there on time even with no growth.</>}
                   </p>
                 )}
-                {confirmDel === g.id && (
-                  <div role="group" aria-label={`Delete ${g.name}?`} className="mx-4 mb-3 rounded-xl border border-edge2 p-3 space-y-2">
-                    <p className="text-head text-txt">Delete &ldquo;{g.name}&rdquo;?</p>
-                    {delErr && <p role="alert" className="text-body text-down">{delErr}</p>}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button className="btn !min-h-11" onClick={() => setConfirmDel(null)}>Keep</button>
-                      <button className="btn !min-h-11 !bg-down !border-down !text-bg" onClick={() => del(g.id)}>Delete</button>
-                    </div>
-                  </div>
-                )}
-                {editing === g.id && <Form g={g} accounts={accounts} onDone={done} />}
-              </div>
+              </Row>
             );
           })}
-          {editing === "new" && <Form accounts={accounts} onDone={done} />}
         </div>
       )}
+      {editing && <Form key={editing} g={goals?.find((g) => g.id === editing)} accounts={accounts} onDone={done} />}
     </section>
   );
 }

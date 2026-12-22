@@ -386,11 +386,6 @@ export default function Dashboard() {
           <WealthPages page={wealthPage} onOpen={openWealthPage} onClose={closeWealthPage} />
         )}
 
-        {tab === "trading" && botTools && (
-          <footer className="pb-4 pt-2 text-center text-caption text-faint font-medium">
-            Quality over quantity · Confluence + sweep + 2:1 RR minimum · 70% win rate target
-          </footer>
-        )}
         </div>
       </main>
     </div>

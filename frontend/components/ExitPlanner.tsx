@@ -3,11 +3,12 @@
 import InfoTip from "./InfoTip";
 import Skeleton from "./Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Plus, RefreshCw, Target, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Target, Trash2 } from "lucide-react";
 import type { ZoneHolding, ZonesResponse } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
+import { Empty, RefreshButton } from "./ui";
 
 interface Sel { kind: "stock" | "crypto"; symbol: string }
 interface LadderRow { id: number; price: string; pct: string }
@@ -37,7 +38,7 @@ const mult = (n: number) => `${Number(n.toFixed(2))}×`;
 const units = (n: number) => (isHidden() ? "•••" : n.toLocaleString(undefined, { maximumFractionDigits: 6 }));
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-caption font-semibold text-faint">{children}</div>
+  <div className="text-note font-semibold text-dim">{children}</div>
 );
 
 export default function ExitPlanner() {
@@ -52,7 +53,6 @@ export default function ExitPlanner() {
   const [trail, setTrail] = useState("");
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [presetOpen, setPresetOpen] = useState(false);
   const nextId = useRef(1);
 
   const load = () => {
@@ -150,17 +150,16 @@ export default function ExitPlanner() {
   };
   const removeRow = (id: number) => { haptic(); setRows((rs) => rs.filter((r) => r.id !== id)); };
 
-  const presets: { label: string; build: () => [number, number][] }[] = base == null ? [] : [
-    { label: `Ladder 25% at 2×/3×/4× ${c ? "cost" : "today"}`, build: () => [[2, 25], [3, 25], [4, 25]] },
-    { label: "Thirds at +50/+100/+200%", build: () => [[1.5, 33], [2, 33], [3, 34]] },
+  const presets: { label: string; sub: string; build: () => [number, number][] }[] = base == null ? [] : [
+    { label: "Sell as it climbs", sub: `25% each at 2×, 3× and 4× ${c ? "your cost" : "today's price"}`, build: () => [[2, 25], [3, 25], [4, 25]] },
+    { label: "Sell in thirds", sub: "A third each when it's up 50%, 100% and 200%", build: () => [[1.5, 33], [2, 33], [3, 34]] },
     c
-      ? { label: "Take initial back at 2×", build: () => [[2, 50]] }
-      : { label: "Sell half at 2× today", build: () => [[2, 50]] },
+      ? { label: "Get your money back", sub: "Sell half when it doubles, keep the rest", build: () => [[2, 50]] }
+      : { label: "Sell half at double", sub: "Half goes at 2× today's price, keep the rest", build: () => [[2, 50]] },
   ];
   const applyPreset = (steps: [number, number][]) => {
     if (base == null) return;
     haptic();
-    setPresetOpen(false);
     setRows(steps.map(([m, pct]) => ({ id: nextId.current++, price: numStr(base * m), pct: String(pct) })));
     setNote(null);
   };
@@ -218,27 +217,25 @@ export default function ExitPlanner() {
             <p>Plan your sells like a budget: pick the prices you would sell at and how much of today&apos;s position goes at each one. The totals show what you would cash out and keep.</p>
             <p>Saved plans are checked every 10 minutes and you get a notification when a level is reached. You can also add a stop loss or a trailing stop to protect the downside.</p>
           </InfoTip>
-          <button className="btn !py-1.5 !px-2" onClick={load} disabled={loading} title="Refresh" aria-label="Refresh holdings">
-            <RefreshCw size={12} className={loading ? "animate-spin" : ""} />
-          </button>
+          <RefreshButton what="holdings" busy={loading} onClick={load} />
         </div>
       </div>
 
       {loading && !data && <div className="p-3 space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}
-      {failed && !data && <p className="px-3 py-6 text-center text-dim text-note">Couldn&apos;t load your holdings. Try refresh.</p>}
+      {failed && !data && <Empty retry={load}>Couldn&apos;t load your holdings.</Empty>}
 
       {data && (
         <>
           {/* Picker */}
-          <div className="px-3 py-2 border-b border-edge">
+          <div className="px-4 py-3 border-b border-edge">
             <div className="flex gap-1.5 overflow-x-auto pr-6 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" data-noswipe>
               {holdings.map((h) => {
                 const on = sel?.symbol === h.symbol && sel.kind === h.kind;
                 return (
                   <button key={`${h.kind}-${h.symbol}`} onClick={() => choose({ kind: h.kind, symbol: h.symbol })} aria-pressed={on}
-                          className={`shrink-0 h-10 px-3 inline-flex items-center rounded-md border text-note font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim"}`}>
+                          className="chip">
                     {h.symbol}
-                    {planned.has(`${h.kind}:${h.symbol}`) && <><span className="ml-1.5 w-1.5 h-1.5 rounded-full bg-up" aria-hidden /><span className="sr-only"> (has a plan)</span></>}
+                    {planned.has(`${h.kind}:${h.symbol}`) && <><span className="w-1.5 h-1.5 rounded-full bg-up" aria-hidden /><span className="sr-only"> (has a plan)</span></>}
                   </button>
                 );
               })}
@@ -247,21 +244,42 @@ export default function ExitPlanner() {
           </div>
 
           {holdings.length === 0 ? (
-            <div className="px-3 py-4 flex flex-wrap items-center gap-3">
-              <p className="text-note text-dim">Add holdings in Wealth to plan your exits.</p>
-              <button className="btn min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Go to Wealth</button>
-            </div>
+            <Empty action={{ label: "Add holdings", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Add what you hold to plan when to sell it.</Empty>
           ) : !holding ? null : (
             <div className="p-4 max-lg:space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:items-start">
               <div className="space-y-4 min-w-0">
-              <p className="text-body text-dim tabular-nums leading-snug">
-                You hold <span className="font-bold text-txt">{units(Q)} {sym}</span>
-                {" · "}cost {c != null ? <span className="text-txt font-semibold">{isHidden() ? "$•••••" : `$${fmtPrice(c)}`}</span> : "not set"}
-                {" · "}now <span className="text-txt font-semibold">{p != null ? `$${fmtPrice(p)}` : "—"}</span>
-              </p>
+              <dl className="grid grid-cols-3 gap-3">
+                {([["You hold", `${units(Q)} ${sym}`], ["Your cost", c == null ? "Not set" : isHidden() ? "$•••••" : `$${fmtPrice(c)}`], ["Price now", p != null ? `$${fmtPrice(p)}` : "—"]] as const).map(([k, v]) => (
+                  <div key={k} className="min-w-0">
+                    <dt className="text-note text-dim">{k}</dt>
+                    <dd className="text-title font-semibold leading-tight tabular-nums text-txt truncate">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              {/* Nothing planned yet: ready-made plans to start from */}
+              {!hasRows && presets.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Start with a ready-made plan</Label>
+                  <ul id="exit-presets" className="rounded-xl border border-edge2 bg-panel2/40 divide-y divide-edge overflow-hidden">
+                    {presets.map((ps) => (
+                      <li key={ps.label}>
+                        <button onClick={() => applyPreset(ps.build())}
+                                className="w-full min-h-[56px] flex items-center gap-3 px-3 py-2 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan">
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-body font-semibold text-txt">{ps.label}</span>
+                            <span className="block text-note text-dim">{ps.sub}</span>
+                          </span>
+                          <ChevronRight size={16} className="text-faint shrink-0" aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Totals */}
-              <div className="rounded-xl border border-edge bg-panel2/40 p-3 space-y-3">
+              {hasRows && <div className="rounded-xl border border-edge bg-panel2/40 p-3 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="min-w-0">
                     <Label>Total cashed out</Label>
@@ -301,31 +319,10 @@ export default function ExitPlanner() {
                     Your levels add up to {Number(calc.rawTotal.toFixed(1))}% of the position. Only the first 100% counts, starting from the lowest target.
                   </p>
                 )}
-              </div>
+              </div>}
 
               </div>
               <div className="space-y-4 min-w-0">
-              {/* Presets */}
-              {presets.length > 0 && (
-                <div>
-                  <button className="btn min-h-10" onClick={() => setPresetOpen((o) => !o)} aria-expanded={presetOpen} aria-controls="exit-presets">
-                    Start from a preset
-                    <ChevronDown size={14} className={`motion-safe:transition-transform ${presetOpen ? "rotate-180" : ""}`} aria-hidden />
-                  </button>
-                  {presetOpen && (
-                    <ul id="exit-presets" className="mt-1.5 rounded-xl border border-edge2 bg-panel2/60 divide-y divide-edge overflow-hidden">
-                      {presets.map((ps) => (
-                        <li key={ps.label}>
-                          <button onClick={() => applyPreset(ps.build())}
-                                  className="w-full min-h-11 px-3 py-2 text-left text-body font-semibold text-dim hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan">
-                            {ps.label}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
               {c == null && (
                 <p className="text-note text-dim leading-snug">
                   No cost basis on file, so profit can&apos;t be worked out and presets use today&apos;s price.{" "}
@@ -336,7 +333,7 @@ export default function ExitPlanner() {
               {/* Ladder */}
               <div className="space-y-2">
                 <Label>Sell ladder</Label>
-                {!hasRows && <p className="text-note text-dim">No sell levels yet. Pick a preset or add your first level.</p>}
+                {!hasRows && <p className="text-note text-dim">No sell levels yet. Pick a ready-made plan or add your own level.</p>}
                 {hasRows && (
                   <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 px-0.5 field-label" aria-hidden>
                     <span>Target price ($)</span><span>Sell (% of position)</span><span />
@@ -373,8 +370,8 @@ export default function ExitPlanner() {
                   );
                 })}
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn min-h-10" onClick={addRow} disabled={rows.length >= 12}><Plus size={14} /> Add level</button>
-                  {hasRows && <button className="btn min-h-10" onClick={() => { haptic(); setRows([]); setNote(null); }}>Clear</button>}
+                  <button className="btn" onClick={addRow} disabled={rows.length >= 12}><Plus size={14} /> Add level</button>
+                  {hasRows && <button className="btn" onClick={() => { haptic(); setRows([]); setNote(null); }}>Start over</button>}
                 </div>
               </div>
 
@@ -398,13 +395,10 @@ export default function ExitPlanner() {
                 </p>
               )}
 
-              {/* Save */}
-              <div className="border-t border-edge pt-3 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button className="btn btn-primary min-h-10" onClick={save} disabled={!canSave}>{saving ? "Saving…" : "Save plan"}</button>
-                  {hasSaved && <button className="btn min-h-10" onClick={removePlan} disabled={saving}>Remove plan</button>}
-                  {savedRule?.tp?.length ? <span className="text-caption text-faint tabular-nums">Saved plan: {savedRule.tp.length} level{savedRule.tp.length === 1 ? "" : "s"}</span> : null}
-                </div>
+              {/* Save: only once there is something to save or remove */}
+              {(hasRows || hasSaved || !!stop || !!trail || note) && <div className="border-t border-edge pt-4 space-y-2">
+                  <button className="btn btn-primary btn-lg w-full" onClick={save} disabled={!canSave}>{saving ? "Saving…" : "Save plan"}</button>
+                  {hasSaved && <button className="btn btn-lg btn-quiet-danger w-full" onClick={removePlan} disabled={saving}>Remove plan</button>}
                 <p className="text-note text-dim leading-snug" aria-live="polite">
                   {c == null
                     ? "Saving needs a cost basis, because levels and stops are measured against your cost. Add one in Wealth."
@@ -412,7 +406,7 @@ export default function ExitPlanner() {
                       ? `${dropped} level${dropped === 1 ? " is" : "s are"} at or below your cost or past the six-level limit and won't be saved.`
                       : "Saved plans are checked every 10 minutes and you get a notification when a level is reached.")}
                 </p>
-              </div>
+              </div>}
               </div>
             </div>
           )}

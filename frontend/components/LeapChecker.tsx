@@ -44,7 +44,7 @@ function riskRead(r: number | null): { text: string; tone: string } | null {
 }
 
 const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-caption font-semibold text-faint">{children}</div>
+  <div className="text-note font-semibold text-dim">{children}</div>
 );
 
 function Tile({ k, children, note }: { k: string; children: React.ReactNode; note?: React.ReactNode }) {
@@ -119,7 +119,7 @@ function PayoffLine({ c, spot, symbol, expiry }: { c: Contract; spot: number; sy
         <div className={`absolute inset-0 pointer-events-none motion-safe:transition-opacity ${x != null ? "opacity-0" : ""}`} aria-hidden>
           <span className="absolute w-2 h-2 -ml-1 -mt-1 rounded-full bg-txt ring-2 ring-panel" style={{ left: `${beLeft}%`, top: `${zeroY}%` }} />
           <span className="absolute whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-dim tabular-nums"
-                style={{ left: `${beLeft}%`, top: `${zeroY}%`, transform: `translate(${beLeft > 70 ? "-100%" : "-50%"}, calc(-100% - 6px))` }}>
+                style={{ left: `${beLeft}%`, top: `${zeroY}%`, transform: `translate(${beLeft > 35 ? "calc(-100% - 2px)" : "-50%"}, calc(-100% - 6px))` }}>
             Breakeven {usd(c.breakeven)}
           </span>
           <span className="absolute left-0 whitespace-nowrap rounded bg-panel/85 px-1.5 py-0.5 text-caption leading-none text-dim tabular-nums" style={{ top: `${yPct(yMin)}%`, transform: "translateY(calc(-100% - 5px))" }}>
@@ -195,7 +195,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
   const sameMonth = (d: string) => expiries.filter((e) => e.date.slice(0, 7) === d.slice(0, 7)).length > 1;
   const read = riskRead(longRisk);
   const chip = (on: boolean) =>
-    `shrink-0 min-h-10 px-3 rounded-md border text-note font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/50 bg-up/10 text-up" : "border-edge2 text-dim hover:text-txt"}`;
+    `shrink-0 min-h-10 rounded-xl border text-note font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${on ? "border-up/60 bg-up/15 text-txt" : "border-edge2 text-dim hover:text-txt"}`;
 
   return (
     <div id="sec-leap" className="px-4 py-3 border-t border-edge scroll-mt-28">
@@ -222,7 +222,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
               {expiries.map((e) => (
                 <button key={e.date} aria-pressed={e.date === fresh.expiry} aria-label={`Expires ${fmtLong(e.date)}`}
                         onClick={() => { if (e.date !== fresh.expiry) { haptic(); setExpiry(e.date); } }}
-                        className={chip(e.date === fresh.expiry)}>
+                        className="chip">
                   {fmtChip(e.date, sameMonth(e.date))}
                 </button>
               ))}
@@ -231,9 +231,9 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
               {contracts.map((k) => (
                 <button key={k.strike} aria-pressed={k === c} aria-label={`Strike ${usdStrike(k.strike)}, ${LABEL_NAME[k.label] ?? k.label}`}
                         onClick={() => { haptic(); setPick(k.label); }}
-                        className={`${chip(k === c)} !px-1 sm:!px-4 min-h-11 flex flex-col items-center justify-center leading-tight`}>
+                        className={`${chip(k === c)} px-1 sm:px-4 min-h-12 flex flex-col items-center justify-center leading-tight`}>
                   <span className="text-body">{usdStrike(k.strike)}</span>
-                  <span className={`text-caption font-medium ${k === c ? "text-up" : "text-faint"}`}>{LABEL_NAME[k.label] ?? k.label}</span>
+                  <span className="text-note font-normal text-dim">{LABEL_NAME[k.label] ?? k.label}</span>
                 </button>
               ))}
             </div>
@@ -265,7 +265,7 @@ export default function LeapChecker({ symbol, price, longRisk }: { symbol: strin
 
           {/* Payoff at expiry */}
           <div>
-            <div className="text-caption text-faint mb-0.5">Profit at expiry, per contract</div>
+            <div className="text-note text-dim mb-1">Profit at expiry, per contract</div>
             <PayoffLine c={c} spot={spot} symbol={fresh.symbol} expiry={fresh.expiry!} />
           </div>
 

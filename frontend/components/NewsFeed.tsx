@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Newspaper, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
+import { Newspaper, TrendingDown, TrendingUp } from "lucide-react";
 import type { NewsItem, NewsResponse } from "@/lib/types";
-import { api, timeAgo } from "@/lib/api";
+import { api, ago } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
-import Glide from "./Glide";
 import { SkeletonRows } from "./Skeleton";
+import { Empty, MoreButton, RefreshButton, Seg } from "./ui";
 
 type MineItem = NewsItem & { moves?: Record<string, number | null> };
 let mineCache: { items: MineItem[]; symbols: string[] } | null = null;
@@ -46,7 +46,7 @@ function NewsRow({ item }: { item: MineItem }) {
         {lean && <span className={`inline-flex items-center gap-1 font-semibold ${lean.cls}`}><lean.icon size={13} aria-hidden />{lean.label}</span>}
         <span>{item.source}</span>
         <span aria-hidden>·</span>
-        <span>{timeAgo(item.published)}</span>
+        <span>{ago(item.published)}</span>
       </div>
     </article>
   );
@@ -80,39 +80,21 @@ export default function NewsFeed({
       <div className="panel-head">
         <span className="panel-title"><Newspaper size={14} />News for you</span>
         <div className="flex items-center gap-2">
-          <button className="btn !py-1.5 !px-2" disabled={busy} title="Refresh headlines"
-                  onClick={() => (tab === "mine" ? setReload((n) => n + 1) : onRefresh())}>
-            <RefreshCw size={12} className={busy ? "animate-spin" : ""} />
-          </button>
+          <RefreshButton what="headlines" busy={busy} onClick={() => (tab === "mine" ? setReload((n) => n + 1) : onRefresh())} />
         </div>
       </div>
-      <div className="flex border-b border-edge text-body">
-        {(["mine", "watchlist", "macro"] as const).map((t) => (
-          <button
-            key={t}
-            aria-pressed={tab === t}
-            onClick={() => { setTab(t); setAll(false); }}
-            className={`flex-1 min-h-10 py-2 font-semibold transition-colors ${
-              tab === t ? "text-up" : "text-dim hover:text-txt"
-            }`}
-          >
-            {t === "mine" ? "My holdings" : t === "watchlist" ? "Watchlist" : "Markets"}
-          </button>
-        ))}
-        <Glide className="border-b-2 border-up" />
+      <div className="px-4 py-3 border-b border-edge">
+        <Seg label="Which news" value={tab} onChange={(t) => { setTab(t); setAll(false); }}
+             options={[["mine", "My holdings"], ["watchlist", "Watchlist"], ["macro", "Markets"]]} />
       </div>
       <div>
         {items.length === 0 && (
-          busy ? <SkeletonRows rows={5} /> : <p className="p-4 text-body text-dim">No headlines right now.</p>
+          busy ? <SkeletonRows rows={5} /> : <Empty>No headlines right now.</Empty>
         )}
         {items.slice(0, all ? undefined : FIRST).map((item) => (
           <NewsRow key={item.id} item={item} />
         ))}
-        {!all && items.length > FIRST && (
-          <button onClick={() => setAll(true)} className="w-full min-h-11 border-t border-edge text-body font-semibold text-up hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-            Show {items.length - FIRST} more
-          </button>
-        )}
+        {items.length > FIRST && <MoreButton open={all} more={`Show all ${items.length}`} onClick={() => setAll(!all)} />}
       </div>
     </section>
   );
