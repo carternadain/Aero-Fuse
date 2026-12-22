@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { LayoutGrid } from "lucide-react";
 import { fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { sectorMoves, useDiscover, type Period } from "@/lib/discover";
@@ -21,7 +22,7 @@ export default function SectorMap() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Sectors</span>
+        <span className="panel-title"><LayoutGrid size={14} />Sectors</span>
         <Seg compact label="Time range" value={p} onChange={setP} options={PERIODS} />
       </div>
       {!rows ? (

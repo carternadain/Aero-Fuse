@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Flag, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
@@ -135,9 +135,7 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [accounts, setAccounts] = useState<AssetAcct[]>([]);
 
-  const [failed, setFailed] = useState(false);
-  const load = () => { setFailed(false); api.get<{ goals: Goal[] }>("/api/goals").then((r) => setGoals(r.goals)).catch(() => setFailed(true)); };
-  useEffect(load, []);
+  useEffect(() => { api.get<{ goals: Goal[] }>("/api/goals").then((r) => setGoals(r.goals)).catch(() => setGoals([])); }, []);
   useEffect(() => {
     api.get<{ accounts: { id: number; name: string; kind: string }[] }>("/api/accounts") // compact (Home) still needs names for the row label
       .then((r) => setAccounts((r.accounts ?? []).filter((a) => a.kind === "asset").map((a) => ({ id: a.id, name: a.name }))))
@@ -153,17 +151,15 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
     <section className="panel">
       <div className="panel-head">
         {/* Home has no section heading above this card, so it keeps its title there */}
-        {compact ? <span className="panel-title">Goals</span>
-          : <span className="panel-title">Your goals</span>}
+        {compact ? <span className="panel-title"><Flag size={14} />Goals</span>
+          : <span className="panel-title"><Flag size={14} />Your goals</span>}
         {compact ? (
           <button className="btn" onClick={() => navigate({ tab: "wealth", anchor: "sec-goals" })}>Manage</button>
         ) : (
           <button className="btn btn-primary btn-icon" onClick={() => setEditing("new")} aria-label="Add a goal"><Plus size={16} /></button>
         )}
       </div>
-      {!goals && failed ? (
-        <Empty retry={load}>Couldn&apos;t load your goals.</Empty>
-      ) : !goals ? (
+      {!goals ? (
         <div className="p-3"><Skeleton className="h-16" /></div>
       ) : !goals.length ? (
         <Empty action={{ label: "Add a goal", onClick: () => compact ? navigate({ tab: "wealth", anchor: "sec-goals" }) : setEditing("new") }}>

@@ -108,6 +108,7 @@ export default function PriceChart({
     const y = (p: number) => TOP + ((hi - p) / (hi - lo || 1)) * (height - TOP);
     const d = smoothPath(pts.map((q) => y(q.p)), 1000 / (n - 1));
     return (
+      <>
       <svg className="absolute inset-0 w-full h-full overflow-visible" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
@@ -121,8 +122,12 @@ export default function PriceChart({
                 strokeOpacity={0.7} vectorEffect="non-scaling-stroke" />
         )}
         <path d={`${d}L1000 ${height}L0 ${height}Z`} fill={`url(#${gid})`} />
+      </svg>
+      {/* on its own, so Home's glow is measured in real pixels instead of stretching with the drawing */}
+      <svg className="price-line absolute inset-0 w-full h-full overflow-visible" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
         <path d={d} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>
+      </>
     );
   }, [pts, n, bars, up, color, lo, hi, range, height, data?.baseline]);
 

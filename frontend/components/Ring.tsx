@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 export interface RingItem { key: string; v: number; color: string }
 
@@ -31,7 +31,7 @@ export default function Ring({ items, active, onHover, onPick, children }: {
   });
 
   return (
-    <div className="orbit" data-focus={active != null || undefined}>
+    <div className="orbit" style={{ "--glow": (items.find((i) => i.key === active) ?? items[0])?.color } as CSSProperties} data-focus={active != null || undefined}>
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden className="block w-full h-full overflow-visible">
         <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="var(--color-panel2)" strokeOpacity={0.55} strokeWidth={W} />
         {arcs.map((a, i) => (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Briefcase, Plus } from "lucide-react";
 import type { Position } from "@/lib/types";
 import { api, fmtPct, fmtPrice } from "@/lib/api";
 import { askText } from "./DialogHost";
@@ -107,7 +107,7 @@ export default function Portfolio({
   return (
     <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
-        <span className="panel-title">Positions</span>
+        <span className="panel-title"><Briefcase size={14} />Positions</span>
         <div className="flex items-center gap-2">
           <span className={`text-note font-bold tabular-nums ${totalUsd > 0 ? "text-up" : totalUsd < 0 ? "text-down" : "text-dim"}`}>
             {isHidden() ? MASK : <>{totalUsd >= 0 ? "+" : "−"}${Math.abs(Math.round(totalUsd)).toLocaleString()}</>}

@@ -5,7 +5,7 @@
 // net worth grows by itself. Rows here; add/edit in a sheet.
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Repeat } from "lucide-react";
 import { api, fmtPrice } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtQty, isHidden, MASK, usePrivacy } from "@/lib/privacy";
@@ -101,7 +101,7 @@ export default function AutoInvest() {
   return (
     <section className="panel" aria-labelledby="autoinvest-h">
       <div className="panel-head">
-        <span className="panel-title" id="autoinvest-h">Auto-invest</span>
+        <span className="panel-title" id="autoinvest-h"><Repeat size={14} />Auto-invest</span>
         {!!rules?.length && (
           <button className="btn btn-primary btn-icon" onClick={() => { haptic(); setSheet("new"); }} aria-label="Add a recurring buy"><Plus size={16} /></button>
         )}

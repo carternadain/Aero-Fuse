@@ -3,7 +3,7 @@
 import InfoTip from "./InfoTip";
 import { useEffect, useState } from "react";
 import { haptic } from "@/lib/bus";
-import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Gauge, Info } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { Disclosure } from "./ui";
@@ -163,7 +163,7 @@ export default function RiskRating() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Risk rating</span>
+        <span className="panel-title"><Gauge size={14} />Risk rating</span>
         <span className="flex items-center gap-1 text-caption text-faint">How much could swing hard
           <InfoTip topic="the risk rating"><p>Rules of thumb computed from your own numbers, not financial advice.</p></InfoTip>
         </span>

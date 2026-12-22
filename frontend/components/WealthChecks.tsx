@@ -1,36 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CalendarX2, Gift, Landmark, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/api";
-import { useFacts } from "@/lib/facts";
-import { useLive } from "@/lib/live";
 import { useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
 import type { RiskReport } from "./RiskRating";
-import Skeleton from "./Skeleton";
 import { haptic, navigate } from "@/lib/bus";
 import { Empty, Sheet, SheetActions } from "./ui";
 
-// IRS limits by year. The next year's come out each November: add a line then.
-// 2026: IR-2025-111. 2027: Notice 2026-66, https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500
-interface Limits { k401: number; k401CatchUp50: number; k401CatchUp60to63: number; ira: number; iraCatchUp50: number; roth: string }
-const LIMITS: Record<number, Limits> = {
-  2026: { k401: 24_500, k401CatchUp50: 8_000, k401CatchUp60to63: 11_250, ira: 7_500, iraCatchUp50: 1_100, roth: "$153k to $168k" },
-  2027: { k401: 25_500, k401CatchUp50: 8_500, k401CatchUp60to63: 11_750, ira: 7_500, iraCatchUp50: 1_100, roth: "$158k to $173k" },
+// IRS limits for 2026 (IR-2025-111, Nov 13 2025). Update each November.
+const LIMIT_YEAR = 2026;
+const LIMITS = {
+  k401: 24_500, k401CatchUp50: 8_000, k401CatchUp60to63: 11_250,
+  ira: 7_500, iraCatchUp50: 1_100,
 };
-const NEWEST = Math.max(...Object.keys(LIMITS).map(Number));
-const k401For = (l: Limits, age: number) => l.k401 + (age >= 60 && age <= 63 ? l.k401CatchUp60to63 : age >= 50 ? l.k401CatchUp50 : 0);
-const iraFor = (l: Limits, age: number) => l.ira + (age >= 50 ? l.iraCatchUp50 : 0);
 
 interface Contribution {
   id: number; account: string; plan_type: "401k" | "ira" | "other";
   monthly: number; monthly_match: number; monthly_match_max: number | null;
 }
+interface Holding { kind: string; symbol: string; display: string; value: number | null; label: string }
 
-function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Card({ icon, title, action, children }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="panel">
-      <div className="panel-head"><h3 className="panel-title">{title}</h3>{action}</div>
+      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3>{action}</div>
       <div className="p-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -51,36 +46,35 @@ function occExpiry(occ: string): Date | null {
 }
 
 export default function WealthChecks() {
-  const [rows, setRows] = useState<Contribution[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [rows, setRows] = useState<Contribution[]>([]);
   const [risk, setRisk] = useState<RiskReport | null>(null);
-  const { holdings, loaded } = useLive();
-  const { facts, failed: noFacts, reload } = useFacts();
-  const spend = facts?.spending.amount ?? null;
+  const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [spend, setSpend] = useState<number | null>(null);
   const [spendDraft, setSpendDraft] = useState("");
   const [editSpend, setEditSpend] = useState(false);
   const age = useAge();
 
   const load = () => {
-    setFailed(false);
-    api.get<{ contributions: Contribution[] }>("/api/contributions").then((r) => setRows(r.contributions)).catch(() => setFailed(true));
-    api.get<RiskReport>("/api/networth/risk").then(setRisk).catch(() => setFailed(true));
+    api.get<{ contributions: Contribution[] }>("/api/contributions").then((r) => setRows(r.contributions)).catch(() => {});
+    api.get<RiskReport>("/api/networth/risk").then(setRisk).catch(() => {});
+    api.get<{ holdings: Holding[] }>("/api/holdings").then((r) => setHoldings(r.holdings)).catch(() => {});
+    api.get<{ monthly_expenses: number | null }>("/api/settings").then((r) => {
+      setSpend(r.monthly_expenses);
+      setSpendDraft(r.monthly_expenses ? String(r.monthly_expenses) : "");
+    }).catch(() => {});
   };
-  useEffect(load, []);
 
-  const openSpend = () => { setSpendDraft(spend ? String(Math.round(spend)) : ""); setEditSpend(true); };
+  useEffect(() => {
+    load();
+  }, []);
+
   const saveSpend = async () => {
     const v = parseFloat(spendDraft.replace(/[$,]/g, ""));
     await api.put("/api/settings", { monthly_expenses: isNaN(v) ? null : v });
     setEditSpend(false);
     haptic();
-    reload();
+    load();
   };
-
-  // Nothing here says "$0" or "none" until it's known.
-  if (failed && !(rows && risk)) return <section className="panel"><Empty retry={load}>Couldn&apos;t load these checks.</Empty></section>;
-  if (!rows || !loaded || !risk || (!facts && !noFacts))
-    return <div className="lg:columns-2 gap-3 space-y-3" role="status" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-44" />)}</div>;
 
   // ── Free money (employer match) ──
   const k401s = rows.filter((r) => r.plan_type === "401k");
@@ -88,15 +82,13 @@ export default function WealthChecks() {
   const leftOnTable = matchKnown.reduce((t, r) => t + Math.max(0, (r.monthly_match_max ?? 0) - r.monthly_match), 0) * 12;
 
   // ── IRS limits (yearly pace = monthly × 12; limits are per person across all plans) ──
-  const thisYear = new Date().getFullYear();
-  const limitYear = Math.max(2026, Math.min(NEWEST, thisYear));
-  const limits = LIMITS[limitYear], next = LIMITS[limitYear + 1];
-  const k401Limit = k401For(limits, age), iraLimit = iraFor(limits, age);
+  const k401Limit = LIMITS.k401 + (age >= 60 && age <= 63 ? LIMITS.k401CatchUp60to63 : age >= 50 ? LIMITS.k401CatchUp50 : 0);
+  const iraLimit = LIMITS.ira + (age >= 50 ? LIMITS.iraCatchUp50 : 0);
   const k401Pace = k401s.reduce((t, r) => t + r.monthly, 0) * 12;
   const iraPace = rows.filter((r) => r.plan_type === "ira").reduce((t, r) => t + r.monthly, 0) * 12;
 
   // ── Emergency fund ──
-  const cash = risk.buckets.find((b) => b.key === "cash")?.value ?? 0;
+  const cash = risk?.buckets.find((b) => b.key === "cash")?.value ?? 0;
   const months = spend ? cash / spend : null;
 
   // ── Option expirations ──
@@ -111,7 +103,7 @@ export default function WealthChecks() {
 
   return (
     <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
-      <Card title="Employer match">
+      <Card icon={<Gift size={14} />} title="Employer match">
         {k401s.length === 0 ? (
           <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>Add your 401(k) to the Savings plan to see if you get the full employer match.</Empty>
         ) : (
@@ -153,10 +145,10 @@ export default function WealthChecks() {
         )}
       </Card>
 
-      <Card title={`${limitYear} contribution limits`}>
+      <Card icon={<Landmark size={14} />} title={`${LIMIT_YEAR} contribution limits`}>
         {[
           { name: "401(k)", pace: k401Pace, limit: k401Limit, note: "The match doesn't count toward this." },
-          { name: "IRA", pace: iraPace, limit: iraLimit, note: `Roth contributions phase out from ${limits.roth} of income if you file single.` },
+          { name: "IRA", pace: iraPace, limit: iraLimit, note: "Roth contributions phase out from $153k to $168k of income if you file single." },
         ].map((l) => {
           const room = l.limit - l.pace;
           return (
@@ -174,16 +166,10 @@ export default function WealthChecks() {
             </div>
           );
         })}
-        {next && (
-          <p className="text-body text-txt">
-            In {limitYear + 1} the 401(k) limit {k401For(next, age) === k401Limit ? "stays at" : "goes to"} {fmtUsd(k401For(next, age))} and
-            the IRA {iraFor(next, age) === iraLimit ? "stays at" : "goes to"} {fmtUsd(iraFor(next, age))}.
-          </p>
-        )}
         <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
-      <Card title="Emergency fund" action={spend ? <button className="btn" onClick={openSpend}>Edit</button> : undefined}>
+      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
         {months != null ? (
           <>
             <div className="flex items-baseline gap-2">
@@ -197,19 +183,18 @@ export default function WealthChecks() {
             <div className="flex justify-between text-caption text-faint -mt-2">
               <span>0</span><span>3 mo</span><span>6 mo</span>
             </div>
-            <p className="text-note text-dim leading-relaxed">
-              {facts!.spending.from === "recorded" && <>You spend about {fmtUsd(spend!)} a month, going by {facts!.spending.months === 1 ? "last month" : `your last ${facts!.spending.months} months`}. </>}
+            <p className="text-note text-dim">
               {months >= 6 ? "Fully covered: a job loss or emergency won't force you to sell investments at a bad time."
                 : months >= 3 ? `Solid cushion. ${fmtUsd(spend! * 6 - cash)} more gets you to 6 months.`
                 : `${fmtUsd(spend! * 3 - cash)} more gets you to 3 months, so you're not forced to sell in a crash.`}
             </p>
           </>
         ) : (
-          <Empty action={{ label: "Set monthly spending", onClick: openSpend }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
+          <Empty action={{ label: "Set monthly spending", onClick: () => setEditSpend(true) }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
         )}
       </Card>
 
-      <Card title="Option expirations">
+      <Card icon={<CalendarX2 size={14} />} title="Option expirations">
         {options.length === 0 ? (
           <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Options you hold show up here with the days they have left.</Empty>
         ) : (
@@ -246,7 +231,7 @@ export default function WealthChecks() {
               <input autoFocus className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
                      value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)} />
             </label>
-            <p className="text-note text-dim leading-snug">A rough number is fine. Leave it empty to go by the spending you record.</p>
+            <p className="text-note text-dim leading-snug">A rough number is fine. Your risk rating uses it too.</p>
             <SheetActions submit="Save" />
           </form>
         </Sheet>

@@ -2,9 +2,8 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useState } from "react";
-import { FlaskConical } from "lucide-react";
-import { FIRE_DEFAULTS, readFire, useFacts, yearlySpend, type SavedFire } from "@/lib/facts";
-import { useLive } from "@/lib/live";
+import { FlaskConical, Hourglass, Rocket, Sprout, Trophy } from "lucide-react";
+import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { isHidden } from "@/lib/privacy";
 import { useAge } from "@/lib/profile";
@@ -15,6 +14,19 @@ import { Empty } from "./ui";
 // Shares assumptions with the FIRE calculator (same localStorage key, and the same
 // age from lib/profile) so the two panels never disagree. Everything is in today's
 // dollars (real returns).
+interface FireInputs { returnPct: number; inflationPct: number; annualSpend: number; swrPct: number }
+const FIRE_DEFAULTS: FireInputs = { returnPct: 8, inflationPct: 3, annualSpend: 50000, swrPct: 4 };
+const FIRE_KEY = "fire-inputs-v1";
+
+function readFire(): FireInputs {
+  try {
+    const s = localStorage.getItem(FIRE_KEY);
+    return s ? { ...FIRE_DEFAULTS, ...JSON.parse(s) } : FIRE_DEFAULTS;
+  } catch {
+    return FIRE_DEFAULTS;
+  }
+}
+
 /** Month-by-month balance path; stops at `months`. */
 function path(start: number, monthly: number, annualReal: number, months: number): number[] {
   const r = Math.pow(1 + annualReal, 1 / 12) - 1;
@@ -40,10 +52,10 @@ function fmtWhen(months: number | null, age: number): string {
   return `${when} · age ${Math.round(age + yrs)}`;
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <section className="panel">
-      <div className="panel-head"><h3 className="panel-title">{title}</h3></div>
+      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3></div>
       <div className="p-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -59,11 +71,10 @@ function money(n: number): string {
 const MILESTONES = [25_000, 50_000, 75_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000];
 
 export default function MoneyLab() {
-  const { totals, loaded } = useLive();
-  const { facts, failed } = useFacts();
-  const nw = totals?.net_worth ?? 0, monthly = facts?.putting_away ?? 0;
-  const ready = loaded && (!!facts || failed);
-  const [fire, setFire] = useState<SavedFire>({ ...FIRE_DEFAULTS, touched: [] });
+  const [nw, setNw] = useState(0);
+  const [monthly, setMonthly] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [fire, setFire] = useState<FireInputs>(FIRE_DEFAULTS);
   const age = useAge();
   const [amount, setAmount] = useState("1");
   const [extra, setExtra] = useState(200);
@@ -72,11 +83,16 @@ export default function MoneyLab() {
     setFire(readFire());
     const onFire = () => setFire(readFire());
     window.addEventListener("fire-inputs", onFire);
+    Promise.all([
+      api.get<{ totals: { net_worth: number } }>("/api/accounts").then((r) => setNw(r.totals.net_worth)).catch(() => {}),
+      api.get<{ monthly_you: number; monthly_match: number }>("/api/contributions")
+        .then((r) => setMonthly(r.monthly_you + r.monthly_match)).catch(() => {}),
+    ]).then(() => setReady(true));
     return () => window.removeEventListener("fire-inputs", onFire);
   }, []);
 
   const real = (1 + fire.returnPct / 100) / (1 + fire.inflationPct / 100) - 1;
-  const fireNumber = yearlySpend(fire, facts) / (fire.swrPct / 100);
+  const fireNumber = fire.annualSpend / (fire.swrPct / 100);
   const HORIZON = 40 * 12;
 
   const calc = useMemo(() => {
@@ -113,7 +129,7 @@ export default function MoneyLab() {
   return (
     <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
       {/* 1 — Dollar time machine */}
-      <Card title="Dollar time machine">
+      <Card icon={<Hourglass size={14} />} title="Dollar time machine">
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="text-note text-dim">If you invest</span>
           <span className="relative">
@@ -149,7 +165,7 @@ export default function MoneyLab() {
       </Card>
 
       {/* 2 — The +$X effect */}
-      <Card title={`What an extra ${fmtUsd(extra)}/month does`}>
+      <Card icon={<Rocket size={14} />} title={`What an extra ${fmtUsd(extra)}/month does`}>
         <input type="range" aria-label="Extra invested per month, in dollars" min={25} max={1500} step={25} value={extra}
                onChange={(e) => setExtra(parseFloat(e.target.value))} className="w-full h-1 accent-up cursor-pointer" />
         <div className="space-y-2">
@@ -180,7 +196,7 @@ export default function MoneyLab() {
       </Card>
 
       {/* 3 — Milestones */}
-      <Card title="Next milestones at your current pace">
+      <Card icon={<Trophy size={14} />} title="Next milestones at your current pace">
         {nextMilestones.length > 0 && (
           <div>
             <div className="flex justify-between text-note text-dim mb-1">
@@ -197,16 +213,16 @@ export default function MoneyLab() {
         )}
         <ul className="divide-y divide-edge">
           {milestones.map(({ v, fire: isFire }) => (
-            <li key={`${v}${isFire}`} className="flex items-center justify-between gap-3 py-2 text-body">
+            <li key={`${v}${isFire}`} className="flex items-center justify-between py-2 text-body">
               <span className="font-semibold text-txt tabular-nums">{fmtUsd(v)}{isFire && <span className="font-normal text-dim"> · enough to stop working</span>}</span>
-              <span className="text-dim tabular-nums whitespace-nowrap">{fmtWhen(monthsUntil(calc.base, v), age)}</span>
+              <span className="text-dim tabular-nums">{fmtWhen(monthsUntil(calc.base, v), age)}</span>
             </li>
           ))}
         </ul>
       </Card>
 
       {/* 4 — Crossover */}
-      <Card title="When your money out-earns you">
+      <Card icon={<Sprout size={14} />} title="When your money out-earns you">
         {monthly === 0 ? (
           <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>
             Your investments earn about {fmtUsd(growthNow)} a month. Add what you put in to see when they out-earn you.

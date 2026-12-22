@@ -355,9 +355,9 @@ def income(holdings: list[dict]) -> dict:
         r["qty"] += h["qty"]
         r["value"] += h.get("value") or 0
         r["accounts"].add(h.get("label") or "")
-    # A year from today touches 13 calendar months: what's left of this one, and the same month next year.
-    end = today + timedelta(days=365)
-    by_month = {f"{today.year + (today.month - 1 + i) // 12}-{(today.month - 1 + i) % 12 + 1:02d}": 0.0 for i in range(13)}
+    months = [(today.replace(day=1) + timedelta(days=32 * i)).replace(day=1) for i in range(12)]
+    month_keys = [m.strftime("%Y-%m") for m in months]
+    by_month = {k: 0.0 for k in month_keys}
     rows = []
     for sym, r in by_sym.items():
         divs = dividends(sym)
@@ -376,7 +376,7 @@ def income(holdings: list[dict]) -> dict:
             k += 1
             if d <= today:
                 continue
-            if d > end:
+            if d.strftime("%Y-%m") not in by_month:
                 break
             nxt = nxt or d
             by_month[d.strftime("%Y-%m")] += last12[-1][1] * r["qty"]
@@ -389,9 +389,6 @@ def income(holdings: list[dict]) -> dict:
         })
     rows.sort(key=lambda x: x["annual"], reverse=True)
     total = sum(x["annual"] for x in rows)
-    first, last = next(iter(by_month)), list(by_month)[-1]  # show 12 when either end has nothing in it
-    if not by_month[first] or not by_month[last]:
-        del by_month[last if by_month[first] else first]
     return {"annual": round(total, 2), "monthly_avg": round(total / 12, 2), "holdings": rows,
             "by_month": [{"month": k, "amount": round(v, 2)} for k, v in by_month.items()]}
 
@@ -425,27 +422,39 @@ def why(kind: str, sym: str) -> dict:
     earn = market_data.stock_earnings(sym) if kind == "stock" else None
     levels = [lv for lv in db.list_levels() if lv["asset"].upper().replace("USDT", "").replace("USD", "") == sym]
 
-    # Said the way you'd say it to a friend; the technical numbers go out as their own fields.
     reasons: list[dict] = []
+    if sc:
+        reasons.append({"tone": "up" if sc["score"] >= 60 else "down" if sc["score"] < 40 else "flat",
+                        "text": f"1-year buy score {sc['score']:.0f}/100 ({sc['label']}); higher means a better entry. It blends "
+                                f"RSI, distance from the 200-day average and where price sits in its 52-week range."})
+        if sc.get("rsi") is not None:
+            r = sc["rsi"]
+            if r <= 30:
+                reasons.append({"tone": "up", "text": f"RSI {r:.0f}: oversold territory, it's sold off hard recently."})
+            elif r >= 70:
+                reasons.append({"tone": "down", "text": f"RSI {r:.0f}: overbought, it's run up fast recently."})
+            else:
+                reasons.append({"tone": "flat", "text": f"RSI {r:.0f}: neither stretched nor washed out."})
     if price and sma200:
         d = (price / sma200 - 1) * 100
-        off = f"{abs(d):.0f}% {'above' if d >= 0 else 'below'} its average price of the last 200 days"
-        was_up = sma50 >= sma200 if sma50 else d >= 0
-        if d >= 0:
-            text = f"Trending up: {off}." if was_up else f"Coming back: now {off}, after a weak stretch."
-        else:
-            text = f"Trending down: {off}." if not was_up else f"Losing ground: now {off}, after a strong stretch."
-        reasons.append({"tone": "up" if d >= 0 else "down", "text": text})
+        reasons.append({"tone": "up" if d >= 0 else "down",
+                        "text": f"{abs(d):.0f}% {'above' if d >= 0 else 'below'} its 200-day average "
+                                f"({'long-term uptrend' if d >= 0 else 'long-term downtrend'})."})
+    if sma50 and sma200:
+        reasons.append({"tone": "up" if sma50 >= sma200 else "down",
+                        "text": "50-day average is above the 200-day (golden-cross side)." if sma50 >= sma200
+                        else "50-day average is below the 200-day (death-cross side)."})
     if price and hi:
-        off_hi = (price / hi - 1) * 100
-        reasons.append({"tone": "up", "text": "At or near its highest price in a year."} if off_hi > -3 else
-                       {"tone": "flat", "text": f"{abs(off_hi):.0f}% under its highest price in a year, {_fmt(hi)}."})
-    r = sc.get("rsi") if sc else None
-    if r is not None and (r <= 30 or r >= 70):
-        reasons.append({"tone": "up" if r <= 30 else "down",
-                        "text": f"It has {'fallen' if r <= 30 else 'climbed'} hard and fast in the last few weeks."})
+        off = (price / hi - 1) * 100
+        if off > -3:
+            reasons.append({"tone": "up", "text": "Trading at or near its 52-week high."})
+        else:
+            reasons.append({"tone": "flat", "text": f"{abs(off):.0f}% below its 52-week high of {_fmt(hi)}."})
+    m1 = pct(21)
+    if m1 is not None and abs(m1) >= 10:
+        reasons.append({"tone": "up" if m1 > 0 else "down", "text": f"Moved {m1:+.0f}% over the past month."})
     if vol is not None:
-        reasons.append({"tone": "flat", "text": f"Moves about {vol:.1f}% on a normal day."})
+        reasons.append({"tone": "flat", "text": f"Typical daily move lately: about ±{vol:.1f}%."})
     days_to_earn = None
     if earn and earn.get("next_earnings"):
         try:
@@ -453,19 +462,17 @@ def why(kind: str, sym: str) -> dict:
         except ValueError:
             days_to_earn = None
         if days_to_earn is not None and 0 <= days_to_earn <= 21:
-            when = "today" if days_to_earn == 0 else "tomorrow" if days_to_earn == 1 else f"in {days_to_earn} days"
-            reasons.append({"tone": "flat", "text": f"Reports earnings {when}. Options usually cost more until then and less right after."})
-    if earn and earn.get("target_mean") and price:
-        t = (earn["target_mean"] / price - 1) * 100
-        gap = "about where it is now" if abs(t) < 1 else f"{abs(t):.0f}% {'above' if t > 0 else 'below'} today"
+            reasons.append({"tone": "flat", "text": f"Earnings in {days_to_earn} day{'s' if days_to_earn != 1 else ''}. "
+                                                    "Option premiums usually rise into the report and drop after it."})
+    if earn and earn.get("projection") and earn.get("target_mean"):
         reasons.append({"tone": "up" if earn.get("bias") == "bullish" else "down" if earn.get("bias") == "bearish" else "flat",
-                        "text": f"Analysts expect about {_fmt(earn['target_mean'])} within a year, {gap}."})
+                        "text": earn["projection"] + "."})
     for lv in levels:
         if price:
             d = (lv["price"] / price - 1) * 100
             reasons.append({"tone": "flat", "text": f"Your {lv['kind']} level {_fmt(lv['price'])}"
                                                     f"{' (' + lv['label'] + ')' if lv.get('label') else ''} is {abs(d):.1f}% "
-                                                    f"{'above' if d > 0 else 'below'} today's price."})
+                                                    f"{'above' if d > 0 else 'below'}."})
 
     return {
         "symbol": sym, "kind": kind, "name": name, "sector": sector, "price": price, "change_1d": q.get("change_1d"),

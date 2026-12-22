@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtPct } from "@/lib/api";
-import { openTicker } from "@/lib/bus";
-import { useLive, type LiveHolding } from "@/lib/live";
+import { LayoutGrid } from "lucide-react";
+import { useLive } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
-import OptionDetail from "./OptionDetail";
+import AssetDetail, { type LiveHolding } from "./AssetDetail";
 import Skeleton from "./Skeleton";
 
 interface Tile { key: string; label: string; value: number; pct: number | null; rep: LiveHolding }
@@ -58,18 +58,18 @@ export default function PortfolioHeatmap() {
   const live = useLive();
   const holdings = live.loaded ? live.holdings : null;
   const [detail, setDetail] = useState<LiveHolding | null>(null);
-  const look = (h: LiveHolding) => (h.kind === "option" ? setDetail(h) : openTicker({ symbol: h.symbol, kind: h.kind }));
   const box = useRef<HTMLDivElement>(null);
-  const [[W, H], setSize] = useState([0, 0]);
+  const [W, setW] = useState(0);
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]));
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  const H = W < 500 ? 300 : 340;
   const rects = useMemo(() => {
     if (!holdings) return [];
     // one tile per symbol, combining accounts (VOO in the Roth + Investing = one tile)
@@ -88,12 +88,12 @@ export default function PortfolioHeatmap() {
   const total = rects.reduce((t, r) => t + r.value, 0);
 
   return (
-    <section className="panel h-full flex flex-col">
+    <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Today&apos;s map</span>
+        <span className="panel-title"><LayoutGrid size={14} />Today&apos;s map</span>
         <span className="text-note text-dim">Bigger means you hold more</span>
       </div>
-      <div ref={box} className="relative m-2 flex-1 min-h-[300px] sm:min-h-[340px]">
+      <div ref={box} className="relative m-2" style={{ height: H }}>
         {!holdings ? (
           <Skeleton className="absolute inset-0" />
         ) : W > 0 && rects.length === 0 ? (
@@ -104,7 +104,7 @@ export default function PortfolioHeatmap() {
           rects.map((r) => {
             const big = r.w > 70 && r.h > 44, mid = r.w > 42 && r.h > 26;
             return (
-              <button key={r.key} onClick={() => look(r.rep)}
+              <button key={r.key} onClick={() => setDetail(r.rep)}
                       className="absolute overflow-hidden rounded-[6px] text-left transition-[filter] hover:brightness-125 active:brightness-150"
                       style={{ left: r.x + 1, top: r.y + 1, width: Math.max(0, r.w - 2), height: Math.max(0, r.h - 2), background: tileColor(r.pct) }}
                       title={`${r.label} · ${r.pct != null ? fmtPct(r.pct, 2) : "no change data"}`}>
@@ -127,7 +127,7 @@ export default function PortfolioHeatmap() {
         )}
       </div>
       {detail && holdings && (
-        <OptionDetail holding={detail} onClose={() => setDetail(null)} />
+        <AssetDetail holding={detail} all={holdings} portfolioTotal={total} onClose={() => setDetail(null)} />
       )}
     </section>
   );

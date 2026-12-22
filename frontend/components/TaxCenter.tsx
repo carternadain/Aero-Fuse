@@ -2,7 +2,7 @@
 
 import InfoTip from "./InfoTip";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Landmark, Plus, Trash2 } from "lucide-react";
 import { api, sentence } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtUsd } from "./NetWorth";
@@ -24,7 +24,7 @@ interface Candidate {
   term: Term | null; acquired: string | null; est_saved: number; wash_note: string; rebuy_after: string | null;
 }
 interface TaxReport {
-  year: number; years: number[]; rules_year: number;
+  year: number; years: number[];
   settings: { filing: "single" | "mfj"; income: number | null; state_rate: number; carryover: number };
   rates: { ordinary: number; ltcg: number; niit: number; state: number; assumed: boolean };
   summary: {
@@ -83,8 +83,8 @@ export default function TaxCenter() {
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <div className="min-w-0">
-            <h3 className="panel-title">So far in {d.year}</h3>
-            {d.days_left > 0 && <p className="text-note text-dim">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
+            <h3 className="panel-title"><Landmark size={14} />So far in {d.year}</h3>
+            {d.days_left > 0 && <p className="text-note text-dim pl-[31px]">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
           </div>
           <div className="flex items-center gap-1">
             {d.years.length > 1 && (
@@ -93,7 +93,7 @@ export default function TaxCenter() {
               </Select>
             )}
             <InfoTip topic="tax estimates">
-              <p>Estimates for planning, not tax advice. US federal {d.rules_year} rules.
+              <p>Estimates for planning, not tax advice. US federal 2026 rules.
                 {d.rates.assumed && ` Using ${Math.round(d.rates.ordinary * 100)}% / ${Math.round(d.rates.ltcg * 100)}% until you set your income.`}</p>
             </InfoTip>
           </div>

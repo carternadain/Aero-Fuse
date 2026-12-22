@@ -4,6 +4,7 @@
 // waits here until you say which stock you bought. Logging it adds the shares to your holdings.
 
 import { useEffect, useMemo, useState } from "react";
+import { CircleDollarSign } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, toast } from "@/lib/bus";
 import { fmtQty, usePrivacy } from "@/lib/privacy";
@@ -39,6 +40,7 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
     <section className="panel p-4 @container" aria-label={`${entry.name} waiting to invest`}>
       <div className="@2xl:flex items-center gap-4">
       <div className="flex-1 flex items-start gap-3">
+        <span className="shrink-0 size-9 rounded-[10px] flex items-center justify-center bg-up/15 text-up"><CircleDollarSign size={19} strokeWidth={2.2} /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-head font-semibold text-txt leading-tight tabular-nums">{entry.name}: {money(entry.balance)} waiting</h2>
           <p className="text-body text-dim mt-1 leading-snug">

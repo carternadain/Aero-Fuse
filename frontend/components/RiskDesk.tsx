@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { fmtPct } from "@/lib/api";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { Calculator, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { Trade } from "@/lib/types";
 
 type Settings = { account: number; riskPct: number; dailyLossPct: number };
@@ -73,7 +73,7 @@ export default function RiskDesk({ trades }: { trades: Trade[] }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Position sizing</span>
+        <span className="panel-title"><Calculator size={14} /> Position sizing</span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-edge">

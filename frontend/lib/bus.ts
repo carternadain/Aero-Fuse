@@ -28,8 +28,6 @@ export const openAlerts = (prefill?: { symbol: string; kind?: Kind; price?: numb
 /** Open Settings, optionally straight on one of its pages. */
 export type SettingsPage = "root" | "home" | "panels" | "backup";
 export const openSettings = (page: SettingsPage = "root") => emit("app:settings", page);
-/** Your year, one fact at a time. Pass it when it's already loaded. */
-export const openYear = (loaded?: unknown) => emit("app:year", loaded ?? null);
 export const openReport = (month?: string) => emit("app:report", month ?? null);
 
 /** Transactions were added, removed, re-filed or imported: panels built on them should reload. */
@@ -41,12 +39,6 @@ export const accountsChanged = () => emit("app:accounts", null);
 export const onAccountsChanged = (fn: () => void) => on<null>("app:accounts", fn);
 /** Open the sheet for updating every holding at once. */
 export const openHoldings = () => emit("app:holdings", null);
-
-/** The + button: open its menu, or go straight to one thing. */
-/** Check every balance you enter by hand. */
-export const openBalances = () => emit("app:balances", null);
-export type QuickKind = "spent" | "paid" | "trade" | "move" | "balances" | "afford";
-export const openQuick = (k?: QuickKind) => emit<QuickKind | null>("app:quick", k ?? null);
 
 /** Light tap on Android (iOS Safari doesn't expose vibration). */
 export function haptic(ms = 8) {

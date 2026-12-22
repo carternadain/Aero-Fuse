@@ -14,13 +14,9 @@ import AllocationDonut from "./AllocationDonut";
 import AccountCards from "./AccountCards";
 import SinceLastVisit from "./SinceLastVisit";
 import StarredList from "./StarredList";
-import DaySentence from "./DaySentence";
-import FirstRun from "./FirstRun";
-import TwoWeeks, { useAhead } from "./TwoWeeks";
 import Goals from "./Goals";
-import { YearBanner } from "./YearStory";
 import { ReportBanner } from "./MonthlyReport";
-import { useLive, type Section } from "@/lib/live";
+import type { Section } from "@/lib/live";
 import TodayBrief from "./TodayBrief";
 import { CashInvestPrompts } from "./CashInvestPrompt";
 import Panes, { type Pane } from "./Panes";
@@ -30,8 +26,7 @@ import { greeting } from "@/lib/greeting";
 
 // Home cards, in order. `simple` = shown by default in Simple mode (Pro shows all).
 export const HOME_CARDS: { id: string; label: string; simple: boolean; group: string }[] = [
-  { id: "brief", label: "Worth knowing", simple: true, group: "Top" },
-  { id: "ahead", label: "Next two weeks", simple: true, group: "Top" },
+  { id: "brief", label: "Today's brief", simple: true, group: "Top" },
   { id: "chart", label: "Net worth chart", simple: true, group: "Your money" },
   { id: "heatmap", label: "Today's map (heatmap)", simple: false, group: "Your money" },
   { id: "allocation", label: "Allocation donut", simple: true, group: "Your money" },
@@ -76,15 +71,13 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
   // The page is built ahead of time, so the clock is read after it loads in your own time zone.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
-  const hi = now ? greeting(now.getHours()) : "Welcome back.", date = now?.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-  const ahead = useAhead();
-  const { loaded, cached, failed, holdings, accounts } = useLive();
+  const hi = now ? greeting(now.getHours()) : "Welcome back.", hello = hi.slice(0, -1); // the punctuation is drawn in amber
   const [risk, setRisk] = useState<RiskReport | null>(null);
   const [plan, setPlan] = useState<{ monthly_you: number; monthly_match: number } | null>(null);
   const [only, setOnly] = useState<Section | null>(null);
   const prefs = usePrefs();
   // a card hidden by default still appears when search or the brief jumps to it
-  const ANCHOR: Record<string, string> = { heatmap: "sec-heatmap", allocation: "sec-allocation", week: "sec-week", accounts: "sec-accounts", chart: "sec-networth", ahead: "sec-ahead" };
+  const ANCHOR: Record<string, string> = { heatmap: "sec-heatmap", allocation: "sec-allocation", week: "sec-week", accounts: "sec-accounts", chart: "sec-networth" };
   const on = (id: string) => cardOn(id, prefs.mode, prefs.home) || (!!ANCHOR[id] && prefs.revealed.has(ANCHOR[id]));
 
   useEffect(() => {
@@ -155,7 +148,7 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
             return (
               <button key={key} onClick={() => onNavigate(key)}
                       className="panel p-3.5 text-left flex gap-3 items-start hover:border-edge2 hover:bg-panel2/40 transition-colors group">
-                <Icon size={18} className="shrink-0 mt-0.5 text-dim" aria-hidden />
+                <span className="rounded-lg bg-panel2 p-2 text-amber shrink-0"><Icon size={16} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1 text-head font-bold text-txt">
                     {label}
@@ -172,42 +165,31 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     ),
   });
 
-  const hello = (
-    <p className="text-body text-dim">
-      <span className={holiday ? "holiday-greeting font-semibold" : ""}>{hi}</span>{date && <> {date}</>}
-    </p>
-  );
-  // Nothing in the account yet (and that's a real answer, not a failed load): start with the first numbers.
-  if (loaded && !cached && !failed && !holdings.length && !accounts.length)
-    return <div className="space-y-4">{hello}<FirstRun /></div>;
-
-  const side = on("brief") || on("ahead");
   return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="pt-1 space-y-2 sm:space-y-3">
-        {hello}
-        <DaySentence ahead={ahead} />
+    <div className="space-y-4">
+      <div className="pt-1">
+        <h2 className="font-display text-[34px] sm:text-[44px] leading-[1.05] text-txt">
+          {holiday ? <span className="holiday-greeting">{hello}</span>
+            : <>{hello.split(" ")[0]} <span className="greet-accent">{hello.split(" ").slice(1).join(" ")}</span></>}<em className="text-amber">{hi.slice(-1)}</em>
+        </h2>
+        <p className="text-note text-dim mt-1.5">
+          {now ? `${now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · here` : "Here"}&apos;s where things stand.
+        </p>
         <SinceLastVisit />
       </div>
 
-      {/* The number and its line on the page itself, and beside it what needs you and what's coming */}
-      <div className={on("chart") && side ? "space-y-5 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px] lg:gap-8" : "space-y-5"}>
-        <div className="min-w-0 space-y-5">
-          {on("chart") && <div id="sec-networth" className="scroll-mt-28"><NetWorthHistory /></div>}
-          <YearBanner />
-          <CashInvestPrompts />
-        </div>
-        {side && (
-          <div className="space-y-3 min-w-0">
-            {on("ahead") && <div id="sec-ahead" className="scroll-mt-28"><TwoWeeks data={ahead} /></div>}
-            {on("brief") && <TodayBrief />}
-          </div>
-        )}
+      {/* The number first: net worth leads Home, prompts and the brief follow it */}
+      {/* On a phone the pie sits right under the chart; on a wide screen they share a row */}
+      <div className={on("chart") && showAlloc && !showHeat ? "space-y-4 xl:space-y-0 xl:grid xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-4" : "space-y-4"}>
+        {on("chart") && <div id="sec-networth" className="scroll-mt-28 min-w-0"><NetWorthHistory /></div>}
+        <Panes grid items={moneyItems} />
       </div>
 
-      <Panes grid even items={moneyItems} />
-
       <ReportBanner />
+
+      <CashInvestPrompts />
+
+      {on("brief") && <TodayBrief />}
 
       {on("cards") && <AccountCards />}
 

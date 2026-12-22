@@ -2,7 +2,7 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useState } from "react";
-import { Plus, Target, Trash2 } from "lucide-react";
+import { Hourglass, Plus, Target, Trash2 } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { haptic, navigate, openTicker } from "@/lib/bus";
 import { fmtQty } from "@/lib/privacy";
@@ -252,7 +252,7 @@ export default function OptionsPlan() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Options you hold</span>
+        <span className="panel-title"><Hourglass size={14} />Options you hold</span>
         <div className="flex items-center gap-2">
           <InfoTip topic="options you hold" title="Reading your options">
             <p>The chart shows what you make or lose if you hold the option to its last day. The line crosses from loss to profit at your break even.</p>

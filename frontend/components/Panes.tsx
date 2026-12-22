@@ -1,7 +1,6 @@
 "use client";
 
 // Grouped panels: one visible at a time behind a small switcher (all stay mounted).
-// `even` stretches the cards of a row to one height.
 // With `grid`, desktop shows every pane side by side and the switcher is phone/tablet only.
 
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +10,7 @@ import Glide from "./Glide";
 
 export interface Pane { id: string; label: string; pro?: boolean; span?: string; node: React.ReactNode }
 
-export default function Panes({ items, grid, even, label }: { items: Pane[]; grid?: boolean; even?: boolean; label?: string }) {
+export default function Panes({ items, grid, label }: { items: Pane[]; grid?: boolean; label?: string }) {
   const p = usePrefs();
   const vis = items.filter((i) => isShown(i.id, !!i.pro, p));
   const ids = vis.map((i) => i.id);
@@ -48,7 +47,7 @@ export default function Panes({ items, grid, even, label }: { items: Pane[]; gri
         ))}
         <Glide className="rounded-full bg-panel2 border border-edge2" />
       </div>
-      <div className={grid ? `grid grid-cols-1 lg:grid-cols-12 gap-3 ${even ? "" : "items-start"}` : ""}>
+      <div className={grid ? "grid grid-cols-1 lg:grid-cols-12 gap-3 items-start" : ""}>
         {vis.map((i) => (
           <div key={i.id} id={i.id}
                className={`pane scroll-mt-28 ${cur === i.id ? "" : "hidden"}${grid ? ` lg:block ${i.span ?? "lg:col-span-12"}` : ""}`}>

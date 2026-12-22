@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Bell, Bot, Download, Layers, LayoutGrid, CornerDownLeft, Eye, FileBarChart, Hash, ListChecks, Search, Settings as Gear, Star, Wallet, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Bell, Bot, Download, Layers, LayoutGrid, CornerDownLeft, Eye, FileBarChart, Hash, Search, Settings as Gear, Star, Wallet, X, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic, navigate, on, openAlerts, openHoldings, openQuick, openReport, openSettings, openBalances, openTicker, openYear, type Kind } from "@/lib/bus";
+import { haptic, navigate, on, openAlerts, openHoldings, openReport, openSettings, openTicker, type Kind } from "@/lib/bus";
 import { accountAnchor } from "@/lib/live";
 import { setHidden, usePrivacy } from "@/lib/privacy";
 import { useStars } from "@/lib/stars";
@@ -19,7 +19,6 @@ type Item = {
 // Every place worth jumping to: [label, tab, sub, anchor id, extra keywords]
 const PLACES: [string, string, string | undefined, string | undefined, string][] = [
   ["Net worth chart", "home", undefined, "sec-networth", "balance total live"],
-  ["Next two weeks", "home", undefined, "sec-ahead", "upcoming calendar bills payday paycheck earnings what's coming schedule"],
   ["Today's map (heatmap)", "home", undefined, "sec-heatmap", "treemap movers"],
   ["Allocation", "home", undefined, "sec-allocation", "donut pie mix"],
   ["Your week", "home", undefined, "sec-week", "recap weekly"],
@@ -51,7 +50,6 @@ const PLACES: [string, string, string | undefined, string | undefined, string][]
   ["Trading stats", "trading", undefined, "sec-analytics", "expectancy"],
   ["Goals", "wealth", undefined, "sec-goals", "target progress"],
   ["Cash", "wealth", undefined, "sec-cash", "cash checking spent paycheck bills move savings invest robinhood weekly"],
-  ["Debts", "wealth", undefined, "sec-debts", "owe loan credit card margin interest payoff pay off debt free"],
   ["Net worth by account", "wealth", undefined, "sec-wealth", "edit balances"],
   ["Net worth over time", "wealth", undefined, "sec-nwhistory", "history chart daily snapshots debts cash property"],
   ["Auto-invest (recurring buys)", "wealth", undefined, "sec-autoinvest", "recurring buy deposits dca dollar cost averaging robinhood schedule weekly monthly invest automatically"],
@@ -165,9 +163,6 @@ export default function CommandPalette() {
           setBotTools(!botTools);
           if (botTools && window.location.hash.startsWith("#trading")) navigate({ tab: "home" });
         } },
-      { id: "x:spent", group: "Actions", label: "Log something you spent", icon: Wallet, keywords: "add expense transaction purchase spent bought", run: () => openQuick("spent") },
-      { id: "x:paid", group: "Actions", label: "Log a paycheck", icon: Wallet, keywords: "add income got paid deposit", run: () => openQuick("paid") },
-      { id: "x:afford", group: "Actions", label: "Can I afford it?", icon: Wallet, keywords: "purchase buy price cash enough budget", run: () => openQuick("afford") },
       { id: "x:holdings", group: "Actions", label: "Update holdings", icon: Wallet, keywords: "edit shares quantity bought sold buy sell paste import claude robinhood positions brokerage cost basis", run: () => openHoldings() },
       { id: "x:settings", group: "Actions", label: "Settings", icon: Gear, keywords: "preferences options colors palette theme holiday view simple pro log out sign out logout",
         run: () => openSettings() },
@@ -178,8 +173,6 @@ export default function CommandPalette() {
       { id: "x:backup", group: "Actions", label: "Backup and export", icon: Download, keywords: "download csv json database restore backup export settings",
         run: () => openSettings("backup") },
       { id: "x:alert", group: "Actions", label: "New price alert", icon: Bell, keywords: "notify ping", run: () => openAlerts() },
-      { id: "x:balances", group: "Actions", label: "Check my balances", icon: ListChecks, keywords: "update accounts manual stale", run: openBalances },
-      { id: "x:year", group: "Actions", label: "Your year in numbers", icon: FileBarChart, keywords: "recap review wrapped annual summary", run: () => openYear() },
       { id: "x:report", group: "Actions", label: "Monthly report", icon: FileBarChart, keywords: "recap summary month", run: () => openReport() },
     );
     return out;
@@ -255,7 +248,9 @@ export default function CommandPalette() {
                 {head && <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">{head}</div>}
                 <button data-idx={idx} onMouseEnter={() => setSel(idx)} onClick={() => pick(r)}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 text-left ${idx === sel ? "bg-panel2" : ""}`}>
-                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-dim" aria-hidden />
+                  <span className={`rounded-lg p-1.5 shrink-0 ${r.group === "Tickers" ? "bg-up/10 text-up" : "bg-bg/60 text-amber"}`}>
+                    <Icon size={14} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-head font-bold text-txt truncate">{r.label}</span>
                     {r.hint && <span className="block text-note text-dim truncate">{r.hint}</span>}

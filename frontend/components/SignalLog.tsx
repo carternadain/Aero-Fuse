@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Flame } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Flame, Radio } from "lucide-react";
 import type { Signal } from "@/lib/types";
 import { api, fmtPrice, sentence, ago } from "@/lib/api";
 import { Empty, MoreButton, Sheet, SheetActions } from "./ui";
@@ -38,7 +38,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
   return (
     <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
-        <span className="panel-title">Signal log</span>
+        <span className="panel-title"><Radio size={14} />Signal log</span>
         <span className={`${confluencePairs.size ? "inline-flex" : "hidden"} items-center gap-1 text-note text-dim`}>
           <Flame size={13} className="text-amber" /> Both indicators agree
         </span>

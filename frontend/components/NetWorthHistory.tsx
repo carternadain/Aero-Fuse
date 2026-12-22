@@ -264,11 +264,9 @@ export default function NetWorthHistory() {
   // first recorded day, when the visible history starts with estimated days
   const estFrom = !liveMode && chart && estEnd != null ? rows?.find((r) => !isEst(r))?.date ?? null : null;
 
-  // Bucket change covers the picked range, so it adds up to the change under the big number. Within Live, 1D and 1W
-  // only prices move (the line holds typed-in balances still); longer ranges start at their first day with a full split.
+  // Bucket change uses the first row in range with a full split.
+  const splitBase = inRange.find(hasSplit) ?? null;
   const split = shownRow && hasSplit(shownRow) ? shownRow : null;
-  const splitBase = liveMode ? split && totals && live?.baseline != null ? { ...split, investments: split.investments! - (totals.net_worth - live.baseline) } : null
-    : inRange.find(hasSplit) ?? null;
 
   const buckets = split ? [
     { key: "inv", label: "Investments", color: "var(--color-cyan)", val: split.investments!, base: splitBase?.investments ?? null },
@@ -291,8 +289,8 @@ export default function NetWorthHistory() {
   );
 
   return (
-    <section className="panel hero-card h-full">
-      <div>
+    <section className="panel hero-card h-full" data-trend={typeof chg === "number" && chg < 0 ? "down" : "up"}>
+      <div className="p-4">
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-4 w-24" />
@@ -301,21 +299,17 @@ export default function NetWorthHistory() {
             <Skeleton className="h-24" />
           </div>
         ) : inRange.length < 2 && (rows?.length ?? 0) < 2 && !hasLive && !liveMode ? (
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-note text-dim">Net worth</div>
-              <div className="font-display text-[52px] sm:text-[72px] leading-none text-txt tabular-nums">{totals ? fmtCents(totals.net_worth) : "—"}</div>
-              <p className="mt-3 text-body text-dim leading-relaxed max-w-sm">This is day one. Aero saves the number every day, so your line begins tomorrow.</p>
-            </div>
+          <div className="flex items-start gap-2">
+            <p className="flex-1 text-note text-dim py-6 text-center">Net worth is recorded once a day. The line starts tomorrow.</p>
             {eye}
           </div>
         ) : (
           <>
-            <div>
+            <div className="px-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-note text-dim" aria-live="polite">Net worth{cached && <span className="text-dim"> · updating</span>}</div>
-                  <div className="font-display text-[46px] sm:text-[72px] leading-[1.02] text-txt [font-variant-numeric:tabular-nums]">
+                  <div className="text-caption text-dim" aria-live="polite">Net worth{cached && <span className="text-dim"> · updating</span>}</div>
+                  <div className="hero-number font-display text-[44px] sm:text-[56px] leading-[1.05] text-txt [font-variant-numeric:tabular-nums]">
                     {heroVal != null ? <AnimatedNumber value={heroVal} format={fmtCents} instant={scrub != null} />
                       : <Skeleton className="h-[42px] w-56 mt-1" />}
                   </div>
@@ -335,7 +329,7 @@ export default function NetWorthHistory() {
             </div>
 
             <div className="mt-3 -ml-1 mr-1.5 relative">
-              <PriceChart data={liveMode ? liveChart : chart} range={liveMode ? (eff as Range) : "1Y"} height={220} onScrub={setScrub}
+              <PriceChart data={liveMode ? liveChart : chart} range={liveMode ? (eff as Range) : "1Y"} height={190} onScrub={setScrub}
                           ghost={liveMode ? null : ghost?.line} label="Net worth over time" tip />
               {estFrom && (
                 // estimated days sit left of this line
@@ -380,12 +374,12 @@ export default function NetWorthHistory() {
               {visibleRanges.map((r) => (
                 <button key={r.key} onClick={() => pick(r.key)} aria-pressed={eff === r.key}
                         className={`min-h-10 min-w-10 px-1.5 sm:min-w-12 sm:px-3 rounded-full text-caption font-bold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
-                          eff === r.key ? "text-txt" : "text-dim hover:text-txt"
+                          eff === r.key ? "text-up" : "text-dim hover:text-txt"
                         }`}>
                   {r.label}
                 </button>
               ))}
-              <Glide className="rounded-full bg-panel2" />
+              <Glide className="rounded-full bg-up/15" />
             </div>
 
             {inRange.length >= 2 && shownRow && (

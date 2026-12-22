@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { onAccountsChanged, openBalances, openHoldings } from "@/lib/bus";
+import { onAccountsChanged, openHoldings } from "@/lib/bus";
 import { Pencil,
   Banknote, Bitcoin, Car, CreditCard, Home, Landmark, Package, PiggyBank,
   Plus, TrendingUp, type LucideIcon,
@@ -198,7 +198,7 @@ export default function NetWorth() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title">Accounts</span>
+        <span className="panel-title"><Landmark size={14} />Accounts</span>
         <div className="flex items-center gap-2">
           {hold.holdings.length > 0 && <button className="btn" onClick={() => openHoldings()}><Pencil size={14} aria-hidden />Update holdings</button>}
           <button className="btn btn-primary btn-icon" onClick={() => { setErr(null); setAdding(true); }} aria-label="Add a holding or account"><Plus size={16} /></button>
@@ -263,7 +263,7 @@ export default function NetWorth() {
         })}
         {assets.length > 0 && groups.length > 0 && (
           <div className="list-head tabular-nums">
-            <span className="flex items-center gap-1">Entered by hand<button type="button" className="min-h-10 px-2 font-semibold text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={openBalances}>Check all</button></span><span>{fmtUsd(manualAssets)}</span>
+            <span>Entered by hand</span><span>{fmtUsd(manualAssets)}</span>
           </div>
         )}
         {assets.map((a) => (

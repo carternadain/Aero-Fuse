@@ -115,25 +115,6 @@ def rule_monthly(rule: dict) -> float:
     return rule["amount"] * {"weekly": 52 / 12, "biweekly": 26 / 12}.get(rule.get("frequency"), 1.0)
 
 
-def typical_spending(today: date | None = None) -> dict:
-    """What a month usually costs, for every page that needs it: your own number when you set one, otherwise the
-    average of the last three full months you recorded. {"amount": None} when there's nothing to go on."""
-    est = db.get_setting("monthly_expenses")
-    if est and float(est) > 0:
-        return {"amount": float(est), "from": "you", "months": 0}
-    today = today or today_local()
-    by: dict[str, float] = {}
-    tx = [t for t in db.list_transactions_since(200) if t["kind"] == "expense"]
-    for t in tx:
-        by[t["date"][:7]] = by.get(t["date"][:7], 0) + t["amount"]
-    if tx and int(tx[0]["date"][8:10]) > 5:
-        by.pop(tx[0]["date"][:7], None)  # started partway through that month
-    full = [v for m, v in sorted(by.items()) if m < today.strftime("%Y-%m") and v > 0][-3:]
-    if not full:
-        return {"amount": None, "from": None, "months": 0}
-    return {"amount": _round(sum(full) / len(full)), "from": "recorded", "months": len(full)}
-
-
 def payoff(balance: float, rate: float | None, monthly_payment: float, today: date) -> dict | None:
     """Months until a loan/card is paid off at this payment (None = never / nothing to pay)."""
     if balance <= 0 or monthly_payment <= 0:
@@ -580,28 +561,6 @@ def set_balance(account_id: int, balance: float, today: date | None = None) -> N
         m = _new_move(c, date=today.isoformat(), kind="adjust", to_account_id=account_id, amount=delta,
                       note="Balance correction")
         _flow(c, m, +1)
-
-
-def check_balances(rows: list[dict], today: date | None = None) -> None:
-    """Every hand-entered balance in one go: {id, balance}, where a missing balance means "still right".
-    All or nothing. The Cash account's change is written down as a correction, like changing it on the Cash page."""
-    today = today or today_local()
-    cash_id = get_cfg().get("account_id")
-    with db.conn() as c:
-        for r in rows:
-            a, new = _acct(c, r["id"]), r.get("balance")
-            if a is None:
-                raise Invalid("One of these accounts was removed. Close this and open it again.")
-            if new is not None:
-                if not 0 <= new <= 1_000_000_000:
-                    raise Invalid(f"Enter {a['name']} as a number.")
-                delta = _round(new - a["balance"])
-                if delta and r["id"] == cash_id:
-                    _flow(c, _new_move(c, date=today.isoformat(), kind="adjust", to_account_id=r["id"], amount=delta,
-                                       note="Balance correction"), +1)
-                elif delta:
-                    c.execute("UPDATE accounts SET balance=? WHERE id=?", (_round(new), r["id"]))
-            c.execute("UPDATE accounts SET updated_at=? WHERE id=?", (db.utcnow(), r["id"]))
 
 
 def move_money(from_id: int, to_id: int, amount: float, day: str | None, note: str,

@@ -36,7 +36,6 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 load_dotenv()  # also pick up a local backend/.env if present
 
 import auth
-import ahead
 import autoinvest
 import backup
 import budget
@@ -64,7 +63,6 @@ import scoring
 import seed_demo
 import taxes
 import universe
-import yearly
 import zones
 
 WATCHLIST_FILE = Path(__file__).parent / "watchlist.json"
@@ -425,7 +423,7 @@ WARM_TIERS = [
                              lambda: get_portfolio_chart("5Y"), lambda: get_income(),
                              lambda: get_holdings_news(), lambda: get_exit_desk(), lambda: get_zones()]),
     # brief: TTL 180s -> 0.5×180 + 60 ≈ 150s
-    ("brief", 60, 0.5, [lambda: get_brief(), lambda: get_ahead()]),
+    ("brief", 60, 0.5, [lambda: get_brief()]),
     # live: LIVE TTL 90s -> 0.4×90 + 40 + ~3s ≈ 79s
     ("live", 40, 0.4, [lambda: get_portfolio_chart("LIVE")]),
     # liquidation heatmap: 24h TTL 120s -> 0.5×120 + 60 ≈ 120s; 3d/1w have longer TTLs
@@ -822,15 +820,6 @@ class HoldingPatch(BaseModel):
     cost_basis: float | None = None
     label: str | None = None
     note: str | None = None
-
-
-class BalanceIn(BaseModel):
-    id: int
-    balance: float | None = None  # None: checked, still right
-
-
-class BalancesIn(BaseModel):
-    accounts: list[BalanceIn]
 
 
 class AccountPatch(BaseModel):
@@ -1234,16 +1223,9 @@ def post_account(acc: AccountIn):
     return db.create_account(acc.model_dump())
 
 
-@app.post("/api/accounts/check")
-def post_accounts_check(body: BalancesIn):
-    _cash_call(cashflow.check_balances, [r.model_dump() for r in body.accounts])
-    return get_accounts()
-
-
 @app.patch("/api/accounts/{acc_id}")
 def patch_account(acc_id: int, body: AccountPatch):
-    # an empty rate that was sent on purpose clears it
-    acc = db.update_account(acc_id, {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "rate"})
+    acc = db.update_account(acc_id, {k: v for k, v in body.model_dump().items() if v is not None})
     if not acc:
         raise HTTPException(404, "Account not found")
     return acc
@@ -1404,21 +1386,19 @@ def remove_autoinvest(rule_id: int, keep_shares: bool = True):
 
 @app.get("/api/networth/risk")
 def get_networth_risk():
-    """Risk rating over everything tracked, with the cash cushion measured in months of usual spending."""
-    expenses = cashflow.typical_spending()["amount"]
+    """Risk rating over everything tracked. Uses logged spending (this or last month) for the cash cushion."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    last = (now.replace(day=1) - timedelta(days=1))
+    expenses = None
+    for m in (now.strftime("%Y-%m"), last.strftime("%Y-%m")):
+        e = db.budget_summary(m)["expenses"]
+        if e > 0:
+            expenses = max(expenses or 0, e)
+    if expenses is None:  # fall back to the user's own estimate
+        est = db.get_setting("monthly_expenses")
+        expenses = float(est) if est else None
     return risk.rate(valued_holdings()["holdings"], db.list_accounts(), expenses)
-
-
-def _putting_away() -> float:
-    """Dollars a month going into savings and investments: the Savings plan, or auto-invest when there isn't one."""
-    from datetime import date
-    plan = get_contributions()
-    total = plan["monthly_you"] + plan["monthly_match"]
-    if not total:
-        today = date.today().isoformat()
-        total = sum(cashflow.rule_monthly(r) for r in autoinvest.list_rules()
-                    if not r.get("paused") and not (r.get("end_date") and r["end_date"] < today))
-    return round(total, 2)
 
 
 @app.get("/api/settings")
@@ -1427,8 +1407,6 @@ def get_settings():
     est = db.get_setting("monthly_expenses")
     by = int(db.get_setting("birth_year") or DEFAULT_BIRTH_YEAR)
     return {"monthly_expenses": float(est) if est else None,
-            "spending": cashflow.typical_spending(),
-            "putting_away": _putting_away(),
             "birth_year": by, "age": date.today().year - by,
             "rebalance_targets": _rebalance_targets()}
 
@@ -2039,19 +2017,14 @@ def _news_symbols() -> dict[str, dict]:
     return dict(sorted(out.items(), key=lambda kv: kv[1]["value"], reverse=True)[:12])
 
 
-CRYPTO_NAMES = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano", "XRP": "XRP",
-                "DOGE": "Dogecoin", "AVAX": "Avalanche", "LINK": "Chainlink", "SHIB": "Shiba Inu"}
-
-
-def _news_query(sym: str, kind: str) -> str:
-    return f"{CRYPTO_NAMES.get(sym, sym)} crypto" if kind == "crypto" else f"{sym} stock"
-
-
 @app.get("/api/news/holdings")
 def get_holdings_news():
     """Headlines for what you actually own, each tagged with that ticker's move today."""
     syms = _news_symbols()
-    queries = {s: _news_query(s, r["kind"]) for s, r in syms.items()}
+    crypto_names = {"BTC": "Bitcoin", "ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano", "XRP": "XRP",
+                    "DOGE": "Dogecoin", "AVAX": "Avalanche", "LINK": "Chainlink", "SHIB": "Shiba Inu"}
+    queries = {s: (f"{crypto_names.get(s, s)} crypto" if r["kind"] == "crypto" else f"{s} stock")
+               for s, r in syms.items()}
     items = news.get_news_queries(queries)
     enrich = _enrich_news(items)
     moves = {s: r["change_1d"] for s, r in syms.items()}
@@ -2484,21 +2457,7 @@ def put_exit_rule(body: ExitRuleIn):
 
 @app.get("/api/brief")
 def get_brief():
-    out = brief.build(valued_holdings()["holdings"], get_goals()["goals"])
-    old = brief.old_balances(db.list_accounts())  # outside the brief's cache, so it goes away as soon as you check them
-    return {**out, "items": [*out["items"][:5], old]} if old else out
-
-
-@app.get("/api/ahead")
-def get_ahead(today: str | None = None, days: int = ahead.DAYS, money: bool = False):
-    """The next two weeks in one list (`money` leaves the market out). `today` is the reader's own date, which can differ from the server's."""
-    from datetime import date
-    here = date.today()
-    try:
-        asked = date.fromisoformat(today) if today else here
-    except ValueError:
-        raise HTTPException(400, "today must be YYYY-MM-DD")
-    return ahead.build(None if money else valued_holdings()["holdings"], asked if abs((asked - here).days) <= 1 else here, days)
+    return brief.build(valued_holdings()["holdings"], get_goals()["goals"])
 
 
 @app.get("/api/income")
@@ -2509,14 +2468,6 @@ def get_income():
 @app.get("/api/ticker/{symbol}/why")
 def get_ticker_why(symbol: str, kind: str | None = None):
     return extras.why(_kind(symbol, kind), symbol.upper())
-
-
-@app.get("/api/ticker/{symbol}/news")
-def get_ticker_news(symbol: str, kind: str | None = None):
-    """A few fresh headlines for one ticker, newest first. Plain headlines only, so it never spends an AI key."""
-    sym = symbol.upper()
-    items = news.get_news_queries({sym: _news_query(sym, _kind(symbol, kind))})
-    return {"items": sorted(items, key=lambda h: news.published_ts(h["published"]), reverse=True)}
 
 
 @app.get("/api/leaps/{symbol}")
@@ -2561,16 +2512,6 @@ def get_search_index():
     return {"tickers": list(tickers.values()), "accounts": labels + [a["name"] for a in db.list_accounts()]}
 
 
-def _recorded_days() -> list[dict]:
-    """The recorded days, with today as it is right now. The saved one can be an hour old, and these pages
-    should end on the same net worth Home shows."""
-    vh, snaps = valued_holdings(), db.list_snapshots()
-    if not snaps or (vh["holdings"] and not vh["value"]):  # no prices at all would look like losing everything
-        return snaps
-    today = db.utcnow()[:10]
-    return [s for s in snaps if s["date"] < today] + [{"date": today, **db.networth_breakdown(vh["value"])}]
-
-
 # ── Monthly report ────────────────────────────────────────
 
 @app.get("/api/recap/month")
@@ -2591,8 +2532,16 @@ def get_month_recap(month: str | None = None):
         raise HTTPException(400, "That month hasn't started yet")
 
     pts = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]]
-    worth = yearly.month_worth(_recorded_days(), pts, t0, t1)
-    nw_start, nw_end = worth["start"], worth["end"]
+    def at(t):
+        before = [p for tt, p in pts if tt <= t]
+        return before[-1] if before else (pts[0][1] if pts else None)
+    nw_start, nw_end = at(t0), at(t1)
+    # snapshot values are real history; prefer them where they exist
+    snaps = {s["date"]: s["net_worth"] for s in db.list_snapshots()}
+    real_start = snaps.get(start.strftime("%Y-%m-%d"))
+    real_end = snaps.get(datetime.fromtimestamp(t1 - 1, timezone.utc).strftime("%Y-%m-%d"))
+    nw_start = real_start if real_start is not None else nw_start
+    nw_end = real_end if real_end is not None else nw_end
 
     days = [(tt, p) for tt, p in pts if t0 <= tt <= t1]
     diffs = [(days[i][0], days[i][1] - days[i - 1][1]) for i in range(1, len(days))]
@@ -2623,31 +2572,15 @@ def get_month_recap(month: str | None = None):
         "nw_end": round(nw_end, 2) if nw_end is not None else None,
         "change": round(nw_end - nw_start, 2) if nw_start is not None and nw_end is not None else None,
         "change_pct": round((nw_end / nw_start - 1) * 100, 2) if nw_start and nw_end is not None else None,
-        "estimated": worth["estimated"], "since": worth["since"],
+        "estimated": real_start is None or real_end is None,
         "best_day": {"t": int(best_day[0]), "usd": round(best_day[1], 2)} if best_day else None,
         "worst_day": {"t": int(worst_day[0]), "usd": round(worst_day[1], 2)} if worst_day else None,
         "top": ranked[:3], "bottom": [m for m in ranked[::-1][:3] if m["usd"] < 0],
         "planned_in": round(plan["monthly_you"] + plan["monthly_match"], 2),
         "match_in": round(plan["monthly_match"], 2),
         "spent": budget["expenses"] or None, "earned": budget["income"] or None,
-        "series": [{"t": int(tt), "p": round(p, 2)} for tt, p in worth["series"]],
+        "series": [{"t": int(tt), "p": round(p, 2)} for tt, p in days],
     }
-
-
-@app.get("/api/recap/year")
-def get_year_recap(year: int | None = None):
-    """The year in a few facts. In January "the year" is still the one that just ended."""
-    from datetime import datetime, timedelta, timezone
-    now = datetime.now(timezone.utc)
-    year = year or (now - timedelta(days=31)).year
-    if not 2000 <= year <= now.year:
-        raise HTTPException(400, "That year hasn't started yet")
-    live = {h["symbol"]: h["kind"] for h in valued_holdings()["holdings"] if h["kind"] in ("crypto", "stock") and h.get("value")}
-    ctxs = [contextvars.copy_context() for _ in live]
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        got = list(pool.map(lambda p: p[0].run(charts.series, p[1][1], p[1][0], "1Y"), zip(ctxs, live.items())))
-    line = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]] if live else []
-    return yearly.build(year, dict(zip(live, got)), line, now, _recorded_days())
 
 
 @app.get("/")

@@ -4,9 +4,9 @@
 // One big number, a few quick actions, what's coming up, and the monthly plan behind it.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, ChevronRight, Minus, Pencil, Plus } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, CalendarClock, History, Minus, Pencil, Plus, Repeat } from "lucide-react";
 import { api } from "@/lib/api";
-import { budgetChanged, haptic, navigate, onBudgetChanged, openQuick, toast } from "@/lib/bus";
+import { budgetChanged, haptic, navigate, toast } from "@/lib/bus";
 import { catLabel, dayLabel, EXPENSE_CATS, localToday, monthLabel } from "@/lib/categories";
 import { fmtCents, fmtQty, usePrivacy } from "@/lib/privacy";
 import { parseAmount } from "./AutoInvest";
@@ -48,7 +48,7 @@ export default function Cash() {
     setFailed(false);
     return api.get<CashPayload>("/api/cash").then(setD).catch(() => setFailed(true));
   }, []);
-  useEffect(() => { load(); return onBudgetChanged(load); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const close = () => setSheet(null);
   const saved = (p: CashPayload) => { setD(p); setSheet(null); };
@@ -84,11 +84,12 @@ export default function Cash() {
   const monthName = new Date().toLocaleDateString("en-US", { month: "long" });
   const short = d.month_end != null && d.month_end < 0;
 
-  const done = (msg: string) => {
+  const done = async (msg: string) => {
     haptic();
     budgetChanged();
     toast(msg);
     setSheet(null);
+    await load();
   };
 
   const undo = (id: number) => {
@@ -124,7 +125,6 @@ export default function Cash() {
         <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "spent" }); }}><Minus size={15} strokeWidth={2.6} aria-hidden />Spent</button>
         <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "paid" }); }}><Plus size={15} strokeWidth={2.6} aria-hidden />Got paid</button>
         <button className="btn btn-lg gap-1.5" onClick={() => { haptic(); setSheet({ k: "move" }); }}><ArrowLeftRight size={15} strokeWidth={2.4} aria-hidden />Move</button>
-        <button className="btn btn-lg col-span-3" onClick={() => openQuick("afford")}>Can I afford it?</button>
       </div>
 
       {waiting.length > 0 && (
@@ -136,7 +136,7 @@ export default function Cash() {
       {/* coming up */}
       {d.upcoming.length > 0 && (
         <section aria-labelledby="cash-up-h" className="panel">
-          <div className="panel-head"><h3 id="cash-up-h" className="panel-title">Coming up</h3></div>
+          <div className="panel-head"><h3 id="cash-up-h" className="panel-title"><CalendarClock size={14} />Coming up</h3></div>
           <ul className="divide-y divide-edge">
             {upcoming.map((u, i) => (
               <li key={`${u.item_id}-${u.date}-${i}`} className="flex items-center gap-3 px-4 min-h-[56px] py-2">
@@ -160,7 +160,7 @@ export default function Cash() {
       {/* the plan */}
       <section aria-labelledby="cash-plan-h" className="panel">
         <div className="panel-head">
-          <h3 id="cash-plan-h" className="panel-title">Every month</h3>
+          <h3 id="cash-plan-h" className="panel-title"><Repeat size={14} />Every month</h3>
           <button className="btn btn-primary btn-icon" onClick={() => { haptic(); setSheet({ k: "item", item: null }); }} aria-label="Add to your plan"><Plus size={16} /></button>
         </div>
 
@@ -209,7 +209,7 @@ export default function Cash() {
       {/* recent */}
       {d.recent.length > 0 && (
         <section aria-labelledby="cash-recent-h" className="panel">
-          <div className="panel-head"><h3 id="cash-recent-h" className="panel-title">Recent</h3></div>
+          <div className="panel-head"><h3 id="cash-recent-h" className="panel-title"><History size={14} />Recent</h3></div>
           <ul className="divide-y divide-edge">
             {d.recent.slice(0, 8).map((r) => (
               <li key={`${r.id}-${r.date}`} className="flex items-center gap-2 px-4 min-h-[56px] py-2">
@@ -346,8 +346,8 @@ function Setup({ d, onDone, onImport }: { d: CashPayload; onDone: (p: CashPayloa
 
 // ── sheets ──
 
-export function EntrySheet({ mode, d, onClose, onDone }: {
-  mode: "spent" | "paid"; d: Pick<CashPayload, "cash">; onClose: () => void; onDone: (msg: string) => void | Promise<void>;
+function EntrySheet({ mode, d, onClose, onDone }: {
+  mode: "spent" | "paid"; d: CashPayload; onClose: () => void; onDone: (msg: string) => void | Promise<void>;
 }) {
   const spent = mode === "spent";
   const [amount, setAmount] = useState("");
@@ -404,7 +404,7 @@ export function EntrySheet({ mode, d, onClose, onDone }: {
   );
 }
 
-export function MoveSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => void; onDone: (p: CashPayload, msg: string) => void }) {
+function MoveSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => void; onDone: (p: CashPayload, msg: string) => void }) {
   const assets = useMemo(() => d.accounts.filter((a) => a.kind === "asset"), [d.accounts]);
   const [from, setFrom] = useState(String(d.cash?.id ?? assets[0]?.id ?? ""));
   const [to, setTo] = useState(() => {

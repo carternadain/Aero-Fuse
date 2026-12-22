@@ -1,17 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { FIRE_DEFAULTS, readFire, saveFire, useFacts, yearlySpend, type FireInputs, type SavedFire } from "@/lib/facts";
-import { useLive } from "@/lib/live";
+import { Flame } from "lucide-react";
+import { api } from "@/lib/api";
 import { setAge, useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
 import StatTile, { StatRow } from "./StatTile";
 
+interface FireInputs {
+  currentNW: number;
+  monthlyInvest: number;
+  annualSpend: number;
+  returnPct: number;     // nominal expected return %
+  inflationPct: number;
+  swrPct: number;        // safe withdrawal rate %
+}
+
+const DEFAULTS: FireInputs = {
+  currentNW: 25000, monthlyInvest: 1500, annualSpend: 50000,
+  returnPct: 8, inflationPct: 3, swrPct: 4,
+};
+
 /** Axis ticks: $250k, $1.5M */
 const short = (v: number) => (v >= 1e6 ? `$${+(v / 1e6).toFixed(1)}M` : v >= 1000 ? `$${Math.round(v / 1000)}k` : `$${v}`);
+
+const STORAGE_KEY = "fire-inputs-v1";
 
 function Slider({
   label, value, min, max, step, fmt, onChange,
@@ -35,25 +51,38 @@ function Slider({
 }
 
 export default function FireCalc() {
-  const [saved, setSaved] = useState<SavedFire>(readFire);
+  const [inp, setInp] = useState<FireInputs>(DEFAULTS);
   const age = useAge();
-  const { facts } = useFacts();
-  const { totals } = useLive();
+  const [loadedNW, setLoadedNW] = useState(false);
 
-  // Your real numbers fill every slider you haven't moved.
-  const own = (k: keyof FireInputs) => saved.touched.includes(k);
-  const inp: FireInputs = {
-    ...saved,
-    currentNW: own("currentNW") || !totals ? saved.currentNW : Math.max(0, Math.round(totals.net_worth)),
-    monthlyInvest: own("monthlyInvest") || !facts ? saved.monthlyInvest : Math.round(facts.putting_away),
-    annualSpend: yearlySpend(saved, facts),
-  };
-  const { currentNW, monthlyInvest, annualSpend, returnPct, inflationPct, swrPct } = inp;
-  const set = (k: keyof FireInputs) => (v: number) => {
-    const next = { ...saved, [k]: v, touched: [...new Set([...saved.touched, k])] };
-    setSaved(next); saveFire(next);
-  };
-  const reset = () => { const next = { ...FIRE_DEFAULTS, touched: [] }; setSaved(next); saveFire(next); };
+  // Restore saved inputs, then offer live net worth as the starting point
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) setInp({ ...DEFAULTS, ...JSON.parse(saved) });
+    } catch { /* fresh defaults */ }
+    api.get<{ totals: { net_worth: number } }>("/api/accounts")
+      .then((r) => {
+        if (r.totals.net_worth !== 0) {
+          setInp((p) => ({ ...p, currentNW: Math.round(r.totals.net_worth) }));
+          setLoadedNW(true);
+        }
+      })
+      .catch(() => {});
+    api.get<{ monthly_you: number; monthly_match: number }>("/api/contributions")
+      .then((r) => {
+        const m = Math.round(r.monthly_you + r.monthly_match);
+        if (m > 0) setInp((p) => ({ ...p, monthlyInvest: m }));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(inp)); } catch { /* private mode */ }
+    window.dispatchEvent(new Event("fire-inputs")); // Money Lab shares these assumptions
+  }, [inp]);
+
+  const set = (k: keyof FireInputs) => (v: number) => setInp((p) => ({ ...p, [k]: v }));
 
   const calc = useMemo(() => {
     const realReturn = (1 + inp.returnPct / 100) / (1 + inp.inflationPct / 100) - 1;
@@ -81,7 +110,7 @@ export default function FireCalc() {
     }
     const coastReached = inp.currentNW >= coastNumber;
     return { realReturn, fireNumber, leanFire, fatFire, coastNumber, coastReached, fireAge, leanAge, data };
-  }, [currentNW, monthlyInvest, annualSpend, returnPct, inflationPct, swrPct, age]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inp, age]);
 
   const yearsAway = calc.fireAge !== null ? calc.fireAge - age : null;
   const progress = Math.min(100, (inp.currentNW / calc.fireNumber) * 100);
@@ -89,9 +118,9 @@ export default function FireCalc() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title">When could you stop working?</span>
+        <span className="panel-title"><Flame size={14} />When could you stop working?</span>
         <span className="text-note text-dim">
-          After inflation
+          {loadedNW ? "Uses your live net worth" : "After inflation"}
         </span>
       </div>
 
@@ -159,14 +188,6 @@ export default function FireCalc() {
       </div>
 
       {/* Inputs */}
-      <div className="flex items-center justify-between gap-3 px-4 min-h-12 border-t border-edge">
-        <p className="text-note text-dim leading-snug py-2">
-          {saved.touched.length ? "You changed some of these." : facts?.spending.amount
-            ? `Filled in from your real numbers. ${facts.spending.from === "you" ? "Spending is the figure you gave." : facts.spending.months === 1 ? "Spending is last month's." : `Spending is the average of your last ${facts.spending.months} months.`}`
-            : "Move these to match your life."}
-        </p>
-        {saved.touched.length > 0 && <button type="button" className="shrink-0 min-h-10 px-2 -mr-2 text-body font-semibold text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={reset}>Use my numbers</button>}
-      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 p-4 border-t border-edge">
         <Slider label="Net worth today" value={inp.currentNW} min={0} max={1_000_000} step={1000}
                 fmt={fmtUsd} onChange={set("currentNW")} />

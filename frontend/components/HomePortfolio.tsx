@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Pencil } from "lucide-react";
+import { ArrowLeftRight, Pencil, Bitcoin, Briefcase, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
 import Skeleton from "./Skeleton";
-import { openHoldings, openTicker } from "@/lib/bus";
-import OptionDetail from "./OptionDetail";
+import { openHoldings } from "@/lib/bus";
+import AssetDetail, { type LiveHolding } from "./AssetDetail";
 
-import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type LiveHolding, type Section } from "@/lib/live";
+import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type Section } from "@/lib/live";
 import { recall, remember } from "@/lib/remember";
 import { Disclosure } from "./ui";
 
-const SECTION_META: Record<Section, { title: string; order: number }> = {
-  investing: { title: "Investing", order: 0 },
-  retirement: { title: "Retirement", order: 1 },
-  crypto: { title: "Crypto", order: 2 },
-  cash: { title: "Cash", order: 3 },
-  debt: { title: "Owed", order: 4 },
+const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: number }> = {
+  investing: { title: "Investing", icon: Briefcase, order: 0 },
+  retirement: { title: "Retirement", icon: PiggyBank, order: 1 },
+  crypto: { title: "Crypto", icon: Bitcoin, order: 2 },
+  cash: { title: "Cash", icon: Wallet, order: 3 },
+  debt: { title: "Owed", icon: Landmark, order: 4 },
 };
 
 
@@ -45,7 +45,6 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [pill, setPill] = useState<PillMode>("price");
   const [detail, setDetail] = useState<LiveHolding | null>(null);
-  const look = (h: LiveHolding) => (h.kind === "option" ? setDetail(h) : openTicker({ symbol: h.symbol, kind: h.kind }));
 
   useEffect(() => {
     try { const p = localStorage.getItem(PILL_KEY) as PillMode | null; if (p) setPill(p); } catch { /* */ }
@@ -151,12 +150,14 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
       </div>
 
       {sections.map((s) => {
+        const Icon = SECTION_META[s].icon;
         const sc = cards.filter((c) => c.section === s);
         const sTotal = sc.reduce((t, c) => t + c.total, 0);
         const sBlind = sc.some((c) => c.unpriced > 0); // a total that leaves holdings out isn't the total
         return (
           <div key={s}>
             <div className="flex items-baseline gap-2 mb-2 px-1">
+              <Icon size={15} className="text-amber self-center" />
               <h3 className="text-head font-extrabold text-txt">{SECTION_META[s].title}</h3>
               <span className="ml-auto text-body font-bold tabular-nums text-dim">{sBlind && sTotal === 0 ? "—" : fmtCents(sTotal)}{sBlind && sTotal !== 0 ? "+" : ""}</span>
             </div>
@@ -198,7 +199,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                           const spark = sp && sp.length > 1; // options have no intraday history
                           const up = (h.change_1d ?? 0) >= 0;
                           return (
-                            <button key={h.id} onClick={() => look(h)}
+                            <button key={h.id} onClick={() => setDetail(h)}
                                     className="w-full flex items-center gap-3 px-4 py-2.5 border-t border-edge/50 first:border-t-0 hover:bg-panel2/60 text-left active:bg-panel2">
                               <div className={`min-w-0 ${spark ? "w-[34%]" : "flex-1"}`}>
                                 <div className="text-head font-bold text-txt truncate">{h.display}</div>
@@ -227,7 +228,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
       })}
 
       {detail && (
-        <OptionDetail holding={detail} onClose={() => setDetail(null)} />
+        <AssetDetail holding={detail} all={holdings} portfolioTotal={grandTotal || liveTotal} onClose={() => setDetail(null)} />
       )}
     </div>
   );

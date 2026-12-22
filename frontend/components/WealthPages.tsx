@@ -6,14 +6,13 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, CreditCard, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
+  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { isHidden, MASK } from "@/lib/privacy";
 import Panes from "./Panes";
-import Reach from "./Reach";
 import { ProHint } from "./Section";
 import NetWorthHistory from "./NetWorthHistory";
 import NetWorth from "./NetWorth";
@@ -30,7 +29,6 @@ import RiskRating from "./RiskRating";
 import SavingsPlan from "./SavingsPlan";
 import AutoInvest from "./AutoInvest";
 import Cash from "./Cash";
-import Debts from "./Debts";
 import MoneyLab from "./MoneyLab";
 import StressTest from "./StressTest";
 import { later } from "@/lib/later";
@@ -40,22 +38,27 @@ const FireCalc = later(() => import("./FireCalc"));
 import type { WealthPage } from "./TabNav";
 export type { WealthPage };
 
+type Tint = "up" | "amber" | "cyan" | "down" | "warn";
+const TINT: Record<Tint, string> = {
+  up: "bg-up/15 text-up", amber: "bg-amber/15 text-amber", cyan: "bg-cyan/15 text-cyan",
+  down: "bg-down/15 text-down", warn: "bg-warn/15 text-warn",
+};
+
 /** `sub` is the fallback line; once data loads each row shows a live summary instead. */
-interface Meta { title: string; sub: string; icon: LucideIcon }
+interface Meta { title: string; sub: string; icon: LucideIcon; tint: Tint }
 const META: Record<WealthPage, Meta> = {
-  accounts: { title: "Accounts", sub: "Balances and risk", icon: Landmark },
-  cash: { title: "Cash", sub: "Paychecks, bills and what's left", icon: Wallet },
-  debts: { title: "Debts", sub: "What you owe and when it's gone", icon: CreditCard },
-  budget: { title: "Budget & spending", sub: "Import statements, set limits", icon: WalletCards },
-  bills: { title: "Bills", sub: "Subscriptions and what's due", icon: CalendarClock },
-  dividends: { title: "Dividends", sub: "Payouts and yield", icon: Coins },
-  taxes: { title: "Taxes", sub: "Gains, harvesting, wash sales", icon: Receipt },
-  goals: { title: "Goals & plans", sub: "Targets, savings plan, free money", icon: Target },
-  whatif: { title: "What if", sub: "Crash test, FIRE, time machine", icon: FlaskConical },
+  accounts: { title: "Accounts", sub: "Balances and risk", icon: Landmark, tint: "up" },
+  cash: { title: "Cash", sub: "Paychecks, bills and what's left", icon: Wallet, tint: "up" },
+  budget: { title: "Budget & spending", sub: "Import statements, set limits", icon: WalletCards, tint: "down" },
+  bills: { title: "Bills", sub: "Subscriptions and what's due", icon: CalendarClock, tint: "warn" },
+  dividends: { title: "Dividends", sub: "Payouts and yield", icon: Coins, tint: "up" },
+  taxes: { title: "Taxes", sub: "Gains, harvesting, wash sales", icon: Receipt, tint: "amber" },
+  goals: { title: "Goals & plans", sub: "Targets, savings plan, free money", icon: Target, tint: "amber" },
+  whatif: { title: "What if", sub: "Crash test, FIRE, time machine", icon: FlaskConical, tint: "cyan" },
 };
 
 const GROUPS: WealthPage[][] = [
-  ["accounts", "cash", "debts"],
+  ["accounts", "cash"],
   ["budget", "bills", "dividends", "taxes"],
   ["goals", "whatif"],
 ];
@@ -69,7 +72,7 @@ type Summaries = Partial<Record<WealthPage | "worth", string>>;
 async function loadSummaries(): Promise<Summaries> {
   const get = <T,>(u: string) => api.get<T>(u).catch(() => null);
   const [acc, risk, plan, bills, inc, tax, goals, cash] = await Promise.all([
-    get<{ accounts: { kind: string; balance: number; rate?: number | null }[]; totals: { net_worth: number; liabilities: number } }>("/api/accounts"),
+    get<{ accounts: unknown[]; totals: { net_worth: number } }>("/api/accounts"),
     get<{ label?: string }>("/api/networth/risk"),
     get<{ totals: { target: number; spent: number; left: number } }>("/api/budget/plan"),
     get<{ totals: { monthly: number; count: number; upcoming_count: number } }>("/api/recurring"),
@@ -83,10 +86,6 @@ async function loadSummaries(): Promise<Summaries> {
     out.worth = usd(acc.totals.net_worth);
     const n = acc.accounts.length;
     out.accounts = n ? [plural(n, "account"), risk?.label ? `${risk.label} risk` : ""].filter(Boolean).join(" · ") : "Add your first account";
-  }
-  if (acc?.accounts) {
-    const cost = acc.accounts.reduce((t, a) => t + (a.kind === "liability" ? (a.balance * (a.rate ?? 0)) / 1200 : 0), 0);
-    out.debts = acc.totals.liabilities > 0 ? `${usd(acc.totals.liabilities)}${cost >= 0.5 ? ` · ${usd(cost)} a month in interest` : ""}` : "You don't owe anything";
   }
   if (cash) {
     if (cash.setup?.account_id == null || !cash.cash) out.cash = "Set up your cash";
@@ -144,7 +143,6 @@ function PageBody({ page }: { page: WealthPage }) {
         </div>
       );
     case "cash": return <div id="sec-cash" className="scroll-mt-28"><Cash /></div>;
-    case "debts": return <div id="sec-debts" className="scroll-mt-28"><Debts /></div>;
     case "budget":
       return (
         <div id="sec-cashflow" className="scroll-mt-28">
@@ -190,7 +188,9 @@ function Row({ meta: m, sub, active, onOpen }: { meta: Meta; sub?: string; activ
                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up
                   ${active ? "lg:bg-panel2" : "active:bg-panel2 lg:hover:bg-panel2/60"}`}
     >
-      <Icon size={19} strokeWidth={1.9} className={`shrink-0 mx-1 ${active ? "text-txt" : "text-dim"}`} aria-hidden />
+      <span className={`shrink-0 w-8 h-8 rounded-[9px] flex items-center justify-center ${TINT[m.tint]}`}>
+        <Icon size={17} strokeWidth={2.2} />
+      </span>
       <span className="flex-1 min-w-0">
         <span className="block text-head font-semibold text-txt leading-tight truncate">{m.title}</span>
         <span className="block text-note text-dim leading-tight mt-1 truncate tabular-nums">{sub ?? m.sub}</span>
@@ -240,7 +240,7 @@ export default function WealthPages({ page, onOpen, onClose }: {
         {listShown && (
           <nav aria-label="Wealth" className={`space-y-4 lg:col-start-1 lg:row-start-1 lg:sticky lg:top-[calc(var(--header-h,49px)+57px)] ${page ? "" : "wp-pop"}`}>
             <div className="hidden lg:block rounded-2xl border border-edge bg-panel overflow-hidden">
-              <Row meta={{ title: "Net worth", sub: "How it moved over time", icon: ChartNoAxesCombined }}
+              <Row meta={{ title: "Net worth", sub: "How it moved over time", icon: ChartNoAxesCombined, tint: "cyan" }}
                    sub={subs.worth} active={!page} onOpen={() => navigate({ tab: "wealth" })} />
             </div>
             {GROUPS.map((g, i) => (
@@ -267,7 +267,7 @@ export default function WealthPages({ page, onOpen, onClose }: {
               </div>
             </div>
             <h1 className="font-display text-[28px] leading-[1.1] font-bold text-txt tracking-tight pt-1 pb-3 lg:pt-0">{m.title}</h1>
-            <Reach nested><PageBody page={showing} /></Reach>
+            <PageBody page={showing} />
           </section>
         )}
       </div>

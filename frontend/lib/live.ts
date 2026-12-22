@@ -7,22 +7,8 @@
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
 import { recall, remember } from "./remember";
+import type { LiveHolding } from "@/components/AssetDetail";
 
-export interface LiveHolding {
-  id: number;
-  symbol: string;
-  display: string;
-  kind: "crypto" | "stock" | "option";
-  qty: number;
-  multiplier: number;
-  cost_basis: number | null;
-  label: string;
-  note?: string;
-  price: number | null;
-  change_1d: number | null;
-  value: number | null;
-  pnl: number | null;
-}
 export interface Account { id: number; name: string; category: string; kind: "asset" | "liability"; balance: number; updated_at: string }
 export interface Totals {
   assets: number; liabilities: number; net_worth: number;
@@ -35,12 +21,10 @@ export interface LiveState {
   loaded: boolean;
   /** true while this is what the device last showed and the current numbers are on their way */
   cached: boolean;
-  /** the last refresh didn't get both answers, so empty lists don't mean an empty account */
-  failed: boolean;
   updatedAt: number;
 }
 
-const empty: LiveState = { holdings: [], accounts: [], totals: null, loaded: false, cached: false, failed: false, updatedAt: 0 };
+const empty: LiveState = { holdings: [], accounts: [], totals: null, loaded: false, cached: false, updatedAt: 0 };
 const last = recall<Pick<LiveState, "holdings" | "accounts" | "totals">>("live");
 let state: LiveState = last ? { ...empty, ...last, loaded: true, cached: true } : empty;
 const subs = new Set<() => void>();
@@ -65,7 +49,6 @@ export function refreshLive(): Promise<void> {
       totals: a?.totals && !sameTotals(a.totals, state.totals) ? a.totals : state.totals,
       loaded: true,
       cached: state.cached && !(h && a),
-      failed: !(h && a),
       updatedAt: Date.now(),
     };
     if (h && a) remember("live", { holdings: state.holdings, accounts: state.accounts, totals: state.totals });

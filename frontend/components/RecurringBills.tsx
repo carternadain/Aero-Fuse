@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TrendingUp } from "lucide-react";
+import { CalendarClock, TrendingUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { navigate, onBudgetChanged, toast } from "@/lib/bus";
 import { catLabel, errorText } from "@/lib/categories";
 import StatTile, { StatRow } from "./StatTile";
-import { SkeletonRows } from "./Skeleton";
 import { Disclosure, Empty, MoreButton } from "./ui";
 
 type Cadence = "weekly" | "biweekly" | "monthly" | "quarterly" | "yearly";
@@ -137,10 +136,8 @@ export default function RecurringBills() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title">Bills &amp; subscriptions</span>
+        <span className="panel-title"><CalendarClock size={14} />Bills &amp; subscriptions</span>
       </div>
-
-      {!data && !failed && <SkeletonRows rows={5} />}
 
       {failed && !data && (
         <Empty retry={() => { setFailed(false); refresh(); }}>Couldn&apos;t load your bills.</Empty>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LineChart } from "lucide-react";
 import type { StockScore } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
@@ -44,7 +45,7 @@ export default function StockScreener() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          Tech screener
+          <LineChart size={14} /> Tech screener
           <span className="panel-sub text-note text-dim font-normal ml-1">Long-term score for each stock</span>
         </span>
         <RefreshButton what="stocks" busy={loading} onClick={loadScores} />

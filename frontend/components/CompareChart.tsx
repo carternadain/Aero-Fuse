@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Star, Plus, X } from "lucide-react";
+import { GitCompareArrows, Star, Plus, X } from "lucide-react";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
 import { api, fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
@@ -57,7 +57,7 @@ export default function CompareChart() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Compare</span>
+        <span className="panel-title"><GitCompareArrows size={14} />Compare</span>
         <Seg compact label="Time range" value={range} onChange={setRange} options={RANGES.map((r) => [r, r] as const)} />
       </div>
       <div className="px-4 pt-4 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 items-center">

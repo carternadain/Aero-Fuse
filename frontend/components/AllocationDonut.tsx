@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PieChart as PieIcon } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { sectionForAccount, sectionForLabel, useLive, type Section } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
@@ -72,7 +73,7 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
     ] };
   }, [holdings]);
 
-  const byHolding = mode === "holdings" && (!loaded || held.list.length > 0); // only typed-in accounts: there are no holdings to split
+  const byHolding = mode === "holdings";
   const rows: Slice[] = byHolding ? held.slices
     : slices.rows.map((r) => ({ key: r.s, label: SECTION_LABEL[r.s], v: r.v, pct: r.pct, color: SECTION_COLOR[r.s] }));
   const total = byHolding ? held.total : slices.total;
@@ -89,14 +90,14 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
   return (
     <section className="panel h-full">
       <div className="panel-head">
-        <span className="panel-title">Allocation</span>
-        <Seg compact label="Split by" value={byHolding ? "holdings" : "groups"} onChange={(m) => { setMode(m); setHover(null); }} options={[["groups", "By type"], ["holdings", "By holding"]]} />
+        <span className="panel-title"><PieIcon size={14} />Allocation</span>
+        <Seg compact label="Split by" value={mode} onChange={(m) => { setMode(m); setHover(null); }} options={[["groups", "By type"], ["holdings", "By holding"]]} />
       </div>
       {!loaded ? (
         <div className="p-4 space-y-4"><Skeleton className="w-[200px] h-[200px] mx-auto !rounded-full" /><div className="space-y-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6" />)}</div></div>
-      ) : !rows.length ? (
-        <Empty>Add an account or a holding and it splits up here.</Empty>
+      ) : byHolding && held.list.length === 0 ? (
+        <Empty>No priced holdings to chart right now.</Empty>
       ) : (
         <>
         <div className="@container p-4">

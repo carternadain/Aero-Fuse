@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { fmtPct } from "@/lib/api";
-import { Flame } from "lucide-react";
+import { CalendarDays, Flame } from "lucide-react";
 import type { Trade } from "@/lib/types";
 
 const WEEKS = 18;
@@ -78,7 +78,7 @@ export default function TradeCalendar({ trades }: { trades: Trade[] }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title">Trading calendar</span>
+        <span className="panel-title"><CalendarDays size={14} />Trading calendar</span>
         <span className="text-note text-dim tabular-nums">
           {hover ? `${new Date(hover.d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" })} · ${hover.n} trade${hover.n > 1 ? "s" : ""} · ${fmtPct(hover.pnl, 2)}`
             : `Last ${WEEKS} weeks, one square a day`}

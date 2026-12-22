@@ -47,7 +47,9 @@ export default function IdeaTools() {
               <button id={id} onClick={() => { haptic(); setOpen(on ? null : id); }} aria-expanded={on}
                       className="scroll-mt-28 w-full min-h-[56px] flex items-center gap-3 pl-3.5 pr-3 py-2 text-left transition-colors lg:row-start-1 lg:rounded-2xl lg:border lg:border-edge lg:bg-panel lg:min-h-[68px] lg:aria-expanded:border-edge2
                                  hover:bg-panel2/60 active:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
-                <Icon size={19} strokeWidth={1.9} className="shrink-0 mx-1 text-dim" aria-hidden />
+                <span className="shrink-0 w-8 h-8 rounded-[9px] flex items-center justify-center bg-cyan/15 text-cyan">
+                  <Icon size={17} strokeWidth={2.2} />
+                </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-head font-semibold text-txt leading-tight truncate">{title}</span>
                   <span className="block text-note text-dim leading-tight mt-1 truncate">{sub}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Bitcoin } from "lucide-react";
 import type { CryptoCoin } from "@/lib/types";
 import { api, fmtPct, fmtPrice } from "@/lib/api";
 import ScoreMeter, { bandColor } from "./ScoreMeter";
@@ -46,7 +47,7 @@ export default function CryptoScreener() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          Coins
+          <Bitcoin size={14} /> Coins
           <span className="panel-sub hidden sm:inline text-note text-dim font-normal ml-1">A higher score is cheaper than its own past year</span>
         </span>
         <RefreshButton what="coins" busy={loading} onClick={load} />
