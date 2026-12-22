@@ -1,4 +1,4 @@
-"""Option contracts with no price history are marked from the option chain, then from the last mark seen."""
+"""Option contracts are marked at the middle of bid and ask, then at the last mark seen, then at the last trade."""
 import pandas as pd
 import pytest
 
@@ -43,12 +43,31 @@ def clean():
     market_data.clear_cache()
 
 
-def test_traded_contract_uses_its_own_quote(monkeypatch):
-    asked = []
-    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf({"last_price": 12.5, "previous_close": 10.0}, [], asked))
-    q = market_data.live_quote(OCC, "option")
-    assert q == {"price": 12.5, "change_1d": 25.0}
-    assert asked == []
+def test_an_old_trade_loses_to_the_current_offers(monkeypatch):
+    """The BE call that showed $90.25 in Aero and $109.85 at the broker."""
+    rows = [[OCC, 108.0, 111.7, 90.25]]
+    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf({"last_price": 90.25, "previous_close": 90.25}, rows, []))
+    assert market_data.live_quote(OCC, "option") == {"price": 109.85, "change_1d": None}
+
+
+def test_a_fresh_trade_still_gives_todays_change(monkeypatch):
+    rows = [[OCC, 10.8, 11.2, 11.1]]
+    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf({"last_price": 11.1, "previous_close": 10.0}, rows, []))
+    assert market_data.live_quote(OCC, "option") == {"price": 11.0, "change_1d": 10.0}
+
+
+def test_the_last_middle_stands_while_the_market_is_closed(monkeypatch):
+    fast = {"last_price": 90.25, "previous_close": 90.25}
+    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf(fast, [[OCC, 108.0, 111.7, 90.25]], []))
+    market_data.live_quote(OCC, "option")
+    market_data._cache.pop(f"live:option:{OCC}")  # the 3 minute cache expires
+    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf(fast, [[OCC, 0.0, 0.0, 90.25]], []))
+    assert market_data.live_quote(OCC, "option") == {"price": 109.85, "change_1d": None}
+
+
+def test_no_offers_uses_the_last_trade(monkeypatch):
+    monkeypatch.setattr(market_data, "_yf", lambda: fake_yf({"last_price": 12.5, "previous_close": 10.0}, [], []))
+    assert market_data.live_quote(OCC, "option") == {"price": 12.5, "change_1d": 25.0}
 
 
 def test_no_history_falls_back_to_chain_midpoint(monkeypatch):
