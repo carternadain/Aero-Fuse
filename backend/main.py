@@ -56,6 +56,7 @@ import cashflow
 import market_data
 import news
 import passkeys
+import plaid_sync
 import nw_history
 import nw_backfill
 import risk
@@ -1083,6 +1084,7 @@ def get_holdings():
 
 taxes.holdings_provider = valued_holdings
 app.include_router(taxes.router)
+app.include_router(plaid_sync.router)
 
 
 CHART_RANGES = tuple(charts.RANGES)
