@@ -54,8 +54,8 @@ function Row({ h, risk, horizon, onPick }: { h: ZoneHoldingX; risk: number | nul
         {read ? (
           <span className="block text-note text-dim leading-snug">{cap(read)}</span>
         ) : (
-          <span className="block text-note text-dim tabular-nums truncate">
-            {h.weight_pct.toFixed(1)}% of holdings{isHidden() ? "" : ` · ${fmtUsd(h.value)}`}
+          <span className="block text-note text-dim tabular-nums leading-snug">
+            {h.weight_pct.toFixed(1)}% of holdings{!isHidden() && <> · <span className="whitespace-nowrap">{fmtUsd(h.value)}</span></>}
           </span>
         )}
       </span>
