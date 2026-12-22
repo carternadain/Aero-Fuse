@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Flame, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 interface Liq {
   range: string; source: string; fallback?: boolean; step: number; error?: string;
@@ -210,9 +211,10 @@ export default function LiqHeatmap() {
         <div className="flex items-center gap-2">
           <div className="seg flex rounded-lg border border-edge2 text-[11px]">
             {RANGES.map(([k, l]) => (
-              <button key={k} onClick={() => setRange(k)}
-                      className={`px-3 py-1.5 font-bold ${range === k ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>{l}</button>
+              <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}
+                      className={`px-3 py-1.5 font-bold ${range === k ? "text-up" : "text-dim hover:text-txt"}`}>{l}</button>
             ))}
+            <Glide />
           </div>
           <button className="btn !py-1.5 !px-2" onClick={() => load(range)} disabled={loading} title="Refresh">
             <RefreshCw size={12} className={loading ? "animate-spin" : ""} />

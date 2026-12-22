@@ -13,6 +13,7 @@ import {
 import ImportStatement, { type ImportResult } from "./ImportStatement";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { askConfirm } from "./DialogHost";
+import Glide from "./Glide";
 
 interface Tx {
   id: number;
@@ -106,10 +107,11 @@ function AddForm({ month, recent, onClose, onAdded }: {
         {ADD_KINDS.map((x) => (
           <button key={x.key} type="button" aria-pressed={kind === x.key} onClick={() => { setKind(x.key); setError(null); }}
                   className={`flex-1 h-10 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-up
-                              ${kind === x.key ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+                              ${kind === x.key ? "text-txt" : "text-dim hover:text-txt"}`}>
             {x.label}
           </button>
         ))}
+        <Glide />
       </div>
       {k.hint && <p className="text-[12px] text-dim -mt-1">{k.hint}</p>}
 

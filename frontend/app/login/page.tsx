@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, Fingerprint, Loader2, Lock } from "lucide-react";
 import LoginScene, { type SceneState } from "@/components/LoginScene";
+import { greeting } from "@/lib/greeting";
 import { passkeyName, passkeysSupported, signInWithPasskey, wasCancelled } from "@/lib/passkey";
-
-function greeting(h: number): string {
-  return h < 5 ? "Still up?" : h < 12 ? "Good morning." : h < 18 ? "Good afternoon." : "Good evening.";
-}
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
 

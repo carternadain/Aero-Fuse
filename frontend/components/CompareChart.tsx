@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { useStars } from "@/lib/stars";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 interface Cmp { range: string; symbols: { symbol: string; kind: "crypto" | "stock"; change_pct: number }[]; points: Record<string, number>[] }
 
@@ -59,9 +60,10 @@ export default function CompareChart() {
         <span className="panel-title"><GitCompareArrows size={14} />Compare</span>
         <div className="seg flex rounded-lg border border-edge2 text-[10px]">
           {RANGES.map((r) => (
-            <button key={r} onClick={() => setRange(r)}
-                    className={`px-2.5 py-1 font-bold ${range === r ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>{r}</button>
+            <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}
+                    className={`px-2.5 py-1 font-bold ${range === r ? "text-up" : "text-dim hover:text-txt"}`}>{r}</button>
           ))}
+          <Glide />
         </div>
       </div>
       <div className="px-3 pt-3 flex flex-wrap gap-1.5 items-center">

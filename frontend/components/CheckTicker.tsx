@@ -11,6 +11,7 @@ import type { Zone, ZoneChartRange, ZoneChartResponse, ZoneHolding, ZoneHorizon,
 import { api, fmtPrice } from "@/lib/api";
 import { haptic, openAlerts, openTicker } from "@/lib/bus";
 import type { Why } from "./TickerSheet";
+import Glide from "./Glide";
 
 export type Kind = "stock" | "crypto";
 export interface Sel { kind: Kind; symbol: string }
@@ -659,10 +660,11 @@ export default function CheckTicker() {
                 <div role="group" aria-label="Time horizon" className="seg flex rounded-lg border border-edge2 text-[12px] [&>button]:flex-1 sm:inline-flex sm:[&>button]:flex-none sm:[&>button]:px-5">
                   {HORIZONS.map((hz) => (
                     <button key={hz.key} onClick={() => chooseHorizon(hz.key)} aria-pressed={horizon === hz.key}
-                            className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+                            className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "text-txt" : "text-dim hover:text-txt"}`}>
                       {hz.label}
                     </button>
                   ))}
+                  <Glide />
                 </div>
                 <div className="mt-2">
                   {!chart && chartLoading ? (
@@ -703,10 +705,11 @@ export default function CheckTicker() {
                     <div role="group" aria-label="Time frame" className="seg inline-flex rounded-lg border border-edge2 text-[12px]">
                       {([["3m", "3 months"], ["1y", "1 year"]] as const).map(([k, l]) => (
                         <button key={k} onClick={() => { haptic(); setBand(k); }} aria-pressed={band === k}
-                                className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${band === k ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+                                className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${band === k ? "text-txt" : "text-dim hover:text-txt"}`}>
                           {l}
                         </button>
                       ))}
+                      <Glide />
                     </div>
                   </div>
                   <div className="mt-2">

@@ -11,6 +11,7 @@ import { refreshLive } from "@/lib/live";
 import { costAfterBuy, parsePositions, type PastedRow } from "@/lib/holdingsPaste";
 import { askConfirm } from "./DialogHost";
 import { fmtUsd } from "./NetWorth";
+import Glide from "./Glide";
 
 interface Holding {
   id: number; symbol: string; kind: "crypto" | "stock" | "option"; display: string; multiplier: number;
@@ -146,10 +147,10 @@ export default function HoldingsEditor() {
   for (const h of rows ?? []) groups.set(h.label || "Other holdings", [...(groups.get(h.label || "Other holdings") ?? []), h]);
 
   return (
-    <div className="fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="hold-title"
-           className="sheet-rise w-full sm:max-w-2xl h-[92dvh] sm:h-[min(760px,86dvh)] flex flex-col bg-panel border border-edge2 rounded-t-3xl sm:rounded-3xl shadow-[0_18px_50px_var(--color-shade-float)] overflow-hidden">
+           className="w-full sm:max-w-2xl h-[92dvh] sm:h-[min(760px,86dvh)] flex flex-col bg-panel border border-edge2 rounded-t-3xl sm:rounded-3xl shadow-[0_18px_50px_var(--color-shade-float)] overflow-hidden">
         <div className="flex items-center gap-2 pl-4 pr-1.5 min-h-14 border-b border-edge">
           <h2 id="hold-title" className="flex-1 font-display text-[19px] text-txt">Update holdings</h2>
           <button ref={closeBtn} type="button" onClick={close} aria-label="Close"
@@ -161,10 +162,11 @@ export default function HoldingsEditor() {
         <div role="tablist" aria-label="How to update" className="seg flex gap-1 p-1 m-3 mb-0 rounded-xl border border-edge bg-bg/50 w-fit">
           {([["edit", "Edit each one", Pencil], ["paste", "Paste a list", ClipboardPaste]] as const).map(([id, name, Icon]) => (
             <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setErr(null); }}
-                    className={`flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${tab === id ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
+                    className={`flex items-center gap-1.5 px-3 min-h-10 rounded-lg text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-cyan ${tab === id ? "text-up" : "text-dim hover:text-txt"}`}>
               <Icon size={14} aria-hidden />{name}
             </button>
           ))}
+          <Glide className="rounded-lg bg-panel2 shadow-sm" />
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-3">

@@ -7,6 +7,7 @@ import { haptic } from "@/lib/bus";
 import { sectionForAccount, sectionForLabel, useLive, type Section } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 export const SECTION_COLOR: Record<Section, string> = {
   investing: "var(--color-up)",
@@ -91,10 +92,11 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
         <div role="group" aria-label="Split by" className="flex p-0.5 rounded-lg border border-edge bg-bg/50">
           {([["groups", "By type"], ["holdings", "By holding"]] as const).map(([id, name]) => (
             <button key={id} type="button" aria-pressed={mode === id} onClick={() => { if (mode !== id) haptic(); setMode(id); setHover(null); }}
-                    className={`min-h-10 sm:min-h-8 px-3 rounded-md text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-cyan ${mode === id ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
+                    className={`min-h-10 sm:min-h-8 px-3 rounded-md text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-cyan ${mode === id ? "text-up" : "text-dim hover:text-txt"}`}>
               {name}
             </button>
           ))}
+          <Glide className="rounded-md bg-panel2 shadow-sm" />
         </div>
       </div>
       {!loaded ? (

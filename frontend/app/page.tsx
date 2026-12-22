@@ -17,6 +17,7 @@ import { haptic, on, scrollToId, type NavTarget } from "@/lib/bus";
 import { registerSW } from "@/lib/push";
 import { registerKeyboardAssist } from "@/lib/keyboard";
 import { registerCoverAway } from "@/lib/privacy";
+import { registerSheets } from "@/lib/sheets";
 import CommandPalette from "@/components/CommandPalette";
 import TickerHost from "@/components/TickerSheet";
 import { ToastHost } from "@/components/AlertsCenter";
@@ -114,7 +115,8 @@ export default function Dashboard() {
     registerSW(); // push notifications for price alerts
     const offKbd = registerKeyboardAssist(); // phones: keep the focused field above the keyboard
     const offAway = registerCoverAway();     // blur the screen while the app is in the background
-    return () => { window.removeEventListener("hashchange", fromHash); offKbd(); offAway(); };
+    const offSheets = registerSheets();      // pop-ups animate closed and can be dragged away
+    return () => { window.removeEventListener("hashchange", fromHash); offKbd(); offAway(); offSheets(); };
   }, []);
 
   const subRef = useRef(sub);
@@ -261,8 +263,14 @@ export default function Dashboard() {
     return () => clearInterval(core);
   }, [botTools, refreshCore]);
 
+  // Which way the last move went, so the new screen can arrive from that side
+  const here = tab === "markets" ? `markets/${sub}` : tab;
+  const place = tab === "trading" ? SEQ.length : SEQ.findIndex((x) => x.tab === tab && (x.tab !== "markets" || x.sub === sub));
+  const last = useRef({ here, place, dir: undefined as "next" | "prev" | undefined });
+  if (last.current.here !== here) last.current = { here, place, dir: place > last.current.place ? "next" : "prev" };
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <Header />
       <TabNav active={tab} onChange={setTab} />
       <DialogHost />
@@ -275,13 +283,15 @@ export default function Dashboard() {
       <TickerHost />
       <MonthlyReportHost />
       <ToastHost />
-      <main key={tab === "markets" ? `markets/${sub}` : tab} className="tab-enter p-3 sm:p-4 pb-28 sm:pb-6 space-y-3 max-w-[1800px] mx-auto">
+      <main className="p-3 sm:p-4 pb-28 sm:pb-6 space-y-3 max-w-[1800px] mx-auto">
         {backendDown && (
-          <div className="panel border-down/50 px-4 py-3 text-xs text-down">
-            ⚠ Backend offline — start it with:{" "}
-            <code className="text-amber">cd backend &amp;&amp; uvicorn main:app --port 8000</code>
+          <div role="alert" className="panel border-down/50 pl-4 pr-2 py-2 flex items-center gap-3 text-[13px]">
+            <span className="flex-1 text-txt">Can&apos;t reach the server. What you see may be out of date.</span>
+            <button className="btn" disabled={newsLoading} onClick={() => window.location.reload()}>Try again</button>
           </div>
         )}
+        {tab === "markets" && <SubTabs value={sub} onChange={setSub} />}
+        <div key={here} data-dir={last.current.dir} className="tab-enter space-y-3">
 
         {tab === "home" && <Overview onNavigate={setTab} />}
 
@@ -316,7 +326,6 @@ export default function Dashboard() {
         {/* ── Invest: Check / Mine / Ideas / Crypto ── */}
         {tab === "markets" && (
           <>
-            <SubTabs value={sub} onChange={setSub} />
             {sub === "check" && <div id="sec-topbuys" className="scroll-mt-28"><CheckTicker /></div>}
             {sub === "mine" && (
               <div id="sec-exits" className="scroll-mt-28">
@@ -378,6 +387,7 @@ export default function Dashboard() {
             Quality over quantity · Confluence + sweep + 2:1 RR minimum · 70% win rate target
           </footer>
         )}
+        </div>
       </main>
     </div>
   );

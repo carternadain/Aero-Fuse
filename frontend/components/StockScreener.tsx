@@ -7,6 +7,7 @@ import { api, fmtPrice } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
 import TickerEditor from "./TickerEditor";
 import ScoreHistoryChart from "./ScoreHistoryChart";
+import { SkeletonRows } from "./Skeleton";
 
 export default function StockScreener() {
   const [stocks, setStocks] = useState<StockScore[]>([]);
@@ -55,9 +56,10 @@ export default function StockScreener() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 p-3">
         {stocks.length === 0 && (
-          <p className="col-span-full px-1 py-6 text-center text-dim text-xs">
-            {loading ? "Loading stock data…" : "No data — Yahoo may be throttling, try refresh."}
-          </p>
+          <div className="col-span-full">
+            {loading ? <SkeletonRows className="h-20" />
+              : <p className="px-1 py-6 text-center text-[13px] text-dim">Couldn&apos;t load stock prices. Try again in a minute.</p>}
+          </div>
         )}
         {stocks.map((s) => (
           <button

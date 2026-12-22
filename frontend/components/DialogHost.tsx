@@ -52,7 +52,7 @@ export default function DialogHost() {
   };
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-3"
+    <div className="sheet-back fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-3"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(false); }}>
       <form
         role="alertdialog" aria-modal="true" aria-labelledby="dialog-msg"

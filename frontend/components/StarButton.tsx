@@ -18,7 +18,7 @@ export default function StarButton({ symbol, kind, size = 14, className = "" }: 
       aria-pressed={on}
       onClick={(e) => { e.stopPropagation(); e.preventDefault(); haptic(); toggleStar(symbol, kind); }}
     >
-      <Star size={size} fill={on ? "currentColor" : "none"} />
+      <Star size={size} fill={on ? "currentColor" : "none"} className={on ? "star-on" : ""} />
     </button>
   );
 }

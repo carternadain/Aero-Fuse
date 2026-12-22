@@ -8,6 +8,7 @@ import { fmtUsd } from "./NetWorth";
 import AnimatedNumber from "./AnimatedNumber";
 import Skeleton from "./Skeleton";
 import PriceChart, { POLL_MS, RANGE_LABEL, fmtTime, type ChartData, type Range } from "./PriceChart";
+import Glide from "./Glide";
 
 interface Row {
   date: string;
@@ -332,11 +333,12 @@ export default function NetWorthHistory() {
               {visibleRanges.map((r) => (
                 <button key={r.key} onClick={() => pick(r.key)} aria-pressed={eff === r.key}
                         className={`min-h-10 min-w-10 px-1.5 sm:min-w-12 sm:px-3 rounded-full text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
-                          eff === r.key ? "bg-up/15 text-up" : "text-dim hover:text-txt"
+                          eff === r.key ? "text-up" : "text-dim hover:text-txt"
                         }`}>
                   {r.label}
                 </button>
               ))}
+              <Glide className="rounded-full bg-up/15" />
             </div>
 
             {inRange.length >= 2 && shownRow && (

@@ -8,6 +8,7 @@ import { api, fmtPnl } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import { HORIZONS, HORIZON_KEY, SEL_KEY, ZONE_COLOR, ZONE_NAME, fmtRisk, isHorizon, zoneOf, type ZoneHoldingX } from "./CheckTicker";
+import Glide from "./Glide";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -94,10 +95,11 @@ export default function HoldingsRisk() {
         <div role="group" aria-label="Time horizon" className="seg inline-flex rounded-lg border border-edge2 text-[12px]">
           {HORIZONS.map((hz) => (
             <button key={hz.key} onClick={() => chooseHorizon(hz.key)} aria-pressed={horizon === hz.key}
-                    className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "bg-panel2 text-txt" : "text-dim hover:text-txt"}`}>
+                    className={`h-10 px-3 font-bold focus-visible:outline-2 focus-visible:outline-cyan ${horizon === hz.key ? "text-txt" : "text-dim hover:text-txt"}`}>
               {hz.label}
             </button>
           ))}
+          <Glide />
         </div>
       </div>
 

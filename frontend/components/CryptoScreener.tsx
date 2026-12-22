@@ -8,6 +8,7 @@ import ScoreMeter from "./ScoreMeter";
 import Sparkline from "./Sparkline";
 import { openTicker } from "@/lib/bus";
 import StarButton from "./StarButton";
+import { SkeletonRows } from "./Skeleton";
 
 function pct(n: number | null | undefined) {
   if (n == null) return <span className="text-faint">—</span>;
@@ -70,8 +71,9 @@ export default function CryptoScreener() {
           <tbody>
             {coins.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-dim">
-                  {loading ? "Loading market data…" : "No data — CoinGecko may be rate-limited, try refresh."}
+                <td colSpan={7}>
+                  {loading ? <SkeletonRows rows={5} className="h-14" />
+                    : <p className="px-3 py-6 text-center text-[13px] text-dim">Couldn&apos;t load coin prices. Try again in a minute.</p>}
                 </td>
               </tr>
             )}
@@ -89,7 +91,7 @@ export default function CryptoScreener() {
                     {c.image && <img src={c.image} alt="" className="w-5 h-5 rounded-full" />}
                     <div className="leading-tight">
                       <div className="font-bold text-txt flex items-center gap-1">{c.symbol}
-                        <StarButton symbol={c.symbol.toUpperCase()} kind="crypto" size={12} className="!p-1 !min-h-0 !min-w-0" /></div>
+                        <StarButton symbol={c.symbol.toUpperCase()} kind="crypto" size={13} className="ml-0.5 !p-1 !min-h-0 !min-w-0" /></div>
                       <div className="text-[10px] text-faint">{mcap(c.market_cap)}</div>
                     </div>
                   </div>

@@ -353,8 +353,8 @@ input, select, textarea {
 
 /* Segmented control: the end buttons carry the rounding, so the group needn't clip
    (clipping would also cut off the phone hit areas below) */
-.seg > :first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
-.seg > :last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.seg > button:first-of-type { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.seg > button:last-of-type { border-start-end-radius: inherit; border-end-end-radius: inherit; }
 
 /* Phones: every tap target gets at least a 40×40px hit area.
    Buttons keep their visual size; an invisible ::after grows the touch box around them.
@@ -464,7 +464,7 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 :root[data-palette="mono"] .hero-card .recharts-area-curve { filter: none; }
 
 /* Phone tab bar: the current tab glows a little */
-.bottom-nav [aria-current="page"] > span:first-child { box-shadow: 0 0 20px -4px color-mix(in srgb, var(--color-up) 70%, transparent); }
+.bottom-nav .nav-glow { box-shadow: 0 0 20px -4px color-mix(in srgb, var(--color-up) 70%, transparent); }
 
 /* Greeting: the last word picks up the accent, like the sign-in screen */
 .greet-accent {
@@ -504,9 +504,6 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 /* Brief glow when a live price ticks up / down */
 .flash-up { animation: flash-up 0.9s ease-out; }
 .flash-down { animation: flash-down 0.9s ease-out; }
-/* Sheets rise from the bottom edge on phones and settle in place on desktop */
-.sheet-rise { animation: sheet-rise 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-@keyframes sheet-rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes flash-up { from { background-color: color-mix(in srgb, var(--color-up) 32%, transparent); } }
 @keyframes flash-down { from { background-color: color-mix(in srgb, var(--color-down) 32%, transparent); } }
 
@@ -518,9 +515,76 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 @media (min-width: 1024px) { .wp-push, .wp-pop { animation-name: tab-enter; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .tab-enter, .tab-enter > *, .flash-up, .flash-down, .wp-push, .wp-pop, .sheet-rise { animation: none !important; }
+  .skeleton, .tab-enter, .tab-enter > *, .flash-up, .flash-down, .wp-push, .wp-pop { animation: none !important; }
   body::after { animation: none !important; }
   .btn:active { transform: none; }
+}
+
+/* Pressing: everything you can tap gives a little, quickly in and softly out. Uses `scale`, so it
+   never fights a transform already on the element. */
+@layer base {
+  button:not(:disabled), [role="button"], summary { cursor: pointer; }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:not(.login-btn) {
+    transition: scale 0.28s cubic-bezier(0.2, 0.9, 0.25, 1), color 0.15s, background-color 0.15s, border-color 0.15s,
+      opacity 0.15s, box-shadow 0.2s;
+  }
+  button:active:not(:disabled, .login-btn) { scale: 0.95; transition-duration: 0.08s, 0.15s, 0.15s, 0.15s, 0.15s, 0.2s; }
+  button.w-full:active:not(:disabled), button.panel:active:not(:disabled), button.snap-start:active:not(:disabled) { scale: 0.985; }
+  .btn:active { transform: none; } /* covered by the rule above */
+  .star-on { animation: star-on 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .bottom-nav [aria-current="page"] .nav-icon > svg { animation: nav-pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+}
+@keyframes star-on { from { scale: 0.5; rotate: -30deg; } }
+@keyframes nav-pop { from { scale: 0.8; } }
+
+/* The highlight that slides between choices (components/Glide.tsx) */
+[data-glide] { position: relative; }
+[data-glide] > button { position: relative; z-index: 1; }
+.glide {
+  position: absolute; top: 0; left: 0; z-index: 0;
+  opacity: 0; pointer-events: none;
+  transition: translate 0.34s cubic-bezier(0.25, 1, 0.4, 1), width 0.34s cubic-bezier(0.25, 1, 0.4, 1), opacity 0.15s;
+}
+
+/* A screen arrives from the side you moved toward */
+.tab-enter[data-dir="next"] { animation-name: tab-next; }
+.tab-enter[data-dir="prev"] { animation-name: tab-prev; }
+@keyframes tab-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes tab-prev { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+/* Panes stay mounted and are only hidden, so showing one restarts this */
+.pane { animation: pane-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ── Sheets ── every pop-up's backdrop is .sheet-back. They open here; lib/sheets.ts plays .is-leaving
+   after React removes them, and handles dragging one down by its top edge on phones. */
+.sheet-back { animation: sheet-dim 0.22s ease-out backwards; }
+.sheet-back > :first-child { animation: sheet-pop 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+.toast-pill { animation: toast-in 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; }
+.is-leaving { pointer-events: none; animation: sheet-dim 0.24s ease-in reverse forwards; }
+.sheet-back.is-leaving > :first-child { animation: sheet-pop-out 0.2s cubic-bezier(0.4, 0, 0.8, 0.4) forwards; }
+.toast-pill.is-leaving { animation: toast-out 0.22s ease-in forwards; }
+@keyframes sheet-dim { from { background-color: transparent; } }
+@keyframes sheet-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes sheet-pop-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-130%) scale(0.9); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-110%) scale(0.95); } }
+@media (max-width: 639px) {
+  .sheet-back:is(.items-end, .items-stretch) > :first-child { position: relative; animation: sheet-up 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+  .sheet-back:is(.items-end, .items-stretch).is-leaving > :first-child { animation: sheet-down 0.24s cubic-bezier(0.4, 0, 0.9, 0.6) forwards; }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+  @keyframes sheet-down { to { transform: translateY(100%); } }
+  /* grab handle, on sheets that don't fill the screen */
+  .sheet-back.items-end > [class*="rounded-t-"]::before {
+    content: ""; position: absolute; z-index: 11; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 4px; background: var(--color-edge2); pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-back, .sheet-back > :first-child, .toast-pill, .pane { animation: none !important; }
+  .glide { transition: none !important; }
 }
 
 /* InfoTip: bottom sheet on phones, fade-in dialog on desktop */

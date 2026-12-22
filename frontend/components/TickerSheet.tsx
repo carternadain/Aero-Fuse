@@ -88,10 +88,10 @@ function Sheet({ target, onClose }: { target: TickerTarget; onClose: () => void 
   );
 
   return (
-    <div className="fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-bg sm:bg-panel w-full sm:max-w-xl h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-edge overflow-y-auto
-                      pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] tab-enter">
+                      pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
         <div className="flex items-center gap-1 px-4 pt-4">
           <span className="text-[11px] font-bold tracking-widest text-faint uppercase flex-1">
             {kind === "crypto" ? "Crypto" : "Stock / ETF"}{why?.sector ? ` · ${why.sector}` : ""}

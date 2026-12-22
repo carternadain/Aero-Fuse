@@ -22,6 +22,7 @@ import { CashInvestPrompts } from "./CashInvestPrompt";
 import Panes, { type Pane } from "./Panes";
 import { usePrefs, type Mode } from "@/lib/prefs";
 import { openSettings } from "@/lib/bus";
+import { greeting } from "@/lib/greeting";
 
 // Home cards, in order. `simple` = shown by default in Simple mode (Pro shows all).
 export const HOME_CARDS: { id: string; label: string; simple: boolean; group: string }[] = [
@@ -51,11 +52,6 @@ const GUIDE: Record<Exclude<TabKey, "home">, { what: string; when: string }> = {
   trading: { what: "Trade log, signals and paper bot.", when: "When you're running trades" },
 };
 
-function greeting(): string {
-  const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-}
-
 /** Holiday key from <html data-holiday> (set by HolidayFx). Read after mount, so SSR markup never differs. */
 function useHoliday(): string | null {
   const [h, setH] = useState<string | null>(null);
@@ -72,6 +68,7 @@ function useHoliday(): string | null {
 
 export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => void }) {
   const holiday = useHoliday();
+  const hi = greeting(), hello = hi.slice(0, -1); // the punctuation is drawn in amber
   const [risk, setRisk] = useState<RiskReport | null>(null);
   const [plan, setPlan] = useState<{ monthly_you: number; monthly_match: number } | null>(null);
   const [only, setOnly] = useState<Section | null>(null);
@@ -169,8 +166,8 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
     <div className="space-y-4">
       <div className="pt-1">
         <h2 className="font-display text-[32px] sm:text-[44px] leading-[1.05] text-txt">
-          {holiday ? <span className="holiday-greeting">{greeting()}</span>
-            : <>{greeting().split(" ")[0]} <span className="greet-accent">{greeting().split(" ").slice(1).join(" ")}</span></>}<em className="text-amber">.</em>
+          {holiday ? <span className="holiday-greeting">{hello}</span>
+            : <>{hello.split(" ")[0]} <span className="greet-accent">{hello.split(" ").slice(1).join(" ")}</span></>}<em className="text-amber">{hi.slice(-1)}</em>
         </h2>
         <p className="text-xs text-dim mt-1.5">
           {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · here&apos;s where things stand.
@@ -179,10 +176,11 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
       </div>
 
       {/* The number first: net worth leads Home, prompts and the brief follow it */}
-      {on("chart") && <div id="sec-networth" className="scroll-mt-28"><NetWorthHistory /></div>}
-
-      {/* On a phone the pie sits right under the chart instead of behind a tab */}
-      <Panes grid items={moneyItems} />
+      {/* On a phone the pie sits right under the chart; on a wide screen they share a row */}
+      <div className={on("chart") && showAlloc && !showHeat ? "space-y-4 xl:space-y-0 xl:grid xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-4" : "space-y-4"}>
+        {on("chart") && <div id="sec-networth" className="scroll-mt-28 min-w-0"><NetWorthHistory /></div>}
+        <Panes grid items={moneyItems} />
+      </div>
 
       <ReportBanner />
 

@@ -198,9 +198,9 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
                     )}
                   </div>
                   {!compact && (
-                    <div className="flex flex-col">
-                      <button className="icon-btn" onClick={() => setEditing(g.id)} title="Edit"><Pencil size={13} /></button>
-                      <button className="icon-btn" onClick={() => { setDelErr(null); setConfirmDel(confirmDel === g.id ? null : g.id); }} title="Delete" aria-label={`Delete ${g.name}`}><Trash2 size={13} /></button>
+                    <div className="flex flex-col -mr-2">
+                      <button className="w-10 h-10 grid place-items-center rounded-full text-faint hover:text-txt hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => setEditing(g.id)} title="Edit" aria-label={`Edit ${g.name}`}><Pencil size={15} /></button>
+                      <button className="w-10 h-10 grid place-items-center rounded-full text-faint hover:text-down hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => { setDelErr(null); setConfirmDel(confirmDel === g.id ? null : g.id); }} title="Delete" aria-label={`Delete ${g.name}`}><Trash2 size={15} /></button>
                     </div>
                   )}
                 </div>

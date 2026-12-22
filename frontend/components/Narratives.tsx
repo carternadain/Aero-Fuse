@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Flame, RefreshCw } from "lucide-react";
 import type { Narrative } from "@/lib/types";
 import { api } from "@/lib/api";
+import { SkeletonRows } from "./Skeleton";
 
 function mcap(n: number) {
   if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
@@ -40,7 +41,7 @@ export default function Narratives() {
       </div>
       <div className="overflow-y-auto max-h-[560px]">
         {items.length === 0 && (
-          <p className="p-4 text-xs text-dim">{loading ? "Loading narratives…" : "No data — try refresh."}</p>
+          loading ? <SkeletonRows rows={5} /> : <p className="p-4 text-[13px] text-dim">Couldn't load narratives. Try refreshing.</p>
         )}
         {items.map((n, i) => (
           <div key={n.name} className="flex items-center gap-3 px-3 py-2.5 border-b border-edge hover:bg-panel2 transition-colors">

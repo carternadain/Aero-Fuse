@@ -56,14 +56,14 @@ export default function AccountCards() {
   return (
     <div>
       <div ref={strip} onScroll={onScroll} data-noswipe
-           className="flex gap-3 overflow-x-auto snap-x snap-mandatory -mx-3 px-3 sm:mx-0 sm:px-0 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+           className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-3 sm:scroll-px-0 -mx-3 px-3 sm:mx-0 sm:px-0 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {cards.map((c) => {
           const chg = c.spark?.change ?? null;
           const up = (chg ?? 0) >= 0;
           return (
             <button key={`${c.manual ? "a" : "h"}:${c.name}`} onClick={() => jump(c)}
                     className="snap-start shrink-0 w-[78%] sm:w-[260px] rounded-2xl border border-edge p-4 text-left relative overflow-hidden
-                               bg-gradient-to-br from-panel2 to-panel hover:border-edge2 transition-colors active:scale-[0.99]">
+                               bg-gradient-to-br from-panel2 to-panel hover:border-edge2">
               <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full opacity-15" style={{ background: SECTION_COLOR[c.section] }} />
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full" style={{ background: SECTION_COLOR[c.section] }} />
@@ -71,11 +71,14 @@ export default function AccountCards() {
               </div>
               <div className="text-[13px] font-bold text-txt truncate mt-1">{c.name}</div>
               <div className="text-[22px] font-extrabold text-txt tabular-nums leading-tight mt-0.5">{fmtCents(c.total)}</div>
-              <div className="flex items-end justify-between mt-1 h-[34px]">
-                <span className={`text-[11px] tabular-nums ${c.manual ? "text-faint" : up ? "text-up" : "text-down"}`}>
-                  {c.manual ? "entered by hand" : chg != null ? `${up ? "▲" : "▼"} ${isHidden() ? "" : fmtCents(Math.abs(chg))} ${Math.abs(c.spark?.change_pct ?? 0).toFixed(2)}% today` : "—"}
+              <div className="flex items-end justify-between gap-3 mt-1 h-[34px]">
+                <span className={`min-w-0 text-[11px] leading-tight tabular-nums ${c.manual ? "text-faint" : up ? "text-up" : "text-down"}`}>
+                  {c.manual ? "Entered by hand" : chg != null ? <>
+                    {!isHidden() && <span className="block truncate">{up ? "▲" : "▼"} {fmtCents(Math.abs(chg))}</span>}
+                    <span className="block truncate">{isHidden() ? (up ? "▲ " : "▼ ") : ""}{Math.abs(c.spark?.change_pct ?? 0).toFixed(2)}% today</span>
+                  </> : "—"}
                 </span>
-                {c.spark && c.spark.points.length > 1 && <Sparkline data={c.spark.points} width={96} height={32} />}
+                {c.spark && c.spark.points.length > 1 && <span className="shrink-0"><Sparkline data={c.spark.points} width={96} height={32} /></span>}
               </div>
             </button>
           );

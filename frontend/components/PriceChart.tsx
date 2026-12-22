@@ -5,6 +5,7 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } fro
 import { CandlestickChart, LineChart } from "lucide-react";
 import { fmtPrice } from "@/lib/api";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 export type Range = "LIVE" | "1D" | "1W" | "1M" | "3M" | "1Y" | "5Y" | "ALL";
 export const ASSET_RANGES: Range[] = ["LIVE", "1D", "1W", "1M", "3M", "1Y", "5Y"];
@@ -272,14 +273,15 @@ export function RangeTabs({ value, onChange, ranges = ASSET_RANGES }: {
   return (
     <div className="flex justify-between sm:justify-start sm:gap-1">
       {ranges.map((r) => (
-        <button key={r} onClick={() => onChange(r)}
+        <button key={r} aria-pressed={value === r} onClick={() => onChange(r)}
                 className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 ${
-                  value === r ? "bg-up/15 text-up" : "text-dim hover:text-txt"
+                  value === r ? "text-up" : "text-dim hover:text-txt"
                 }`}>
           {r === "LIVE" && <span className={`w-1.5 h-1.5 rounded-full bg-down ${value === r ? "live-dot" : ""}`} />}
           {r}
         </button>
       ))}
+      <Glide className="rounded-full bg-up/15" />
     </div>
   );
 }
