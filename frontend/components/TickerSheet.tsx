@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CalendarClock, History } from "lucide-react";
-import { api, fmtPrice, fmtPct } from "@/lib/api";
+import { api, fmtMove, fmtPrice, fmtPct } from "@/lib/api";
 import { on, openAlerts, type Kind, type TickerTarget } from "@/lib/bus";
 import { useLive } from "@/lib/live";
 import { fmtCents, fmtQty } from "@/lib/privacy";
@@ -56,7 +56,8 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
     if (!kind) return;
     let alive = true;
     const load = () => api.get<ChartData>(`/api/chart/${kind}/${encodeURIComponent(sym)}?range=${range}${mode === "candles" ? "&candles=1" : ""}`)
-      .then((d) => { if (alive) setData(d); }).catch(() => {});
+      .then((d) => { if (alive) setData(d); })
+      .catch(() => { if (alive) setData((d) => d ?? { points: [], baseline: null, change: null, change_pct: null }); });
     setData((d) => (d && mode === "candles" && !d.candles ? d : null)); // keep the line up while candles load
     load();
     const ms = POLL_MS[range];
@@ -99,7 +100,7 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
           <div className="text-note h-4 tabular-nums">
             {chg != null && (
               <span className={chg >= 0 ? "text-up" : "text-down"}>
-                {chg >= 0 ? "▲" : "▼"} ${Math.abs(chg) >= 1 ? Math.abs(chg).toFixed(2) : fmtPrice(Math.abs(chg))} ({Math.abs(chgPct ?? 0).toFixed(2)}%)
+                {chg >= 0 ? "▲" : "▼"} ${fmtMove(chg, shown)} ({Math.abs(chgPct ?? 0).toFixed(2)}%)
               </span>
             )}
             <span className="text-dim ml-1.5">{scrub ? fmtTime(scrub.t, range) : RANGE_LABEL[range]}</span>

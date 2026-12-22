@@ -53,6 +53,12 @@ export function fmtPrice(n: number | null | undefined): string {
   return n.toLocaleString("en-US", { maximumSignificantDigits: 4, minimumSignificantDigits: 2 });
 }
 
+/** A price move without its sign, in cents unless the price itself is under a dollar: "3,757.48", "0.12", "0.0421". */
+export const fmtMove = (n: number, price: number | null) => {
+  const a = Math.abs(n);
+  return a >= 1 || (price ?? 0) >= 1 ? a.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtPrice(a);
+};
+
 /** Signed percent with a real minus sign, so + and − line up: "+1.2%", "−0.4%". */
 export const fmtPct = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(digits)}%`;
 

@@ -236,7 +236,7 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
             <option value="">All assets</option>
             {assets.map((a) => <option key={a}>{a}</option>)}
           </Select>
-          <Select aria-label="Filter by signal source" className="field !w-auto min-h-9 hidden sm:flex" value={filter.source} onChange={(v) => setFilter({ ...filter, source: v })}>
+          <Select aria-label="Filter by signal source" className="field !w-auto min-h-9 max-sm:!hidden" value={filter.source} onChange={(v) => setFilter({ ...filter, source: v })}>
             <option value="">All sources</option>
             {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
           </Select>
