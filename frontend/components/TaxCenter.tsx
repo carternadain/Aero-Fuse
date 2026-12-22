@@ -24,7 +24,7 @@ interface Candidate {
   term: Term | null; acquired: string | null; est_saved: number; wash_note: string; rebuy_after: string | null;
 }
 interface TaxReport {
-  year: number; years: number[];
+  year: number; years: number[]; rules_year: number;
   settings: { filing: "single" | "mfj"; income: number | null; state_rate: number; carryover: number };
   rates: { ordinary: number; ltcg: number; niit: number; state: number; assumed: boolean };
   summary: {
@@ -93,7 +93,7 @@ export default function TaxCenter() {
               </Select>
             )}
             <InfoTip topic="tax estimates">
-              <p>Estimates for planning, not tax advice. US federal 2026 rules.
+              <p>Estimates for planning, not tax advice. US federal {d.rules_year} rules.
                 {d.rates.assumed && ` Using ${Math.round(d.rates.ordinary * 100)}% / ${Math.round(d.rates.ltcg * 100)}% until you set your income.`}</p>
             </InfoTip>
           </div>
