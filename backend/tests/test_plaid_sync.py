@@ -179,3 +179,42 @@ def test_two_linked_accounts_add_up_in_one_aero_account(client):
     r = client.post("/api/plaid/apply", json={"balances": [{"account_ids": one["account_ids"], "balance": one["new"]}]})
     assert r.json()["balances"] == 1
     assert {a["name"]: a["balance"] for a in db.list_accounts()}["Robinhood Cash"] == 15122.45
+
+
+def test_robinhood_sends_option_contracts_not_shares():
+    import plaid_sync
+    holds = [{"account_id": "rh", "security_id": "s-opt", "quantity": 1, "institution_price": 51,
+              "institution_value": 5100, "cost_basis": 4200}]
+    row = plaid_sync.positions(holds, SECS)["rh"]["rows"][0]
+    assert row["qty"] == 1 and row["cost_basis"] == 42
+    # Plaid's documented form, contracts x 100, still works.
+    holds = [{"account_id": "rh", "security_id": "s-opt", "quantity": 300, "institution_price": 51,
+              "institution_value": 15300, "cost_basis": 12600}]
+    row = plaid_sync.positions(holds, SECS)["rh"]["rows"][0]
+    assert row["qty"] == 3 and row["cost_basis"] == 42
+
+
+def test_option_cost_saved_per_contract_gets_fixed():
+    import plaid_sync
+    p = plaid_sync.plan([{"symbol": "HOOD270115C00150000", "kind": "option", "qty": 1, "cost_basis": 42, "value": 5100}],
+                        [{"id": 1, "symbol": "HOOD270115C00150000", "kind": "option", "qty": 0.01, "cost_basis": 4200, "note": ""}], False)
+    r = p["rows"][0]
+    assert r["status"] == "update" and r["qty"] == 1 and r["cost_basis"] == 42
+
+
+def test_negative_brokerage_cash_updates_the_margin_debt(client, monkeypatch):
+    import db
+    import plaid_sync
+    debt = db.create_account({"name": "Robinhood Investing margin", "category": "loan", "kind": "liability", "balance": 8300})
+    owed = [h for h in HOLD if h["security_id"] != "s-cash"] + [
+        {"account_id": "rh", "security_id": "s-cash", "quantity": -8351.2, "institution_value": -8351.2}]
+    real = plaid_sync.call
+    monkeypatch.setattr(plaid_sync, "call", lambda path, body: {"holdings": owed, "securities": SECS}
+                        if path == "/investments/holdings/get" else real(path, body))
+    client.post("/api/plaid/exchange", json={"public_token": "pub", "institution": "Robinhood"})
+    pv = client.get("/api/plaid/preview").json()
+    m = [b for b in pv["balances"] if b["key"] == f"margin:{debt['id']}"][0]
+    assert m["old"] == 8300 and m["new"] == 8351.2
+    r = client.post("/api/plaid/apply", json={"balances": [{"margin_account_id": debt["id"], "balance": m["new"]}]})
+    assert r.json()["balances"] == 1
+    assert {a["name"]: a["balance"] for a in db.list_accounts()}["Robinhood Investing margin"] == 8351.2

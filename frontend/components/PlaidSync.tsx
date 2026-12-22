@@ -17,10 +17,10 @@ interface Change {
 interface Missing { id: number; symbol: string; display: string; kind: string; qty: number; remove: boolean }
 interface Group {
   label: string; sources: string[]; rows: Change[]; missing: Missing[];
-  unmatched: { name: string; value: number }[]; cash_skipped: number;
+  unmatched: { name: string; value: number }[]; cash_skipped: number; margin_tracked?: boolean;
 }
 interface Balance {
-  key: string; account_ids: string[]; aero_account_id: number | null; name: string; kind: "asset" | "liability";
+  key: string; account_ids: string[]; margin_account_id?: number; aero_account_id: number | null; name: string; kind: "asset" | "liability";
   old: number | null; new: number; parts: string[];
 }
 interface Preview { accounts: Group[]; balances: Balance[]; errors: { item_id: string; institution: string; code: string; message: string }[] }
@@ -73,7 +73,7 @@ export default function PlaidSync({ onPending, onSaving, onDone, onLeave }: {
       const r = await api.post<{ updated: number; added: number; removed: number; balances: number }>("/api/plaid/apply", {
         holdings: plan.map((g) => ({ label: g.label, remove: g.remove,
           rows: g.rows.map((c) => ({ id: c.id, symbol: c.symbol, kind: c.kind, qty: c.qty, cost_basis: c.cost_basis })) })),
-        balances: bals.map((b) => ({ account_ids: b.account_ids, balance: b.new })),
+        balances: bals.map((b) => ({ account_ids: b.account_ids, margin_account_id: b.margin_account_id ?? null, balance: b.new })),
       });
       onSaving(false);
       const parts = [r.updated + r.added && plural(r.updated + r.added, "holding") + " updated",
@@ -165,10 +165,13 @@ export default function PlaidSync({ onPending, onSaving, onDone, onLeave }: {
                   </ul>
                 </>
               )}
-              {(g.unmatched.length > 0 || g.cash_skipped > 0) && (
+              {(g.unmatched.length > 0 || g.cash_skipped > 0 || (g.cash_skipped < 0 && !g.margin_tracked)) && (
                 <div className="px-3 py-2 border-t border-edge text-note text-dim leading-snug space-y-0.5">
                   {g.unmatched.length > 0 && <p>Left out, no ticker at Plaid: {g.unmatched.map((u) => u.name).join(", ")}.</p>}
                   {g.cash_skipped > 0 && <p data-private>Cash here (<span className="tabular-nums">{fmtUsd(g.cash_skipped)}</span>) is left out.</p>}
+                  {g.cash_skipped < 0 && !g.margin_tracked && (
+                    <p data-private>Margin owed here (<span className="tabular-nums">{fmtUsd(-g.cash_skipped)}</span>) isn&apos;t tracked. Add a debt named &ldquo;{g.label} margin&rdquo; and the next sync keeps it current.</p>
+                  )}
                 </div>
               )}
             </section>
