@@ -61,3 +61,16 @@ def test_best_and_worst_day():
     line = [(JAN1 + i * DAY, v) for i, v in enumerate([100] * 10 + [150] + [150] * 5 + [90] + [90] * 5)]
     d = yearly.build(2026, {}, line, NOW)["days"]
     assert d["best"]["usd"] == 50 and d["worst"]["usd"] == -60
+
+
+def test_month_never_mixes_recorded_and_estimated():
+    dec1 = datetime(2026, 12, 1, tzinfo=timezone.utc).timestamp()
+    line = [(dec1 + i * DAY, 9000 + i) for i in range(-5, 21)]
+    snaps = [{"date": d, "net_worth": v} for d, v in [("2026-11-30", 100), ("2026-12-05", 120), ("2026-12-20", 110)]]
+    m = yearly.month_worth(snaps, line, dec1, dec1 + 21 * DAY)
+    assert (m["start"], m["end"], m["estimated"], m["since"]) == (100, 110, False, None)
+    m = yearly.month_worth(snaps[1:], line, dec1, dec1 + 21 * DAY)
+    assert (m["start"], m["since"]) == (120, "2026-12-05")
+    m = yearly.month_worth([], line, dec1, dec1 + 21 * DAY)
+    assert (m["start"], m["end"], m["estimated"]) == (8999, 9020, True)
+    assert yearly.month_worth([], [], dec1, dec1 + DAY)["series"] == []
