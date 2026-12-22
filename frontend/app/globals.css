@@ -87,10 +87,10 @@ body {
   animation: pulse-dot 2s ease-in-out infinite;
 }
 
-input, select, textarea {
+input, textarea {
   color-scheme: dark;
 }
-:root[data-theme="light"] input, :root[data-theme="light"] select, :root[data-theme="light"] textarea {
+:root[data-theme="light"] input, :root[data-theme="light"] textarea {
   color-scheme: light;
 }
 
@@ -178,6 +178,15 @@ input, select, textarea {
 }
 .field[type="date"]::-webkit-datetime-edit { padding: 0; }
 .field[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
+
+/* Our dropdown (components/Select.tsx): a field that opens a list */
+.select { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; min-height: 38px; }
+.select:hover { border-color: color-mix(in srgb, var(--color-up) 55%, var(--color-edge2)); }
+.select[aria-expanded="true"] { border-color: var(--color-up); }
+.select:disabled { opacity: 0.55; cursor: default; border-color: var(--color-edge2); }
+.select-list { animation: select-in 0.14s cubic-bezier(0.2, 0, 0, 1); }
+@keyframes select-in { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) { .select-list { animation: none; } }
 
 .btn {
   display: inline-flex;
@@ -458,7 +467,6 @@ input, select, textarea {
   div.flex:has(> .icon-btn:last-child) { min-height: 40px; }
   /* Inputs can't carry a ::after, so they get real height. 16px text also stops iOS zooming in on focus. */
   .field, .field[type="date"] { min-height: 40px; font-size: 16px; }
-  select.field { padding-top: 0; padding-bottom: 0; }
   input[type="range"] { height: 40px; }
   /* Keyboard up (lib/keyboard.ts): the floating tab bar would sit on top of the field */
   html[data-kbd] .bottom-nav { display: none; }

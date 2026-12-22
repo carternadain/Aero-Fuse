@@ -11,6 +11,7 @@ import Skeleton from "./Skeleton";
 import { fmtQty, isHidden, MASK } from "@/lib/privacy";
 import { askText } from "./DialogHost";
 import SwipeRow, { deferDelete } from "./SwipeRow";
+import Select from "./Select";
 import { Disclosure, Empty, Seg, Sheet, SheetActions } from "./ui";
 
 interface Account {
@@ -314,11 +315,11 @@ export default function NetWorth() {
               <input className="field uppercase" placeholder="BTC or VOO" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={hf.symbol}
                      onChange={(e) => setHf({ ...hf, symbol: e.target.value })} /></label>
             <label className="field-wrap"><span className="field-label">Type</span>
-              <select className="field" value={hf.kind} onChange={(e) => setHf({ ...hf, kind: e.target.value })}>
+              <Select className="field" value={hf.kind} onChange={(v) => setHf({ ...hf, kind: v })}>
                 <option value="crypto">Crypto</option>
                 <option value="stock">Stock / ETF</option>
                 <option value="option">Option</option>
-              </select></label>
+              </Select></label>
             <label className="field-wrap"><span className="field-label">{hf.kind === "option" ? "Contracts" : "Quantity"}</span>
               <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={hf.qty}
                      onChange={(e) => setHf({ ...hf, qty: e.target.value })} /></label>
@@ -332,10 +333,10 @@ export default function NetWorth() {
                 <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={hf.strike}
                        onChange={(e) => setHf({ ...hf, strike: e.target.value })} /></label>
               <label className="field-wrap"><span className="field-label">Call / put</span>
-                <select className="field" value={hf.right} onChange={(e) => setHf({ ...hf, right: e.target.value })}>
+                <Select className="field" value={hf.right} onChange={(v) => setHf({ ...hf, right: v })}>
                   <option value="C">Call</option>
                   <option value="P">Put</option>
-                </select></label>
+                </Select></label>
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -359,11 +360,11 @@ export default function NetWorth() {
           </div>
           <div className="grid grid-cols-1 gap-3">
             <label className="field-wrap"><span className="field-label">Category</span>
-              <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+              <Select className="field" value={f.category} onChange={(v) => setF({ ...f, category: v })}>
                 {(f.kind === "asset" ? ASSET_CATS : LIAB_CATS).map((c) => (
                   <option key={c} value={c}>{sentence(c)}</option>
                 ))}
-              </select></label>
+              </Select></label>
           </div>
             </>)}
             <SheetActions error={err} submit={mode === "holding" ? "Add holding" : "Add account"} />

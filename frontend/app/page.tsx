@@ -364,7 +364,7 @@ export default function Dashboard() {
               <div id="sec-calendar" className="scroll-mt-28 min-w-0 lg:col-span-6">
                 <Panes label="Coming up" items={[
                   { id: "sec-earnings", label: "Earnings", node: <EarningsCalendar /> },
-                  { id: "sec-econ", label: "Economy", pro: true, node: <EconCalendar /> },
+                  { id: "sec-econ", label: "Economic dates", pro: true, node: <EconCalendar /> },
                 ]} />
               </div>
             </div>

@@ -7,16 +7,11 @@ import { api } from "@/lib/api";
 import { DateTile } from "./EarningsCalendar";
 import { SkeletonRows } from "./Skeleton";
 
-function fmtDate(d: string) {
-  const dt = new Date(d + "T00:00:00");
-  return dt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-}
-
 function countdown(d: string): string {
   const diff = Math.round((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000);
-  if (diff <= 0) return "today";
-  if (diff === 1) return "tomorrow";
-  return `in ${diff} days`;
+  if (diff <= 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return `In ${diff} days`;
 }
 
 export default function EconCalendar() {
@@ -34,8 +29,8 @@ export default function EconCalendar() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <CalendarDays size={14} /> Economy
-          <span className="panel-sub text-note text-dim font-normal ml-1">reports that move the market</span>
+          <CalendarDays size={14} /> Economic dates
+          <span className="panel-sub text-note text-dim font-normal ml-1">Reports that move the market</span>
         </span>
       </div>
       <div className="divide-y divide-edge">
@@ -51,10 +46,7 @@ export default function EconCalendar() {
               </div>
               <div className="text-note text-dim">{e.note}</div>
             </div>
-            <div className="text-right shrink-0">
-              <div className="text-body text-txt tabular-nums">{fmtDate(e.date)}</div>
-              <div className="text-note text-dim">{countdown(e.date)}</div>
-            </div>
+            <span className="shrink-0 text-note text-dim tabular-nums">{countdown(e.date)}</span>
           </div>
         ))}
       </div>

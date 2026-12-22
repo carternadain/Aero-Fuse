@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
 import { fmtUsd } from "./NetWorth";
+import Select from "./Select";
 import { Empty, FieldError, Seg, Sheet, SheetActions } from "./ui";
 
 interface Contribution {
@@ -147,31 +148,31 @@ function ContributionSheet({
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
             <label className="field-wrap">
               <span className="field-label">How often</span>
-              <select className="field" value={f.frequency} onChange={(ev) => set({ frequency: ev.target.value })}>
+              <Select className="field" value={f.frequency} onChange={(v) => set({ frequency: v })}>
                 <option value="weekly">Every week</option>
                 <option value="biweekly">Every 2 weeks</option>
                 <option value="semimonthly">Twice a month</option>
                 <option value="monthly">Every month</option>
-              </select>
+              </Select>
             </label>
             <label className="field-wrap">
               <span className="field-label">Goes to</span>
-              <select className="field" value={f.bucket} onChange={(ev) => set({ bucket: ev.target.value })}>
+              <Select className="field" value={f.bucket} onChange={(v) => set({ bucket: v })}>
                 <option value="retirement">Retirement</option>
                 <option value="brokerage">Brokerage</option>
                 <option value="cash">Cash savings</option>
                 <option value="crypto">Crypto</option>
-              </select>
+              </Select>
             </label>
           </div>
 
           <label className="field-wrap">
             <span className="field-label">Account type (for IRS limits)</span>
-            <select className="field" value={f.plan_type} onChange={(ev) => set({ plan_type: ev.target.value })}>
+            <Select className="field" value={f.plan_type} onChange={(v) => set({ plan_type: v })}>
               <option value="401k">401(k) / 403(b)</option>
               <option value="ira">IRA (Roth or traditional)</option>
               <option value="other">Other / taxable</option>
-            </select>
+            </Select>
           </label>
 
           {f.plan_type === "401k" && (

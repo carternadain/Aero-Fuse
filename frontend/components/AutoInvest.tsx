@@ -10,6 +10,7 @@ import { api, fmtPrice } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtQty, isHidden, MASK, usePrivacy } from "@/lib/privacy";
 import { SkeletonRows } from "./Skeleton";
+import Select from "./Select";
 import { Empty, FieldError, Seg, Sheet, SheetActions, Toggle } from "./ui";
 
 type Freq = "weekly" | "biweekly" | "monthly";
@@ -352,11 +353,11 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
             {f.frequency === "monthly" ? (
               <label className="field-wrap">
                 <span className="sr-only">Day of the month</span>
-                <select className="field" value={f.day} onChange={(e) => set("day", Number(e.target.value))}>
+                <Select className="field" value={f.day} onChange={(v) => set("day", Number(v))}>
                   {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>On the {ordinal(d)}{d >= 29 ? " (or last day)" : ""}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             ) : (
               <Seg label="Day of the week" value={f.day} onChange={(v) => set("day", v)}
@@ -394,11 +395,11 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
 
           <label className="field-wrap">
             <span className="field-label">Paid from</span>
-            <select className="field" value={f.cash} onChange={(e) => set("cash", e.target.value)}>
+            <Select className="field" value={f.cash} onChange={(v) => set("cash", v)}>
               <option value="">Not tracked</option>
               {cashAccts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               {f.cash && !cashAccts.some((a) => String(a.id) === f.cash) && <option value={f.cash}>Linked account</option>}
-            </select>
+            </Select>
             <span className="text-note text-dim leading-snug mt-0.5">Each buy comes out of this account&apos;s balance.</span>
           </label>
 

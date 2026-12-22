@@ -10,6 +10,7 @@ import { catLabel, EXPENSE_CATS, localToday } from "@/lib/categories";
 import { usePrivacy } from "@/lib/privacy";
 import { parseAmount } from "./AutoInvest";
 import { apiError, ordinal, parseDay, weekdayIdx, type CashAccount, type CashItem, type CashPayload, type Frequency, type ItemType } from "./cashShared";
+import Select from "./Select";
 import { FieldError, Seg, Sheet, Toggle, SheetActions } from "./ui";
 
 const TYPES: [ItemType, string][] = [["income", "Income"], ["bill", "Bill"], ["debt", "Debt"], ["save", "Savings"], ["invest", "Invest"]];
@@ -191,9 +192,9 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
         <div className="space-y-2">
           <label className="field-wrap">
             <span className="field-label">How often</span>
-            <select className="field" value={f.frequency} onChange={(e) => setFreq(e.target.value as Frequency)}>
+            <Select className="field" value={f.frequency} onChange={(v) => setFreq(v as Frequency)}>
               {FREQS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
+            </Select>
           </label>
 
           {f.frequency === "every_n_months" && (
@@ -214,9 +215,9 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
           {(f.frequency === "monthly" || f.frequency === "every_n_months") && (
             <label className="field-wrap">
               <span className="sr-only">Day of the month</span>
-              <select className="field" value={f.day} onChange={(e) => set("day", Number(e.target.value))}>
+              <Select className="field" value={f.day} onChange={(v) => set("day", Number(v))}>
                 {monthDays.map((d) => <option key={d} value={d}>On the {ordinal(d)}{d >= 29 ? " (or last day)" : ""}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           {f.frequency === "semimonthly" && (
@@ -224,9 +225,9 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
               {([["day", "First day"], ["day2", "Second day"]] as const).map(([k, l]) => (
                 <label key={k} className="field-wrap">
                   <span className="field-label">{l}</span>
-                  <select className="field" value={f[k]} onChange={(e) => set(k, Number(e.target.value))}>
+                  <Select className="field" value={f[k]} onChange={(v) => set(k, Number(v))}>
                     {monthDays.map((d) => <option key={d} value={d}>{ordinal(d)}{d >= 29 ? " (or last)" : ""}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ))}
             </div>
@@ -251,9 +252,9 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
         {f.type === "bill" && (
           <label className="field-wrap">
             <span className="field-label">Budget category</span>
-            <select className="field" value={f.category} onChange={(e) => set("category", e.target.value)}>
+            <Select className="field" value={f.category} onChange={(v) => set("category", v)}>
               {EXPENSE_CATS.map((k) => <option key={k} value={k}>{catLabel(k)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
 
@@ -261,12 +262,12 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
           <div className="space-y-3">
             <label className="field-wrap">
               <span className="field-label">{wantsLiab ? "Which loan or card" : f.type === "invest" ? "Which account gets it" : "Where it goes"}</span>
-              <select className="field" value={creating ? NEW : f.account} aria-invalid={!!show("account")}
-                      onChange={(e) => set("account", e.target.value)}>
+              <Select className="field" value={creating ? NEW : f.account} aria-invalid={!!show("account")}
+                      onChange={(v) => set("account", v)}>
                 {!creating && !f.account && <option value="">Choose one</option>}
                 {pool.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 <option value={NEW}>{wantsLiab ? "New loan or card" : "New account"}</option>
-              </select>
+              </Select>
             </label>
             <FieldError msg={show("account")} />
             {creating && (

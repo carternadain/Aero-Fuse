@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ALL_CATS, catLabel, dayLabel } from "@/lib/categories";
 import { fmtCents } from "@/lib/privacy";
+import Select from "./Select";
 
 export interface PreviewRow {
   date: string; description: string; merchant: string; amount: number;
@@ -46,10 +47,10 @@ export default function ImportRow({ row: r, onInclude, onCategory, onEdit, edita
   const guessed = !!r.date_guessed;
 
   const categoryField = (
-    <select className="field !h-10 !text-body" value={r.category}
-            aria-label={`Category for ${r.merchant}`} onChange={(e) => onCategory(e.target.value)}>
+    <Select className="field !h-10 !text-body" value={r.category}
+            aria-label={`Category for ${r.merchant}`} onChange={onCategory}>
       {ALL_CATS.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
-    </select>
+    </Select>
   );
   const check = (
     <label className="h-10 w-10 -ml-1 flex items-center justify-center shrink-0 cursor-pointer">

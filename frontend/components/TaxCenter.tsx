@@ -9,6 +9,7 @@ import { fmtUsd } from "./NetWorth";
 import { askConfirm, askText } from "./DialogHost";
 import Skeleton from "./Skeleton";
 import StatTile, { StatRow } from "./StatTile";
+import Select from "./Select";
 import { Empty, Seg, Sheet, SheetActions } from "./ui";
 
 type Term = "short" | "long";
@@ -87,9 +88,9 @@ export default function TaxCenter() {
           </div>
           <div className="flex items-center gap-1">
             {d.years.length > 1 && (
-              <select className="field !w-auto min-h-10" aria-label="Tax year" value={d.year} onChange={(e) => setYear(+e.target.value)}>
+              <Select className="field !w-auto min-h-10" aria-label="Tax year" value={d.year} onChange={(v) => setYear(+v)}>
                 {d.years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </select>
+              </Select>
             )}
             <InfoTip topic="tax estimates">
               <p>Estimates for planning, not tax advice. US federal 2026 rules.
@@ -286,9 +287,9 @@ function SaleForm({ onDone }: { onDone: (changed: boolean) => void }) {
           <label className="field-wrap"><span className="field-label">Symbol</span>
             <input className="field uppercase" placeholder="VOO" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" value={f.symbol} onChange={(e) => setF({ ...f, symbol: e.target.value })} /></label>
           <label className="field-wrap"><span className="field-label">Type</span>
-            <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+            <Select className="field" value={f.kind} onChange={(v) => setF({ ...f, kind: v })}>
               <option value="stock">Stock / ETF</option><option value="crypto">Crypto</option><option value="option">Option</option>
-            </select></label>
+            </Select></label>
           <label className="field-wrap"><span className="field-label">Bought</span>
             <input className="field tabular-nums" type="date" max={today()} value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} /></label>
           <label className="field-wrap"><span className="field-label">Sold</span>

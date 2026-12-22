@@ -7,6 +7,7 @@ import { api, fmtPct, fmtPrice } from "@/lib/api";
 import { askText } from "./DialogHost";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { fmtQty, isHidden, MASK } from "@/lib/privacy";
+import Select from "./Select";
 import { Empty, Sheet, SheetActions } from "./ui";
 
 function pnl(p: Position, livePrice?: number): { pct: number | null; usd: number | null } {
@@ -138,10 +139,10 @@ export default function Portfolio({
               <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => setF({ ...f, asset: e.target.value.toUpperCase() })} />
             </label>
             <label className="field-wrap"><span className="field-label">Type</span>
-              <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              <Select className="field" value={f.kind} onChange={(v) => setF({ ...f, kind: v })}>
                 <option value="crypto">Crypto</option>
                 <option value="leap">LEAP call</option>
-              </select>
+              </Select>
             </label>
             <label className="field-wrap col-span-2"><span className="field-label">Quantity</span>
               <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />

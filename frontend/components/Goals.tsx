@@ -7,6 +7,7 @@ import { haptic, navigate } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import Select from "./Select";
 import { Empty, FieldError, Sheet, SheetActions } from "./ui";
 
 interface Goal {
@@ -97,16 +98,16 @@ function Form({ g, accounts, onDone }: { g?: Partial<Goal>; accounts: AssetAcct[
           <input className="field tabular-nums" type="date" enterKeyHint="done" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
       </div>
       <label className="field-wrap"><span className="field-label">Measured by</span>
-        <select className="field" value={f.metric} disabled={tracked} onChange={(e) => setF({ ...f, metric: e.target.value as Goal["metric"] })}>
+        <Select className="field" value={f.metric} disabled={tracked} onChange={(v) => setF({ ...f, metric: v as Goal["metric"] })}>
           {Object.entries(METRIC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></label>
+        </Select></label>
       {(accounts.length > 0 || tracked) && (
         <label className="field-wrap"><span className="field-label">Track an account</span>
-          <select className="field" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
+          <Select className="field" value={f.account} onChange={(v) => setF({ ...f, account: v })}>
             <option value="">None, use the measure above</option>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             {tracked && !known && <option value={f.account}>Linked account</option>}
-          </select>
+          </Select>
           <span className="text-note text-dim leading-snug mt-0.5">
             {tracked ? "Progress is this account's balance." : "Optional. Progress follows one account's balance, like a house fund."}
           </span>

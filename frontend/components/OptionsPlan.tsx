@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { Hourglass, Plus, Target, Trash2 } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { haptic, navigate, openTicker } from "@/lib/bus";
-import { fmtCents, isHidden } from "@/lib/privacy";
+import { fmtQty } from "@/lib/privacy";
 import { fmtUsd } from "./NetWorth";
+import { PayoffChart, PayoffTable, breakevenOf, type Payoff } from "./PayoffChart";
 import Skeleton from "./Skeleton";
 import { Disclosure, Empty, RefreshButton, Sheet, SheetActions } from "./ui";
 
@@ -40,18 +41,17 @@ function heatColor(h: number | null): string {
   return "var(--color-down)";
 }
 
-function Bar({ h, label }: { h: number | null; label: string }) {
+const LEVELS = 5;
+/** How stretched the stock is: five steps, the current one filled. A reading, so nothing on it looks draggable. */
+function Stretch({ h, label, word }: { h: number | null; label: string; word?: string }) {
+  const at = h == null ? -1 : Math.min(LEVELS - 1, Math.floor((h / 100) * LEVELS));
   return (
     <div className="min-w-0">
-      <div className="flex justify-between text-note"><span className="text-dim">{label}</span>
-        <span className="font-bold tabular-nums" style={{ color: heatColor(h) }}>{h != null ? h.toFixed(0) : "—"}</span></div>
-      <div className="h-1.5 rounded-full bg-edge mt-1 relative overflow-hidden"
-           style={{ background: "linear-gradient(90deg, var(--color-cyan), var(--color-up) 35%, var(--color-dim) 52%, var(--color-amber) 66%, var(--color-down))", opacity: 0.35 }} />
-      {h != null && (
-        <div className="relative h-0">
-          <span className="absolute -top-[9px] w-2.5 h-2.5 rounded-full border-2 border-bg" style={{ left: `calc(${h}% - 5px)`, background: heatColor(h) }} />
-        </div>
-      )}
+      <div className="text-note text-dim">{label}</div>
+      <div className="text-body font-semibold text-txt truncate">{word ?? "No data"}</div>
+      <div className="mt-1.5 flex gap-0.5" aria-hidden>
+        {Array.from({ length: LEVELS }, (_, i) => <span key={i} className="h-1.5 flex-1 rounded-[2px]" style={{ background: i === at ? heatColor(h) : "var(--color-edge2)" }} />)}
+      </div>
     </div>
   );
 }
@@ -98,7 +98,7 @@ function RuleEditor({ row, onClose, onSaved }: { row: Row; onClose: () => void; 
           <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.stop != null ? Math.abs(r.stop) : ""} onChange={(e) => setR({ ...r, stop: num(e.target.value) })} /></label>
         <label className="field-wrap"><span className="field-label">Trailing stop (%)</span>
           <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.trail ?? ""} onChange={(e) => setR({ ...r, trail: num(e.target.value) })} /></label>
-        <label className="field-wrap col-span-2"><span className="field-label">Tell me when heat reaches (0 to 100)</span>
+        <label className="field-wrap col-span-2"><span className="field-label">Tell me when the stock is this stretched (0 to 100)</span>
           <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={r.heat ?? ""} onChange={(e) => setR({ ...r, heat: num(e.target.value) })} /></label>
       </div>
       <p className="text-note text-dim leading-snug">Checked every 10 minutes. You get one notification each time a level is reached.</p>
@@ -108,114 +108,138 @@ function RuleEditor({ row, onClose, onSaved }: { row: Row; onClose: () => void; 
   );
 }
 
+const left = (dte: number) => (dte <= 0 ? "Expires today" : dte < 60 ? `${dte} days left` : dte < 730 ? `${Math.round(dte / 30.4)} months left` : `${(dte / 365).toFixed(1)} years left`);
+
 function RowCard({ row, only, onSaved }: { row: Row; only: boolean; onSaved: () => void }) {
-  // One option on a big screen: there is room, so show everything
-  const [open, setOpen] = useState(() => only && window.matchMedia("(min-width: 1024px)").matches);
+  const [open, setOpen] = useState(only);
+  const [why, setWhy] = useState(false);
   const [edit, setEdit] = useState(false);
   const h = row.heat;
   const o = row.option;
   const target = row.kind === "option" && o ? { symbol: o.underlying, kind: "stock" as const } : { symbol: row.symbol, kind: row.kind as "crypto" | "stock" };
-  return (
-    <div className="border-t border-edge/60 first:border-t-0">
-      <button aria-expanded={open} className="w-full text-left px-4 py-3 min-h-10 hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan" onClick={() => setOpen(!open)}>
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl flex flex-col items-center justify-center shrink-0 border"
-               style={{ borderColor: heatColor(h.overall), background: `color-mix(in srgb, ${heatColor(h.overall)} 12%, transparent)` }}>
-            <span className="text-head font-extrabold tabular-nums leading-none text-txt">{h.overall?.toFixed(0) ?? "—"}</span>
-            <span className="text-caption font-semibold text-dim mt-0.5">heat</span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="text-head font-bold text-txt truncate">{row.display}</span>
-              <span className="text-caption font-bold" style={{ color: heatColor(h.overall) }}>{h.labels?.overall}</span>
-            </div>
-            <div className="text-note text-dim tabular-nums">
-              {fmtCents(row.value)}
-              {row.gain_pct != null && <> · <span className={row.gain_pct >= 0 ? "text-up" : "text-down"}>{fmtPct(row.gain_pct)}</span></>}
-              {" · "}{row.weight_pct}% of holdings
-              {row.from_high_pct != null && <> · {Math.abs(row.from_high_pct).toFixed(0)}% below its 3-month high</>}
-            </div>
-          </div>
-          <Disclosure open={open} />
-        </div>
-        <div className="grid grid-cols-3 gap-3 mt-3">
-          <Bar h={h.short} label="Short" />
-          <Bar h={h.mid} label="Mid" />
-          <Bar h={h.long} label="Long" />
-        </div>
-        {row.hits.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-3">
-            {row.hits.map((x) => (
-              <span key={x.id} className={`text-caption font-bold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
-                <Target size={10} className="inline -mt-0.5 mr-1" />{x.text}
-              </span>
-            ))}
-          </div>
-        )}
-      </button>
+  // What was paid per share; without it, today's price stands in and the chart says so
+  const paid = row.gain_usd != null ? (row.value - row.gain_usd) / (row.qty * 100) : row.price;
+  const pay: Payoff | null = o?.underlying_price && paid ? { symbol: o.underlying, strike: o.strike, right: o.right, paid, contracts: row.qty, spot: o.underlying_price } : null;
+  const last = o ? new Date(o.expiry + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+  const be = pay ? breakevenOf(pay) : null;
+  const need = pay && be != null ? (be / pay.spot - 1) * 100 : null;
+  const there = need != null && o && (o.right === "call" ? need <= 0 : need >= 0);
+  const timeShare = o?.time_value_share ?? null;
 
-      {open && (
-        <div className="px-4 pb-4">
-          {o && (
-            <div className="rounded-xl border border-edge bg-panel2/30 p-3 mb-3">
-              <div className="text-note font-semibold text-dim mb-2">What time is costing you</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-note">
-                <Cell k="Expires" v={`${new Date(o.expiry + "T12:00:00").toLocaleDateString([], { month: "short", year: "numeric" })} · ${o.dte}d`}
-                      tone={o.dte < 60 ? "text-down" : o.dte < 150 ? "text-amber" : undefined} />
-                <Cell k={`From $${o.strike} strike`} v={o.moneyness_pct != null ? `${fmtPct(o.moneyness_pct)} ${o.itm ? "ITM" : "OTM"}` : "—"} />
-                <Cell k="Breakeven at expiry" v={o.breakeven != null ? `$${fmtPrice(o.breakeven)} (${fmtPct(o.to_breakeven_pct ?? 0)})` : "—"} />
-                <Cell k="Time value" v={o.time_value_share != null ? `${isHidden() ? "•••" : fmtUsd(o.time_value ?? 0)} (${o.time_value_share.toFixed(0)}%)` : "—"} />
-                <Cell k="Fades in 30 days" v={o.fade_30d != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.fade_30d)}`) : "—"} tone="text-amber" />
-                <Cell k="Fades each day" v={o.per_day_now != null ? (isHidden() ? "•••" : `≈ ${fmtCents(o.per_day_now)}`) : "—"} />
-              </div>
-              <p className="text-note text-dim mt-2 leading-relaxed">
-                If {o.underlying} doesn&apos;t move, the time-value part of the price shrinks, slowly now and faster in the last ~60 days.
-                Estimates use the square-root-of-time rule, not a full options model.
-              </p>
-            </div>
-          )}
-          <div className="grid gap-x-8 gap-y-3 lg:grid-cols-3">
-          {(["short", "mid", "long"] as const).map((hz) => (
-            <div key={hz}>
-              <div className="text-note font-semibold text-dim">
-                {hz === "short" ? "Short term" : hz === "mid" ? "Mid term" : "Long term"} · <span style={{ color: heatColor(h[hz]) }}>{h.labels?.[hz]}</span>
-              </div>
-              {h.signals[hz].map((s) => (
-                <div key={s.name} className="flex items-start gap-2 py-1.5 border-b border-edge/40 last:border-b-0">
-                  <span className="mt-1 w-2 h-2 rounded-full shrink-0" style={{ background: heatColor(s.heat) }} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex justify-between gap-2 text-note"><span className="text-txt font-semibold">{s.name}</span>
-                      <span className="tabular-nums text-dim">{String(s.value).replace(/-(?=\d)/g, "−")}</span></div>
-                    <div className="text-note text-dim leading-snug">{s.note}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+  const head = (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="block text-title font-bold text-txt truncate">{o ? `${o.underlying} $${fmtPrice(o.strike).replace(/\.00$/, "")} ${o.right}` : row.display}</span>
+        <span className="block text-note text-dim tabular-nums">
+          {o && <><span className={o.dte < 60 ? "text-down font-semibold" : ""}>{left(o.dte)}</span> · </>}{fmtQty(row.qty)} contract{row.qty === 1 ? "" : "s"}
+        </span>
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="block text-title font-bold text-txt">{fmtUsd(row.value)}</span>
+        {row.gain_pct != null && <span className={`block text-note font-semibold ${row.gain_pct >= 0 ? "text-up" : "text-down"}`}>{fmtPct(row.gain_pct)}</span>}
+      </span>
+    </>
+  );
+  return (
+    <div className="border-t border-edge first:border-t-0">
+      {only ? <div className="flex items-center gap-3 px-4 py-3">{head}</div> : (
+        <button type="button" aria-expanded={open} onClick={() => { haptic(); setOpen(!open); }}
+                className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+          {head}<Disclosure open={open} />
+        </button>
+      )}
+      {row.hits.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 px-4 pb-3">
+          {row.hits.map((x) => (
+            <span key={x.id} className={`text-note font-semibold px-2 py-0.5 rounded-md ${x.tone === "up" ? "bg-up/15 text-up" : x.tone === "down" ? "bg-down/15 text-down" : "bg-amber/15 text-amber"}`}>
+              <Target size={11} aria-hidden className="inline -mt-0.5 mr-1" />{x.text}
+            </span>
           ))}
-          </div>
-          <div className="flex flex-wrap gap-2 mt-4">
-            <button className="btn" onClick={() => openTicker(target)}>Full chart</button>
-            <button className="btn btn-primary" onClick={() => setEdit(true)}>
-              <Target size={12} /> {row.rule ? "Edit sell plan" : "Set sell plan"}
-            </button>
-          </div>
-          {edit && <RuleEditor row={row} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); onSaved(); }} />}
         </div>
       )}
+
+      {open && (
+        <div className={`px-4 pb-4 divide-y divide-edge ${only ? "" : "pt-3"}`}>
+          {pay && o && be != null && need != null && (
+            <div className="pb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6 lg:items-center">
+              <div className="min-w-0">
+                <h3 className="text-body font-bold text-txt">If you hold it to {last}</h3>
+                <p className="text-body text-dim tabular-nums">
+                  {there ? <>{o.underlying} is already past your break even of <b className="text-txt">${fmtPrice(be)}</b>.</>
+                    : <>{o.underlying} has to {o.right === "call" ? "rise" : "fall"} <b className="text-txt">{Math.abs(need).toFixed(0)}%</b> to ${fmtPrice(be)} for you to break even.</>}
+                  {row.gain_usd == null && " This uses today's price, because what you paid isn't saved."}
+                </p>
+                <div className="mt-2"><PayoffChart o={pay} when={last} hide /></div>
+              </div>
+              <PayoffTable o={pay} hide />
+            </div>
+          )}
+
+          {o && timeShare != null && (
+            <div className="py-4">
+              <h3 className="text-body font-bold text-txt">What today&apos;s price is made of</h3>
+              <div className="mt-2 flex h-7 gap-0.5" role="img" aria-label={`${(100 - timeShare).toFixed(0)}% real value, ${timeShare.toFixed(0)}% time`}>
+                {timeShare < 99.5 && <span className="rounded-[4px] bg-cyan" style={{ width: `${100 - timeShare}%` }} />}
+                {timeShare > 0.5 && <span className="rounded-[4px] bg-amber" style={{ width: `${timeShare}%` }} />}
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-4 tabular-nums">
+                <div>
+                  <dt className="flex items-center gap-1.5 text-note text-dim"><span className="size-2 rounded-full bg-cyan" aria-hidden />Real value, {(100 - timeShare).toFixed(0)}%</dt>
+                  <dd className="text-head font-bold text-txt">{fmtUsd(o.intrinsic ?? 0)}</dd>
+                  <dd className="text-note text-dim leading-snug">What it&apos;s worth if used today</dd>
+                </div>
+                <div>
+                  <dt className="flex items-center gap-1.5 text-note text-dim"><span className="size-2 rounded-full bg-amber" aria-hidden />Time, {timeShare.toFixed(0)}%</dt>
+                  <dd className="text-head font-bold text-txt">{fmtUsd(o.time_value ?? 0)}</dd>
+                  <dd className="text-note text-dim leading-snug">{o.fade_30d != null ? <>Loses about {fmtUsd(o.fade_30d)} over the next 30 days if {o.underlying} sits still</> : "Fades to nothing by the last day"}</dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
+          <div className="py-4">
+            <h3 className="text-body font-bold text-txt">How stretched {o?.underlying ?? row.display} is</h3>
+            <div className="mt-2 grid grid-cols-3 gap-4">
+              <Stretch h={h.short} label="Short term" word={h.labels?.short} />
+              <Stretch h={h.mid} label="Mid term" word={h.labels?.mid} />
+              <Stretch h={h.long} label="Long term" word={h.labels?.long} />
+            </div>
+            <button type="button" aria-expanded={why} onClick={() => { haptic(); setWhy(!why); }}
+                    className="mt-2 w-full min-h-11 flex items-center justify-between text-body font-semibold text-dim hover:text-txt rounded-lg focus-visible:outline-2 focus-visible:outline-cyan">
+              What that&apos;s based on <Disclosure open={why} />
+            </button>
+            {why && (
+              <div className="grid gap-x-8 gap-y-3 lg:grid-cols-3">
+                {(["short", "mid", "long"] as const).map((hz) => (
+                  <div key={hz}>
+                    <div className="text-note font-semibold text-dim">{hz === "short" ? "Short term" : hz === "mid" ? "Mid term" : "Long term"}</div>
+                    {h.signals[hz].map((s) => (
+                      <div key={s.name} className="py-1.5 border-b border-edge last:border-b-0">
+                        <div className="flex justify-between gap-2 text-note"><span className="text-txt font-semibold">{s.name}</span>
+                          <span className="tabular-nums text-dim">{String(s.value).replace(/-(?=\d)/g, "−")}</span></div>
+                        <div className="text-note text-dim leading-snug">{s.note}</div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-4">
+            <button type="button" className="btn btn-primary" onClick={() => setEdit(true)}>
+              <Target size={14} aria-hidden /> {row.rule ? "Edit sell plan" : "Set a sell plan"}
+            </button>
+            <button type="button" className="btn" onClick={() => openTicker(target)}>{o?.underlying ?? row.display} chart</button>
+          </div>
+        </div>
+      )}
+      {edit && <RuleEditor row={row} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); onSaved(); }} />}
     </div>
   );
 }
 
-function Cell({ k, v, tone }: { k: string; v: React.ReactNode; tone?: string }) {
-  return (
-    <div className="rounded-lg bg-panel/60 px-2.5 py-1.5 min-w-0">
-      <div className="text-note text-dim truncate">{k}</div>
-      <div className={`font-bold tabular-nums truncate ${tone ?? "text-txt"}`}>{v}</div>
-    </div>
-  );
-}
-
-/** Options you hold: heat for the underlying, the option clock, and your sell plan per contract. */
+/** Options you hold: what each one pays if you hold it, how much of its price is time, and your sell plan. */
 export default function OptionsPlan() {
   const [d, setD] = useState<Desk | null>(null);
   const [loading, setLoading] = useState(false);
@@ -231,9 +255,9 @@ export default function OptionsPlan() {
         <span className="panel-title"><Hourglass size={14} />Options you hold</span>
         <div className="flex items-center gap-2">
           <InfoTip topic="options you hold" title="Reading your options">
-            <p>Heat is 0-100 for the stock behind the option: under 30 = washed out, 45-58 = neutral, over 70 = stretched, over 82 = overheated. It describes how stretched price is, not where it goes next.</p>
-            <p>The option clock shows what time is costing you: days to expiry, breakeven, and how much of the price is time value that fades if the stock doesn&apos;t move.</p>
-            <p>Sell plans are checked every 10 minutes. When a level hits you get a push notification (if on), once per hit.</p>
+            <p>The chart shows what you make or lose if you hold the option to its last day. The line crosses from loss to profit at your break even.</p>
+            <p>Part of an option&apos;s price is time. It shrinks every day the stock sits still, slowly at first and fastest in the last 60 days or so. That estimate uses a square-root-of-time rule, not a full options model.</p>
+            <p>&quot;How stretched&quot; runs from washed out to overheated for the stock itself. It says how far price has run, not where it goes next.</p>
           </InfoTip>
           <RefreshButton what="options" busy={loading} onClick={load} />
         </div>
@@ -247,9 +271,9 @@ export default function OptionsPlan() {
           {rows.map((r) => <RowCard key={r.key} row={r} only={rows.length === 1} onSaved={load} />)}
           {!rows.length && <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>You don&apos;t hold any options right now.</Empty>}
           <div className="px-4 py-3 border-t border-edge text-note text-dim leading-relaxed space-y-1">
-            {noCost > 0 && <p>{noCost} {noCost === 1 ? "option has" : "options have"} no cost basis, so gains and % rules can&apos;t be checked.{" "}
-              <button className="text-up font-semibold min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth</button></p>}
-            <p>Not financial advice. The decision is yours; this is the data and your own plan side by side.</p>
+            {noCost > 0 && <p>Aero doesn&apos;t know what you paid for {noCost === 1 ? "one of these" : `${noCost} of these`}, so it can&apos;t show the gain or check a sell plan.{" "}
+              <button className="text-up font-semibold min-h-10" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add it in Wealth</button></p>}
+            <p>Not financial advice.</p>
           </div>
         </>
       )}

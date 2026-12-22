@@ -5,6 +5,7 @@ import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X, ListOrdered } 
 import type { Trade } from "@/lib/types";
 import { ago, api, fmtPnl, fmtPrice, sentence } from "@/lib/api";
 import { askConfirm } from "./DialogHost";
+import Select from "./Select";
 import { Empty, Seg, Sheet, SheetActions, Toggle } from "./ui";
 
 const SOURCES = ["both", "neurowave", "kryptonite", "manual"];
@@ -74,14 +75,14 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
             <input className="field" autoCapitalize="characters" autoCorrect="off" spellCheck={false} autoComplete="off" enterKeyHint="next" value={f.asset} onChange={(e) => set("asset", e.target.value.toUpperCase())} />
           </label>
           <label className="field-wrap"><span className="field-label">Direction</span>
-            <select className="field" value={f.direction} onChange={(e) => set("direction", e.target.value)}>
+            <Select className="field" value={f.direction} onChange={(v) => set("direction", v)}>
               <option value="long">Long</option><option value="short">Short</option>
-            </select>
+            </Select>
           </label>
           <label className="field-wrap"><span className="field-label">Source</span>
-            <select className="field" value={f.signal_source} onChange={(e) => set("signal_source", e.target.value)}>
+            <Select className="field" value={f.signal_source} onChange={(v) => set("signal_source", v)}>
               {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="field-wrap"><span className="field-label">Risk %</span>
             <input className="field" inputMode="decimal" enterKeyHint="next" value={f.risk_pct} onChange={(e) => set("risk_pct", e.target.value)} />
@@ -156,9 +157,9 @@ function CloseDialog({ trade, onDone, onCancel }: { trade: Trade; onDone: () => 
               <input className="field" inputMode="decimal" enterKeyHint="done" value={pct} onChange={(e) => setPct(e.target.value)} />
             </label>
             <label className="field-wrap"><span className="field-label">Level</span>
-              <select className="field" value={level} onChange={(e) => setLevel(e.target.value)}>
+              <Select className="field" value={level} onChange={setLevel}>
                 {["TP1", "TP2", "TP3", "manual"].map((l) => <option key={l} value={l}>{l === "manual" ? "Other" : l.replace("TP", "Target ")}</option>)}
-              </select>
+              </Select>
             </label>
           </div>
         )}
@@ -228,17 +229,17 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
       <div className="panel-head">
         <span className="panel-title"><ListOrdered size={14} />Trades</span>
         <div className="flex items-center gap-2 max-sm:w-full">
-          <select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })}>
+          <Select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.status} onChange={(v) => setFilter({ ...filter, status: v })}>
             <option value="">All trades</option><option value="open">Open</option><option value="closed">Closed</option>
-          </select>
-          <select aria-label="Filter by asset" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.asset} onChange={(e) => setFilter({ ...filter, asset: e.target.value })}>
+          </Select>
+          <Select aria-label="Filter by asset" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.asset} onChange={(v) => setFilter({ ...filter, asset: v })}>
             <option value="">All assets</option>
             {assets.map((a) => <option key={a}>{a}</option>)}
-          </select>
-          <select aria-label="Filter by signal source" className="field !w-auto min-h-9 hidden sm:block" value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
+          </Select>
+          <Select aria-label="Filter by signal source" className="field !w-auto min-h-9 hidden sm:flex" value={filter.source} onChange={(v) => setFilter({ ...filter, source: v })}>
             <option value="">All sources</option>
             {SOURCES.map((s) => <option key={s} value={s}>{sentence(s)}</option>)}
-          </select>
+          </Select>
           <button className="btn btn-primary btn-icon shrink-0" onClick={() => setShowForm(true)} aria-label="Log a trade"><Plus size={16} /></button>
         </div>
       </div>

@@ -8,22 +8,15 @@ import { openTicker } from "@/lib/bus";
 import { SkeletonRows } from "./Skeleton";
 import { Empty, MoreButton, RefreshButton } from "./ui";
 
-const FIRST = 8; // rows shown before "Show more"
-
-function fmtDate(d: string | null) {
-  if (!d) return "No date yet";
-  const dt = new Date(d + "T00:00:00");
-  if (isNaN(dt.getTime())) return d;
-  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
+const FIRST = 6; // rows shown before "Show more"
 
 function daysUntil(d: string | null): string {
   if (!d) return "";
   const diff = Math.round((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000);
-  if (diff < 0) return "reported";
-  if (diff === 0) return "today";
-  if (diff === 1) return "tomorrow";
-  return `in ${diff} days`;
+  if (diff < 0) return "Reported";
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return `In ${diff} days`;
 }
 
 /** A little calendar page: month on top, day below. */
@@ -76,7 +69,7 @@ export default function EarningsCalendar() {
               <DateTile date={r.next_earnings} />
               <span className="min-w-0 flex-1">
                 <span className="block text-head font-semibold text-txt">{r.symbol}</span>
-                <span className="block text-note text-dim tabular-nums">{[fmtDate(r.next_earnings), daysUntil(r.next_earnings)].filter(Boolean).join(" · ")}</span>
+                <span className="block text-note text-dim tabular-nums">{r.next_earnings ? daysUntil(r.next_earnings) : "No date yet"}</span>
               </span>
               {gap != null && (
                 <span className="shrink-0 text-right tabular-nums">

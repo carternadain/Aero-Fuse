@@ -88,14 +88,14 @@ function MoveTile({ g, spark, big = false }: { g: Group; spark?: number[]; big?:
           {g.move != null ? <>{fmtPct(g.move)}{big && " today"}</> : g.mine ? "Holding" : "Watching"}
         </span>
       </span>
-      {big && spark && spark.length > 1 && <span aria-hidden><Sparkline data={spark} width={150} height={56} /></span>}
+      {big && spark && spark.length > 1 && <span aria-hidden inert><Sparkline data={spark} width={150} height={56} /></span>}
     </button>
   );
 }
 
 const EconTile = () => (
   <span aria-hidden className="shrink-0 w-[76px] h-[60px] rounded-lg px-2.5 flex flex-col justify-center bg-amber/15 text-txt">
-    <span className="text-body font-bold leading-tight">Economy</span>
+    <span className="text-note font-bold leading-tight">Economy</span>
   </span>
 );
 
