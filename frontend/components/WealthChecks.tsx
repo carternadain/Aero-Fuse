@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { CalendarX2, Gift, Landmark, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/api";
+import { useFacts } from "@/lib/facts";
+import { useLive } from "@/lib/live";
 import { useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
 import type { RiskReport } from "./RiskRating";
+import Skeleton from "./Skeleton";
 import { haptic, navigate } from "@/lib/bus";
 import { Empty, Sheet, SheetActions } from "./ui";
 
@@ -24,7 +27,6 @@ interface Contribution {
   id: number; account: string; plan_type: "401k" | "ira" | "other";
   monthly: number; monthly_match: number; monthly_match_max: number | null;
 }
-interface Holding { kind: string; symbol: string; display: string; value: number | null; label: string }
 
 function Card({ icon, title, action, children }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -50,35 +52,36 @@ function occExpiry(occ: string): Date | null {
 }
 
 export default function WealthChecks() {
-  const [rows, setRows] = useState<Contribution[]>([]);
+  const [rows, setRows] = useState<Contribution[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [risk, setRisk] = useState<RiskReport | null>(null);
-  const [holdings, setHoldings] = useState<Holding[]>([]);
-  const [spend, setSpend] = useState<number | null>(null);
+  const { holdings, loaded } = useLive();
+  const { facts, failed: noFacts, reload } = useFacts();
+  const spend = facts?.spending.amount ?? null;
   const [spendDraft, setSpendDraft] = useState("");
   const [editSpend, setEditSpend] = useState(false);
   const age = useAge();
 
   const load = () => {
-    api.get<{ contributions: Contribution[] }>("/api/contributions").then((r) => setRows(r.contributions)).catch(() => {});
-    api.get<RiskReport>("/api/networth/risk").then(setRisk).catch(() => {});
-    api.get<{ holdings: Holding[] }>("/api/holdings").then((r) => setHoldings(r.holdings)).catch(() => {});
-    api.get<{ monthly_expenses: number | null }>("/api/settings").then((r) => {
-      setSpend(r.monthly_expenses);
-      setSpendDraft(r.monthly_expenses ? String(r.monthly_expenses) : "");
-    }).catch(() => {});
+    setFailed(false);
+    api.get<{ contributions: Contribution[] }>("/api/contributions").then((r) => setRows(r.contributions)).catch(() => setFailed(true));
+    api.get<RiskReport>("/api/networth/risk").then(setRisk).catch(() => setFailed(true));
   };
+  useEffect(load, []);
 
-  useEffect(() => {
-    load();
-  }, []);
-
+  const openSpend = () => { setSpendDraft(spend ? String(Math.round(spend)) : ""); setEditSpend(true); };
   const saveSpend = async () => {
     const v = parseFloat(spendDraft.replace(/[$,]/g, ""));
     await api.put("/api/settings", { monthly_expenses: isNaN(v) ? null : v });
     setEditSpend(false);
     haptic();
-    load();
+    reload();
   };
+
+  // Nothing here says "$0" or "none" until it's known.
+  if (failed && !(rows && risk)) return <section className="panel"><Empty retry={load}>Couldn&apos;t load these checks.</Empty></section>;
+  if (!rows || !loaded || !risk || (!facts && !noFacts))
+    return <div className="lg:columns-2 gap-3 space-y-3" role="status" aria-label="Loading">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-44" />)}</div>;
 
   // ── Free money (employer match) ──
   const k401s = rows.filter((r) => r.plan_type === "401k");
@@ -94,7 +97,7 @@ export default function WealthChecks() {
   const iraPace = rows.filter((r) => r.plan_type === "ira").reduce((t, r) => t + r.monthly, 0) * 12;
 
   // ── Emergency fund ──
-  const cash = risk?.buckets.find((b) => b.key === "cash")?.value ?? 0;
+  const cash = risk.buckets.find((b) => b.key === "cash")?.value ?? 0;
   const months = spend ? cash / spend : null;
 
   // ── Option expirations ──
@@ -181,7 +184,7 @@ export default function WealthChecks() {
         <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
-      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
+      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={openSpend}>Edit</button> : undefined}>
         {months != null ? (
           <>
             <div className="flex items-baseline gap-2">
@@ -195,14 +198,15 @@ export default function WealthChecks() {
             <div className="flex justify-between text-caption text-faint -mt-2">
               <span>0</span><span>3 mo</span><span>6 mo</span>
             </div>
-            <p className="text-note text-dim">
+            <p className="text-note text-dim leading-relaxed">
+              {facts!.spending.from === "recorded" && <>You spend about {fmtUsd(spend!)} a month, going by {facts!.spending.months === 1 ? "last month" : `your last ${facts!.spending.months} months`}. </>}
               {months >= 6 ? "Fully covered: a job loss or emergency won't force you to sell investments at a bad time."
                 : months >= 3 ? `Solid cushion. ${fmtUsd(spend! * 6 - cash)} more gets you to 6 months.`
                 : `${fmtUsd(spend! * 3 - cash)} more gets you to 3 months, so you're not forced to sell in a crash.`}
             </p>
           </>
         ) : (
-          <Empty action={{ label: "Set monthly spending", onClick: () => setEditSpend(true) }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
+          <Empty action={{ label: "Set monthly spending", onClick: openSpend }}>Tell Aero roughly what you spend in a month to see how long your {fmtUsd(cash)} in cash lasts.</Empty>
         )}
       </Card>
 
@@ -243,7 +247,7 @@ export default function WealthChecks() {
               <input autoFocus className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="e.g. 2500"
                      value={spendDraft} onChange={(e) => setSpendDraft(e.target.value)} />
             </label>
-            <p className="text-note text-dim leading-snug">A rough number is fine. Your risk rating uses it too.</p>
+            <p className="text-note text-dim leading-snug">A rough number is fine. Leave it empty to go by the spending you record.</p>
             <SheetActions submit="Save" />
           </form>
         </Sheet>

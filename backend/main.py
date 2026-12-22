@@ -1389,19 +1389,21 @@ def remove_autoinvest(rule_id: int, keep_shares: bool = True):
 
 @app.get("/api/networth/risk")
 def get_networth_risk():
-    """Risk rating over everything tracked. Uses logged spending (this or last month) for the cash cushion."""
-    from datetime import datetime, timedelta, timezone
-    now = datetime.now(timezone.utc)
-    last = (now.replace(day=1) - timedelta(days=1))
-    expenses = None
-    for m in (now.strftime("%Y-%m"), last.strftime("%Y-%m")):
-        e = db.budget_summary(m)["expenses"]
-        if e > 0:
-            expenses = max(expenses or 0, e)
-    if expenses is None:  # fall back to the user's own estimate
-        est = db.get_setting("monthly_expenses")
-        expenses = float(est) if est else None
+    """Risk rating over everything tracked, with the cash cushion measured in months of usual spending."""
+    expenses = cashflow.typical_spending()["amount"]
     return risk.rate(valued_holdings()["holdings"], db.list_accounts(), expenses)
+
+
+def _putting_away() -> float:
+    """Dollars a month going into savings and investments: the Savings plan, or auto-invest when there isn't one."""
+    from datetime import date
+    plan = get_contributions()
+    total = plan["monthly_you"] + plan["monthly_match"]
+    if not total:
+        today = date.today().isoformat()
+        total = sum(cashflow.rule_monthly(r) for r in autoinvest.list_rules()
+                    if not r.get("paused") and not (r.get("end_date") and r["end_date"] < today))
+    return round(total, 2)
 
 
 @app.get("/api/settings")
@@ -1410,6 +1412,8 @@ def get_settings():
     est = db.get_setting("monthly_expenses")
     by = int(db.get_setting("birth_year") or DEFAULT_BIRTH_YEAR)
     return {"monthly_expenses": float(est) if est else None,
+            "spending": cashflow.typical_spending(),
+            "putting_away": _putting_away(),
             "birth_year": by, "age": date.today().year - by,
             "rebalance_targets": _rebalance_targets()}
 
