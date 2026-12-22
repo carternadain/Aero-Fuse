@@ -5,9 +5,11 @@ import type { StockScore } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
 import TickerEditor from "./TickerEditor";
-import ScoreHistoryChart from "./ScoreHistoryChart";
 import { SkeletonRows } from "./Skeleton";
 import { Empty, RefreshButton } from "./ui";
+import { later } from "@/lib/later";
+
+const ScoreHistoryChart = later(() => import("./ScoreHistoryChart"));
 
 export default function StockScreener() {
   const [stocks, setStocks] = useState<StockScore[]>([]);

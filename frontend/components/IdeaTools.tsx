@@ -8,10 +8,12 @@ import { GitCompareArrows, LayoutGrid, LineChart, Radio, type LucideIcon } from 
 import { haptic } from "@/lib/bus";
 import { getLastRevealed, usePrefs } from "@/lib/prefs";
 import SectorMap from "./SectorMap";
-import CompareChart from "./CompareChart";
 import OptionsWatch from "./OptionsWatch";
 import StockScreener from "./StockScreener";
 import { Disclosure } from "./ui";
+import { later } from "@/lib/later";
+
+const CompareChart = later(() => import("./CompareChart"));
 
 const TOOLS: { id: string; title: string; sub: string; icon: LucideIcon; node: () => React.ReactNode }[] = [
   { id: "sec-sectors", title: "Sectors", sub: "Which groups are moving", icon: LayoutGrid, node: () => <SectorMap /> },

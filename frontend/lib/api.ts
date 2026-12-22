@@ -16,15 +16,32 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+// Several cards on one screen want the same numbers, so a read that is already on its way is shared.
+// Any save empties the list, before and after, so what you read after saving is never the older answer.
+const reading = new Map<string, Promise<unknown>>();
+
+function read<T>(path: string): Promise<T> {
+  const going = reading.get(path);
+  if (going) return going as Promise<T>;
+  const p = request<T>(path).finally(() => { if (reading.get(path) === p) reading.delete(path); });
+  reading.set(path, p);
+  return p;
+}
+
+async function save<T>(path: string, init: RequestInit): Promise<T> {
+  reading.clear();
+  try { return await request<T>(path, init); } finally { reading.clear(); }
+}
+
 export const api = {
-  get: <T>(path: string) => request<T>(path),
+  get: <T>(path: string) => read<T>(path),
   post: <T>(path: string, body?: unknown) =>
-    request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+    save<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   patch: <T>(path: string, body: unknown) =>
-    request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+    save<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   put: <T>(path: string, body: unknown) =>
-    request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
-  del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+    save<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  del: <T>(path: string) => save<T>(path, { method: "DELETE" }),
 };
 
 export function fmtPrice(n: number | null | undefined): string {

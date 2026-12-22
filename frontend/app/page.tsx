@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import type {
   EdgeReport,
@@ -12,7 +12,7 @@ import type {
   Position,
 } from "@/lib/types";
 import Header from "@/components/Header";
-import TabNav, { SubTabs, parseHash, type MarketsSub, type TabKey } from "@/components/TabNav";
+import TabNav, { SubTabs, WEALTH_ANCHOR, parseHash, type MarketsSub, type TabKey, type WealthPage } from "@/components/TabNav";
 import { haptic, on, scrollToId, type NavTarget } from "@/lib/bus";
 import { registerSW } from "@/lib/push";
 import { registerKeyboardAssist } from "@/lib/keyboard";
@@ -22,27 +22,11 @@ import CommandPalette from "@/components/CommandPalette";
 import TickerHost from "@/components/TickerSheet";
 import { ToastHost } from "@/components/AlertsCenter";
 import MonthlyReportHost from "@/components/MonthlyReport";
-import TradeCalendar from "@/components/TradeCalendar";
-import LiqHeatmap from "@/components/LiqHeatmap";
 import Panes from "@/components/Panes";
 import Section, { Gated, ProHint } from "@/components/Section";
 import Settings from "@/components/Settings";
 import { getBotTools, reveal, usePrefs } from "@/lib/prefs";
-import StatsBar from "@/components/StatsBar";
-import NewsFeed from "@/components/NewsFeed";
-import TradeTracker from "@/components/TradeTracker";
-import SignalLog from "@/components/SignalLog";
-import KeyLevels from "@/components/KeyLevels";
-import Portfolio from "@/components/Portfolio";
 import Skeleton from "@/components/Skeleton";
-import RiskDesk from "@/components/RiskDesk";
-import Analytics from "@/components/Analytics";
-import SimBot from "@/components/SimBot";
-import CheckTicker from "@/components/CheckTicker";
-import HoldingsRisk from "@/components/HoldingsRisk";
-import ExitPlanner from "@/components/ExitPlanner";
-import OptionsPlan from "@/components/OptionsPlan";
-import IdeasPage from "@/components/IdeasPage";
 import Overview from "@/components/Overview";
 import DialogHost from "@/components/DialogHost";
 import HoldingsEditor from "@/components/HoldingsEditor";
@@ -52,12 +36,31 @@ import QuickAdd from "@/components/QuickAdd";
 import Celebrate from "@/components/Celebrate";
 import HolidayFx from "@/components/HolidayFx";
 import PullToRefresh from "@/components/PullToRefresh";
-import CryptoScreener from "@/components/CryptoScreener";
-import CryptoContext from "@/components/CryptoContext";
-import EconCalendar from "@/components/EconCalendar";
-import Narratives from "@/components/Narratives";
-import EarningsCalendar from "@/components/EarningsCalendar";
-import WealthPages, { WEALTH_ANCHOR, type WealthPage } from "@/components/WealthPages";
+import { later, loadTheRest } from "@/lib/later";
+
+// Everything but Home arrives after Home does, in the order you'd likely open it.
+const WealthPages = later(() => import("@/components/WealthPages"), "h-[60vh]");
+const CheckTicker = later(() => import("@/components/CheckTicker"));
+const HoldingsRisk = later(() => import("@/components/HoldingsRisk"));
+const ExitPlanner = later(() => import("@/components/ExitPlanner"));
+const OptionsPlan = later(() => import("@/components/OptionsPlan"));
+const IdeasPage = later(() => import("@/components/IdeasPage"));
+const CryptoContext = later(() => import("@/components/CryptoContext"));
+const CryptoScreener = later(() => import("@/components/CryptoScreener"));
+const LiqHeatmap = later(() => import("@/components/LiqHeatmap"));
+const Narratives = later(() => import("@/components/Narratives"));
+const NewsFeed = later(() => import("@/components/NewsFeed"));
+const EarningsCalendar = later(() => import("@/components/EarningsCalendar"));
+const EconCalendar = later(() => import("@/components/EconCalendar"));
+const StatsBar = later(() => import("@/components/StatsBar"));
+const TradeTracker = later(() => import("@/components/TradeTracker"));
+const TradeCalendar = later(() => import("@/components/TradeCalendar"));
+const SignalLog = later(() => import("@/components/SignalLog"));
+const KeyLevels = later(() => import("@/components/KeyLevels"));
+const Portfolio = later(() => import("@/components/Portfolio"));
+const RiskDesk = later(() => import("@/components/RiskDesk"));
+const Analytics = later(() => import("@/components/Analytics"));
+const SimBot = later(() => import("@/components/SimBot"));
 
 // Anchors that live inside another foldable section
 const PARENT: Record<string, string> = {
@@ -91,6 +94,7 @@ function inHScroll(el: HTMLElement | null): boolean {
 
 export default function Dashboard() {
   const [tab, setTabState] = useState<TabKey>("home");
+  const [landed, setLanded] = useState(false); // until the address is read, don't build Home only to throw it away
   const [sub, setSubState] = useState<MarketsSub>("check");
   const [wealthPage, setWealthPage] = useState<WealthPage | null>(null);
   const { botTools } = usePrefs();
@@ -104,7 +108,7 @@ export default function Dashboard() {
   }, []);
 
   // Tab lives in the URL hash so refreshes / home-screen relaunches land where you left off.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const fromHash = () => {
       const p = parseHash(window.location.hash);
       if (!p) return;
@@ -113,12 +117,14 @@ export default function Dashboard() {
       setWealthPage(p.tab === "wealth" ? p.page ?? null : null);
     };
     fromHash();
+    setLanded(true);
     window.addEventListener("hashchange", fromHash);
+    const rest = setTimeout(loadTheRest, 1500); // Home first, then the other screens
     registerSW(); // push notifications for price alerts
     const offKbd = registerKeyboardAssist(); // phones: keep the focused field above the keyboard
     const offAway = registerCoverAway();     // blur the screen while the app is in the background
     const offSheets = registerSheets();      // pop-ups animate closed and can be dragged away
-    return () => { window.removeEventListener("hashchange", fromHash); offKbd(); offAway(); offSheets(); };
+    return () => { clearTimeout(rest); window.removeEventListener("hashchange", fromHash); offKbd(); offAway(); offSheets(); };
   }, []);
 
   const subRef = useRef(sub);
@@ -140,7 +146,7 @@ export default function Dashboard() {
       reveal(anchor);
       // wait for the tab to render, then scroll to the section
       let tries = 0;
-      const tryScroll = () => { if (!scrollToId(anchor) && tries++ < 20) setTimeout(tryScroll, 60); };
+      const tryScroll = () => { if (!scrollToId(anchor) && tries++ < 80) setTimeout(tryScroll, 60); };
       setTimeout(tryScroll, 40);
     } else {
       window.scrollTo({ top: 0 });
@@ -299,7 +305,8 @@ export default function Dashboard() {
         {tab === "markets" && <SubTabs value={sub} onChange={setSub} />}
         <div key={here} data-dir={last.current.dir} className="tab-enter space-y-3">
 
-        {tab === "home" && <Overview onNavigate={setTab} />}
+        {!landed && <div className="space-y-4 pt-2" role="status" aria-label="Loading"><Skeleton className="h-8 max-w-xl" /><Skeleton className="h-[420px] rounded-2xl" /></div>}
+        {landed && tab === "home" && <Overview onNavigate={setTab} />}
 
         {/* ── Bot (trading tools, only when switched on) ── */}
         {tab === "trading" && botTools && (

@@ -32,7 +32,9 @@ import Cash from "./Cash";
 import Debts from "./Debts";
 import MoneyLab from "./MoneyLab";
 import StressTest from "./StressTest";
-import FireCalc from "./FireCalc";
+import { later } from "@/lib/later";
+
+const FireCalc = later(() => import("./FireCalc"));
 
 import type { WealthPage } from "./TabNav";
 export type { WealthPage };
@@ -56,20 +58,6 @@ const GROUPS: WealthPage[][] = [
   ["budget", "bills", "dividends", "taxes"],
   ["goals", "whatif"],
 ];
-
-/** Which Wealth page owns each in-page anchor (null = the net worth hero on the list itself). */
-export const WEALTH_ANCHOR: Record<string, WealthPage | null> = {
-  "sec-nwhistory": null,
-  "sec-wealth": "accounts", "sec-autoinvest": "accounts", "sec-rebalance": "accounts", "sec-risk": "accounts", "sec-nwcal": "accounts",
-  "sec-cash": "cash",
-  "sec-debts": "debts",
-  "sec-cashflow": "budget", "sec-spending": "budget", "sec-budget": "budget",
-  "sec-bills": "bills",
-  "sec-income": "dividends",
-  "sec-taxes": "taxes",
-  "sec-ontrack": "goals", "sec-goals": "goals", "sec-plan": "goals", "sec-health": "goals",
-  "sec-whatif": "whatif", "sec-moneylab": "whatif", "sec-stress": "whatif", "sec-fire": "whatif",
-};
 
 // ── one-line summaries ──
 const usd = (n: number) => (isHidden() ? MASK : `${n < 0 ? "−" : ""}$${Math.round(Math.abs(n)).toLocaleString("en-US")}`);

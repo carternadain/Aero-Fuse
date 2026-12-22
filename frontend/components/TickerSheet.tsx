@@ -7,10 +7,12 @@ import { on, openAlerts, type Kind, type TickerTarget } from "@/lib/bus";
 import { useLive } from "@/lib/live";
 import { fmtCents, fmtQty } from "@/lib/privacy";
 import PriceChart, { ASSET_RANGES, ChartModeToggle, POLL_MS, PositionNote, RANGE_LABEL, RangeTabs, fmtTime, useChartMode, type ChartData, type Range } from "./PriceChart";
-import ScoreHistoryChart from "./ScoreHistoryChart";
 import StarButton from "./StarButton";
 import Skeleton from "./Skeleton";
 import { SHEET_BTN, Sheet } from "./ui";
+import { later } from "@/lib/later";
+
+const ScoreHistoryChart = later(() => import("./ScoreHistoryChart"));
 
 export interface Why {
   symbol: string; kind: Kind; name: string | null; sector: string | null;
