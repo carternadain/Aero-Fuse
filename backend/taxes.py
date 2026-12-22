@@ -1,6 +1,6 @@
 """Tax estimates: realized gains (short vs long term), loss-harvest candidates, wash-sale warnings.
 
-US federal 2026 rules, ESTIMATES ONLY. Own tables live here (created by init()) so db.py stays untouched.
+US federal rules for the year asked about, ESTIMATES ONLY. Own tables live here (created by init()) so db.py stays untouched.
 main.py wires `holdings_provider = valued_holdings` to avoid a circular import.
 """
 
@@ -18,15 +18,30 @@ router = APIRouter()
 # main.py sets this to valued_holdings (returns {"holdings": [...]}).
 holdings_provider: Callable[[], dict] | None = None
 
-# ── 2026 rates ────────────────────────────────────────────
+# ── Rates by tax year ─────────────────────────────────────
+# The IRS publishes the next year's each November: 2026 is Rev. Proc. 2025-32, 2027 is Rev. Proc. 2026-35.
+# (top of the bracket, rate) by filing status, then where the 0% and 15% long-term rates end.
 
+INF = float("inf")
 BRACKETS = {
-    "single": [(12_400, .10), (50_400, .12), (105_700, .22), (201_775, .24),
-               (256_225, .32), (640_600, .35), (float("inf"), .37)],
-    "mfj": [(24_800, .10), (100_800, .12), (211_400, .22), (403_550, .24),
-            (512_450, .32), (768_700, .35), (float("inf"), .37)],
+    2026: {
+        "single": [(12_400, .10), (50_400, .12), (105_700, .22), (201_775, .24),
+                   (256_225, .32), (640_600, .35), (INF, .37)],
+        "mfj": [(24_800, .10), (100_800, .12), (211_400, .22), (403_550, .24),
+                (512_450, .32), (768_700, .35), (INF, .37)],
+    },
+    2027: {
+        "single": [(12_800, .10), (52_025, .12), (109_125, .22), (208_325, .24),
+                   (264_550, .32), (661_375, .35), (INF, .37)],
+        "mfj": [(25_600, .10), (104_050, .12), (218_250, .22), (416_650, .24),
+                (529_100, .32), (793_650, .35), (INF, .37)],
+    },
 }
-LTCG_BREAKS = {"single": (49_450, 545_500), "mfj": (98_900, 613_700)}
+LTCG_BREAKS = {
+    2026: {"single": (49_450, 545_500), "mfj": (98_900, 613_700)},
+    2027: {"single": (51_050, 563_200), "mfj": (102_100, 633_600)},
+}
+FILINGS = ("single", "mfj")
 NIIT_THRESHOLD = {"single": 200_000, "mfj": 250_000}
 NIIT_RATE = 0.038
 LOSS_CAP = 3000.0
@@ -79,22 +94,28 @@ def _float_setting(key: str, default: float | None) -> float | None:
 def load_settings() -> dict:
     filing = db.get_setting("tax_filing")
     return {
-        "filing": filing if filing in BRACKETS else "single",
+        "filing": filing if filing in FILINGS else "single",
         "income": _float_setting("tax_income", None),
         "state_rate": _float_setting("tax_state_rate", 0.0) or 0.0,
         "carryover": _float_setting("tax_carryover", 0.0) or 0.0,
     }
 
 
-def rates_for(settings: dict, net_lt: float = 0.0, net_total: float = 0.0) -> dict:
+def rules_year(year: int) -> int:
+    """The published rates to use for a tax year: its own, or the closest year there is."""
+    return min(BRACKETS, key=lambda y: (abs(y - year), -y))
+
+
+def rates_for(settings: dict, net_lt: float = 0.0, net_total: float = 0.0, year: int | None = None) -> dict:
     """Marginal rates as decimals. Unset income -> assume 24% ordinary / 15% LTCG / no NIIT."""
     state = settings["state_rate"] / 100
     income = settings["income"]
     if income is None:
         return {"ordinary": 0.24, "ltcg": 0.15, "niit": 0.0, "state": state, "assumed": True}
     filing = settings["filing"]
-    ordinary = next(r for cap, r in BRACKETS[filing] if income <= cap)
-    lo, hi = LTCG_BREAKS[filing]
+    rules = rules_year(year or _today().year)
+    ordinary = next(r for cap, r in BRACKETS[rules][filing] if income <= cap)
+    lo, hi = LTCG_BREAKS[rules][filing]
     stacked = income + max(net_lt, 0)
     ltcg = 0.0 if stacked <= lo else (0.15 if stacked <= hi else 0.20)
     niit = NIIT_RATE if income + max(net_total, 0) > NIIT_THRESHOLD[filing] and net_total > 0 else 0.0
@@ -332,7 +353,7 @@ def report(year: int | None = None) -> dict:
     realized = _realized(year, crypto_symbols)
     sg, sl, lg, ll = _totals(realized)
     carry = settings["carryover"]
-    rates = rates_for(settings, lg - ll, (sg - sl) + (lg - ll) - carry)
+    rates = rates_for(settings, lg - ll, (sg - sl) + (lg - ll) - carry, year)
     res = net_gains(sg, sl, lg, ll, carry, rates)
     # What the same gains would cost with no losses and no carryover.
     gains_only = net_gains(sg, 0, lg, 0, 0, rates)["est_tax"]
@@ -344,6 +365,7 @@ def report(year: int | None = None) -> dict:
     return {
         "year": year,
         "years": years,
+        "rules_year": rules_year(year),
         "settings": settings,
         "rates": rates,
         "summary": {"st_gain": _r2(sg), "st_loss": _r2(sl), "lt_gain": _r2(lg), "lt_loss": _r2(ll),
@@ -406,7 +428,7 @@ def get_taxes(year: int | None = None):
 
 @router.put("/api/taxes/settings")
 def put_settings(body: SettingsIn):
-    if body.filing not in BRACKETS:
+    if body.filing not in FILINGS:
         raise HTTPException(400, "filing must be 'single' or 'mfj'")
     if body.income is not None and body.income < 0:
         raise HTTPException(400, "income can't be negative")

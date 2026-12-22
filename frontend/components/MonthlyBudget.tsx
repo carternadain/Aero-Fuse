@@ -9,7 +9,8 @@ import { catLabel, errorText } from "@/lib/categories";
 import { alertColor, ordinal, useSpendingAlerts } from "./SpendingAlerts";
 import { enablePush, pushState, pushSupport } from "@/lib/push";
 import StatTile, { StatRow } from "./StatTile";
-import { MoreButton, Sheet, SheetActions } from "./ui";
+import { SkeletonRows } from "./Skeleton";
+import { Empty, MoreButton, Sheet, SheetActions } from "./ui";
 
 interface PlanCat {
   category: string;
@@ -72,9 +73,10 @@ export default function MonthlyBudget() {
   const [val, setVal] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const refresh = () =>
-    api.get<Plan>(`/api/budget/plan?month=${month}`).then(setPlan).catch(() => {});
+    api.get<Plan>(`/api/budget/plan?month=${month}`).then((p) => { setPlan(p); setFailed(false); }).catch(() => setFailed(true));
 
   useEffect(() => { setOpen(null); refresh(); }, [month]);
   useEffect(() => onBudgetChanged(() => { refresh(); }), [month]);
@@ -188,6 +190,8 @@ export default function MonthlyBudget() {
         <StatTile label="Spent" value={t ? fmtUsd(t.spent_targeted) : "—"} />
         <StatTile label={left < 0 ? "Over" : "Left"} value={t ? fmtUsd(Math.abs(left)) : "—"} tone={!t ? undefined : left < 0 ? "down" : "up"} />
       </StatRow>
+
+      {!plan && (failed ? <Empty retry={() => { setFailed(false); refresh(); }}>Couldn&apos;t load your budget.</Empty> : <SkeletonRows rows={5} />)}
 
       {alerts.length > 0 && alertData && (
         <div className="m-4 rounded-xl p-3" role="region" aria-label="Spending above normal"

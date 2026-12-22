@@ -1,18 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, FileBarChart, PiggyBank, TrendingDown, TrendingUp, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileBarChart, X } from "lucide-react";
 import { api, fmtPct } from "@/lib/api";
 import { on, openReport } from "@/lib/bus";
 import { fmtCents, isHidden } from "@/lib/privacy";
-import { smoothPath } from "@/lib/curve";
+import { money, parseDay } from "./cashShared";
 import Skeleton from "./Skeleton";
-import { SHEET_BTN } from "./ui";
+import StatTile, { StatRow } from "./StatTile";
+import { Empty, Sheet, SHEET_BTN } from "./ui";
 
 interface Mover { symbol: string; pct: number; usd: number }
 interface Report {
   month: string; label: string; complete: boolean;
-  nw_start: number | null; nw_end: number | null; change: number | null; change_pct: number | null; estimated: boolean;
+  nw_start: number | null; nw_end: number | null; change: number | null; change_pct: number | null; estimated: boolean; since: string | null;
   best_day: { t: number; usd: number } | null; worst_day: { t: number; usd: number } | null;
   top: Mover[]; bottom: Mover[]; planned_in: number; match_in: number;
   spent: number | null; earned: number | null; series: { t: number; p: number }[];
@@ -29,128 +30,87 @@ function lastMonths(n: number): string[] {
   return out; // newest first
 }
 
-function MonthLine({ points, color }: { points: number[]; color: string }) {
-  const lo = Math.min(...points), hi = Math.max(...points);
-  const d = smoothPath(points.map((p) => 4 + ((hi - p) / (hi - lo || 1)) * 86), 1000 / (points.length - 1));
+const whole = (n: number) => (isHidden() ? "•••" : money(Math.round(n)));
+
+/** The month's net worth as one line, starting from a dashed level so up and down read at a glance. */
+function MonthLine({ series, up }: { series: Report["series"]; up: boolean }) {
+  const v = series.map((s) => s.p), lo = Math.min(...v), k = Math.max(...v) - lo || 1;
+  const y = (n: number) => 4 + (1 - (n - lo) / k) * 92;
+  const color = up ? "var(--color-up)" : "var(--color-down)";
   return (
-    <div className="h-[90px] mt-3 -mx-2">
-      <svg className="w-full h-full overflow-visible" viewBox="0 0 1000 90" preserveAspectRatio="none" aria-hidden>
-        <defs>
-          <linearGradient id="rep-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <path d={`${d}L1000 90L0 90Z`} fill="url(#rep-fill)" />
-        <path d={d} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      </svg>
-    </div>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="block w-full h-28 my-4" aria-hidden>
+      <line x1="0" x2="100" y1={y(v[0])} y2={y(v[0])} stroke="var(--color-edge2)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
+      <path d={v.map((n, i) => `${i ? "L" : "M"}${((i / (v.length - 1)) * 100).toFixed(2)} ${y(n).toFixed(2)}`).join("")}
+            fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 
-function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
+function ReportSheet({ initial, onClose }: { initial: string; onClose: () => void }) {
   const months = useMemo(() => lastMonths(12), []);
   const [month, setMonth] = useState(initial);
-  const [r, setR] = useState<Report | null>(null);
+  const [got, setGot] = useState<{ month: string; r: Report | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const i = months.indexOf(month);
+  const now = got?.month === month ? got : null; // an answer for the month we've left doesn't count
+  const r = now?.r;
 
   useEffect(() => {
-    setR(null);
-    api.get<Report>(`/api/recap/month?month=${month}`).then(setR).catch(() => {});
-  }, [month]);
-
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", k);
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = ""; };
-  }, [onClose]);
+    let live = true;
+    setGot(null);
+    api.get<Report>(`/api/recap/month?month=${month}`).then((x) => live && setGot({ month, r: x })).catch(() => live && setGot({ month, r: null }));
+    return () => { live = false; };
+  }, [month, attempt]);
 
   const up = (r?.change ?? 0) >= 0;
-  const Row = ({ m, tone }: { m: Mover; tone: "up" | "down" }) => (
-    <div className="flex items-center justify-between py-1.5 text-body">
-      <span className="font-bold text-txt">{m.symbol}</span>
-      <span className="tabular-nums text-dim">{fmtPct(m.pct)}</span>
-      <span className={`tabular-nums font-bold w-24 text-right ${tone === "up" ? "text-up" : "text-down"}`}>{signed(m.usd)}</span>
-    </div>
-  );
-
+  const movers = r ? [...r.top.filter((m) => m.usd > 0), ...r.bottom.filter((m) => m.usd < 0)] : [];
+  const most = Math.max(1, ...movers.map((m) => Math.abs(m.usd)));
   return (
-    <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
-         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-edge
-                      bg-gradient-to-b from-panel2 via-panel to-bg pb-[max(16px,env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-1 px-3 pt-3">
-          <button className={SHEET_BTN} aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
-          <div className="flex-1 text-center">
-            <div className="text-note font-semibold text-dim">Monthly report</div>
-            <div className="font-display text-[28px] leading-tight text-txt">{r?.label ?? new Date(month + "-15").toLocaleDateString([], { month: "long", year: "numeric" })}</div>
-          </div>
-          <button className={SHEET_BTN} aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} /></button>
-          <button className={SHEET_BTN} onClick={onClose} aria-label="Close"><X size={18} /></button>
-        </div>
-
-        {!r ? (
-          <div className="p-5 space-y-3"><Skeleton className="h-16" /><Skeleton className="h-28" /><Skeleton className="h-24" /></div>
-        ) : (
-          <div className="px-5 pt-2">
-            <div className="text-center">
-              <div className={`font-display text-[52px] leading-none ${up ? "text-up" : "text-down"}`}>
-                {(r.change_pct ?? 0) >= 0 ? "+" : "−"}{Math.abs(r.change_pct ?? 0).toFixed(2)}%
-              </div>
-              <div className="text-body text-dim mt-1 tabular-nums">
-                {r.change != null && signed(r.change)} · {r.nw_start != null && fmtCents(r.nw_start).replace(/\.\d\d$/, "")} → {r.nw_end != null && fmtCents(r.nw_end).replace(/\.\d\d$/, "")}
-              </div>
-              {!r.complete && <div className="text-caption text-amber mt-1">Month in progress</div>}
+    <Sheet title={new Date(month + "-15T12:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })} sub={r && !r.complete ? "So far" : "Monthly report"} onClose={onClose}
+           actions={<>
+             <button type="button" className={SHEET_BTN} aria-label="Previous month" disabled={i < 0 || i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} aria-hidden /></button>
+             <button type="button" className={SHEET_BTN} aria-label="Next month" disabled={i <= 0} onClick={() => setMonth(months[i - 1])}><ChevronRight size={18} aria-hidden /></button>
+           </>}>
+      {!now ? <div className="p-4 space-y-3" role="status" aria-label="Loading the report"><Skeleton className="h-16" /><Skeleton className="h-28" /><Skeleton className="h-24" /></div>
+        : !r ? <Empty retry={() => setAttempt((n) => n + 1)}>Couldn&apos;t load this month.</Empty>
+        : (
+          <>
+            <div className="px-4 pt-2">
+              {r.change == null ? <p className="text-head text-dim">No net worth was recorded this month.</p> : <>
+                <p className="text-body text-dim">{r.since ? `Since ${day(parseDay(r.since).getTime() / 1000)}, your` : "Your"} net worth went {up ? "up" : "down"}</p>
+                <p className={`font-display text-[46px] leading-none tabular-nums ${up ? "text-up" : "text-down"}`}>{whole(Math.abs(r.change))}</p>
+                <p className="mt-1.5 text-body text-dim tabular-nums">
+                  {r.change_pct != null && <>{fmtPct(r.change_pct)}. </>}{r.nw_start != null && r.nw_end != null && <>From {whole(r.nw_start)} to {whole(r.nw_end)}.</>}
+                </p>
+              </>}
+              {r.series.length > 1 && <MonthLine series={r.series} up={up} />}
             </div>
 
-            {r.series.length > 1 && (
-              <MonthLine points={r.series.map((x) => x.p)} color={up ? "var(--color-up)" : "var(--color-down)"} />
-            )}
+            <StatRow className="border-t">
+              {r.best_day && <StatTile label="Best day" value={signed(r.best_day.usd)} tone="up" note={day(r.best_day.t)} />}
+              {r.worst_day && <StatTile label="Worst day" value={signed(r.worst_day.usd)} tone="down" note={day(r.worst_day.t)} />}
+              {r.spent != null && <StatTile label="Spent" value={whole(r.spent)} />}
+              <StatTile label="Put away by your plan" value={whole(r.planned_in)} note={r.match_in > 0 ? `${whole(r.match_in)} of it free match` : undefined} />
+            </StatRow>
 
-            <div className="grid grid-cols-2 gap-2 mt-3">
-              {r.best_day && (
-                <div className="rounded-xl bg-panel2/60 p-3">
-                  <div className="text-caption text-faint flex items-center gap-1"><TrendingUp size={11} /> Best day</div>
-                  <div className="text-head font-extrabold text-up tabular-nums">{signed(r.best_day.usd)}</div>
-                  <div className="text-note text-dim">{day(r.best_day.t)}</div>
-                </div>
-              )}
-              {r.worst_day && (
-                <div className="rounded-xl bg-panel2/60 p-3">
-                  <div className="text-caption text-faint flex items-center gap-1"><TrendingDown size={11} /> Worst day</div>
-                  <div className="text-head font-extrabold text-down tabular-nums">{signed(r.worst_day.usd)}</div>
-                  <div className="text-note text-dim">{day(r.worst_day.t)}</div>
-                </div>
-              )}
-            </div>
-
-            {(r.top.length > 0 || r.bottom.length > 0) && (
-              <div className="mt-4">
-                <div className="text-note font-semibold text-dim">What moved you</div>
-                {r.top.filter((m) => m.usd > 0).map((m) => <Row key={m.symbol} m={m} tone="up" />)}
-                {r.bottom.length > 0 && <div className="border-t border-edge/60 my-1" />}
-                {r.bottom.map((m) => <Row key={m.symbol} m={m} tone="down" />)}
+            {movers.length > 0 && (
+              <div className="px-4 pt-4">
+                <h3 className="text-head font-semibold text-txt">What moved you</h3>
+                <ul className="mt-2 space-y-2.5">
+                  {movers.map((m) => (
+                    <li key={m.symbol} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-body tabular-nums">
+                      <span className="font-semibold text-txt truncate">{m.symbol}</span>
+                      <span aria-hidden className={`h-2.5 rounded-full ${m.usd >= 0 ? "bg-up" : "bg-down"}`} style={{ width: `${Math.max(3, (Math.abs(m.usd) / most) * 100)}%` }} />
+                      <span className="text-right"><b className={`font-semibold ${m.usd >= 0 ? "text-up" : "text-down"}`}>{signed(m.usd)}</b> <span className="text-note text-dim">{fmtPct(m.pct)}</span></span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
-
-            <div className="mt-4 rounded-xl border border-edge bg-panel/60 p-3 flex items-center gap-3">
-              <PiggyBank size={18} className="text-cyan shrink-0" />
-              <div className="flex-1 text-note text-dim">
-                Plan put away <b className="text-txt">{isHidden() ? "•••" : fmtCents(r.planned_in)}</b>
-                {r.match_in > 0 && <> incl. <span className="text-cyan">{isHidden() ? "•••" : fmtCents(r.match_in)}</span> free match</>}
-                {r.spent != null && <> · spent <b className="text-txt">{isHidden() ? "•••" : fmtCents(r.spent)}</b></>}
-              </div>
-            </div>
-
-            <p className="text-note text-dim text-center mt-3">
-              {r.estimated ? "Start/end values estimated from what you hold now (no snapshot those days). " : ""}
-              Aero · {r.complete ? "final" : "so far"}
-            </p>
-          </div>
+            {r.estimated && <p className="px-4 pt-4 text-note text-dim leading-relaxed">Nothing was recorded this month, so this is worked out from what you hold now.</p>}
+          </>
         )}
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -163,7 +123,7 @@ export default function MonthlyReportHost() {
     if (d.getDate() <= 7) d.setMonth(d.getMonth() - 1); // early in the month, last month's report is the interesting one
     setMonth(ym(d));
   }), []);
-  return month ? <Sheet initial={month} onClose={() => setMonth(null)} /> : null;
+  return month ? <ReportSheet initial={month} onClose={() => setMonth(null)} /> : null;
 }
 
 /** Home banner during the first week of a month: last month's report is ready. */
