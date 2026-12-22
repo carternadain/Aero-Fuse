@@ -824,3 +824,41 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
   .login *, .login-hello > * { animation: none !important; transition: none !important; }
   .login .animate-spin { animation: spin 1s linear infinite !important; }
 }
+
+/* ── Charts: the ring (Ring.tsx) and the line's draw-in and live tip (PriceChart.tsx) ── */
+.orbit { position: relative; width: 100%; height: 100%; }
+.orbit::before { /* light spilling in from the biggest, or the picked, slice */
+  content: ""; position: absolute; inset: 7%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 38%, color-mix(in oklab, var(--glow, transparent) 20%, transparent) 100%);
+}
+.orbit-seg {
+  transform-origin: 50% 50%;
+  cursor: pointer;
+  transition: stroke-dasharray 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.4s ease, stroke-width 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.25s ease;
+}
+.orbit[data-focus] .orbit-seg { opacity: 0.32; }
+.orbit[data-focus] .orbit-seg[data-on] {
+  opacity: 1;
+  stroke-width: 18px;
+  filter: drop-shadow(0 0 9px color-mix(in oklab, var(--color-txt) 22%, transparent));
+}
+.chart-draw { animation: chart-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes chart-draw { from { clip-path: inset(-12px 100% -12px 0); } to { clip-path: inset(-12px -12px -12px 0); } }
+.chart-tip {
+  position: absolute; right: -4px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 999px;
+  box-shadow: 0 0 0 2.5px var(--color-panel);
+  pointer-events: none;
+  animation: tip-in 0.3s 0.6s ease-out both;
+}
+.chart-tip::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor;
+  animation: tip-pulse 2.4s 0.9s ease-out infinite both;
+}
+@keyframes tip-in { from { opacity: 0; scale: 0.3; } }
+@keyframes tip-pulse { from { opacity: 0.5; scale: 1; } 70%, to { opacity: 0; scale: 3.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .orbit-seg { transition: opacity 0.2s ease; }
+  .chart-draw, .chart-tip, .chart-tip::after { animation: none; }
+  .chart-tip::after { opacity: 0; }
+}

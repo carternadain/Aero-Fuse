@@ -86,6 +86,17 @@ def snapshot_to(dest: Path) -> Path:
     return dest
 
 
+def before_holdings_update() -> Path:
+    """Copy taken just before a holdings import. The daily backup overwrites itself within a
+    day, so these get their own name; the newest BACKUP_KEEP are kept."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    with _lock:
+        dest = snapshot_to(BACKUP_DIR / f"before-holdings-{stamp}.db")
+        for old in sorted(BACKUP_DIR.glob("before-holdings-*.db"), reverse=True)[BACKUP_KEEP:]:
+            old.unlink(missing_ok=True)
+    return dest
+
+
 def temp_snapshot() -> Path:
     fd, name = tempfile.mkstemp(prefix="aero-fuse-", suffix=".db")
     os.close(fd)

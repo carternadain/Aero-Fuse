@@ -248,7 +248,7 @@ export default function NetWorthHistory() {
   );
 
   return (
-    <section className="panel hero-card" data-trend={typeof chg === "number" && chg < 0 ? "down" : "up"}>
+    <section className="panel hero-card h-full" data-trend={typeof chg === "number" && chg < 0 ? "down" : "up"}>
       <div className="p-4">
         {loading ? (
           <div className="space-y-3">
@@ -287,9 +287,9 @@ export default function NetWorthHistory() {
               </div>
             </div>
 
-            <div className="mt-3 -mx-1 relative">
+            <div className="mt-3 -ml-1 mr-1.5 relative">
               <PriceChart data={liveMode ? live : chart} range={liveMode ? (eff as Range) : "1Y"} height={190} onScrub={setScrub}
-                          ghost={liveMode ? null : ghost?.line} label="Net worth over time" />
+                          ghost={liveMode ? null : ghost?.line} label="Net worth over time" tip />
               {estFrom && (
                 // estimated days sit left of this line
                 <div aria-hidden className="absolute top-2 bottom-0 border-l border-dashed border-faint/50 pointer-events-none"

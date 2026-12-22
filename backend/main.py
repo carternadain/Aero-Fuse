@@ -21,6 +21,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 import requests
 from dotenv import load_dotenv
@@ -28,7 +29,7 @@ from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Load the repo-root .env regardless of where uvicorn is launched from
 load_dotenv(Path(__file__).parent.parent / ".env")
@@ -725,6 +726,20 @@ class HoldingIn(BaseModel):
     note: str = ""
 
 
+class ImportRow(BaseModel):
+    id: int | None = None            # the holding to update; empty adds a new one
+    symbol: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9.\-]{0,9}$")
+    kind: Literal["stock", "crypto"] = "stock"
+    qty: float = Field(gt=0, allow_inf_nan=False)
+    cost_basis: float | None = Field(None, gt=0, allow_inf_nan=False)
+
+
+class HoldingsImportIn(BaseModel):
+    label: str = Field("", max_length=80)
+    rows: list[ImportRow] = Field(default_factory=list, max_length=500)
+    remove: list[int] = Field(default_factory=list, max_length=500)
+
+
 class ContributionIn(BaseModel):
     account: str
     bucket: str = "retirement"
@@ -1144,6 +1159,20 @@ def post_holding(h: HoldingIn):
     if h.kind not in ("crypto", "stock", "option"):
         raise HTTPException(400, "kind must be 'crypto', 'stock' or 'option'")
     return db.create_holding(h.model_dump())
+
+
+@app.post("/api/holdings/import")
+def import_holdings(body: HoldingsImportIn):
+    """Save a reviewed list for one account in one go, after copying the database."""
+    if not demo.on():
+        try:
+            backup.before_holdings_update()
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(500, f"backup failed, nothing was saved: {e}")
+    try:
+        return db.import_holdings(body.label, [r.model_dump() for r in body.rows], body.remove)
+    except LookupError:
+        raise HTTPException(409, "Your holdings changed since you opened this. Nothing was saved.")
 
 
 @app.patch("/api/holdings/{h_id}")

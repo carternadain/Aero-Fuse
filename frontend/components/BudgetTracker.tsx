@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import Ring from "./Ring";
 import { ChevronLeft, ChevronRight, FileUp, Plus, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
@@ -295,6 +295,7 @@ function TxEditor({ t, batchSize, onSaved, onCancel, onDelete, onDeleteBatch }: 
 // ── Panel ─────────────────────────────────────────────────
 
 export default function BudgetTracker() {
+  const [sliceKey, setSliceKey] = useState<string | null>(null);
   const [month, setMonth] = useState(curMonth);
   const [sum, setSum] = useState<BudgetSummary | null>(null);
   const [adding, setAdding] = useState(false);
@@ -398,6 +399,8 @@ export default function BudgetTracker() {
   const anyMoved = txs.some(isMoved);
   const pieData = (sum?.categories ?? []).filter((c) => c.spent > 0)
     .map((c) => ({ name: catLabel(c.category), value: c.spent }));
+  const pieTotal = pieData.reduce((t, d) => t + d.value, 0);
+  const slice = pieData.find((d) => d.name === sliceKey) ?? null;
   const income = sum?.income ?? 0;
 
   return (
@@ -460,23 +463,16 @@ export default function BudgetTracker() {
 
       {pieData.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3">
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={pieData} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%"
-                     paddingAngle={3} stroke="none" isAnimationActive={false}>
-                  {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ background: "var(--color-panel2)", border: "1px solid var(--color-edge)", borderRadius: 10, fontSize: 11, color: "var(--color-txt)" }}
-                  itemStyle={{ color: "var(--color-txt)" }}
-                  formatter={(v, name) => [fmtUsd(Number(v)), String(name)]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="w-[190px] h-[190px] mx-auto">
+            <Ring items={pieData.map((d, i) => ({ key: d.name, v: d.value, color: PIE_COLORS[i % PIE_COLORS.length] }))}
+                  active={slice?.name ?? null} onHover={setSliceKey} onPick={(k) => setSliceKey(sliceKey === k ? null : k)}>
+              <span className="text-[11.5px] text-dim max-w-full truncate">{slice ? slice.name : "Spent"}</span>
+              <span className="font-display text-[22px] leading-tight text-txt tabular-nums">{fmtUsd(slice ? slice.value : pieTotal)}</span>
+              {slice && <span className="text-[11.5px] text-dim tabular-nums">{((slice.value / pieTotal) * 100).toFixed(0)}%</span>}
+            </Ring>
           </div>
 
-          {/* Spent per category, colored like the donut */}
+          {/* Spent per category, colored like the ring */}
           <ul className="space-y-1 min-w-0 self-center">
             {(sum?.categories ?? []).filter((c) => c.spent > 0).map((c, i) => {
               const over = c.limit !== null && c.spent > c.limit;
