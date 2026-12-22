@@ -9,10 +9,15 @@ the whole screen.
 from __future__ import annotations
 
 import contextvars
+import json
 import math
+import os
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from pathlib import Path
 
 import requests
 
@@ -49,6 +54,85 @@ def _set(key: str, value):
 
 def clear_cache():
     _cache.clear()
+
+
+# ── Never make a page wait for a price it has seen ────────
+# A page gets the last value straight away while a fresh one is fetched behind it. The warmer
+# (ttl_factor < 1) is the one caller that always waits for the fresh value.
+STALE_OK = 3600          # how far past its TTL a value may still be shown while it refreshes
+MISS_TTL = 60            # a price nobody has is not asked for again on every request
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+_pending: set[str] = set()
+_refresher = ThreadPoolExecutor(max_workers=6, thread_name_prefix="refresh")
+
+
+def page_is_waiting() -> bool:
+    return ttl_factor.get() >= 1
+
+
+def fetch_once(key: str, ttl: float, fetch):
+    """Run `fetch` unless another thread is already on the same key: then wait and share its result."""
+    with _locks_guard:
+        lock = _locks.setdefault(key, threading.Lock())
+    with lock:
+        hit = _get(key, ttl)
+        return hit if hit is not None else fetch()
+
+
+def refresh_soon(key: str, fetch) -> None:
+    """Fetch in the background, once per key at a time."""
+    with _locks_guard:
+        if key in _pending:
+            return
+        _pending.add(key)
+
+    def run():
+        try:
+            fetch()
+        except Exception as e:  # noqa: BLE001 - the last value stays until the next try
+            print(f"[market_data] refresh {key} error: {e}")
+        finally:
+            with _locks_guard:
+                _pending.discard(key)
+    _refresher.submit(run)
+
+
+# Prices and price lines survive a restart, so the first page after a deploy isn't built from nothing.
+CACHE_FILE = Path(__file__).parent / "price_cache.json"
+_KEEP = ("live:", "option-mid:", "chart:")
+_KEEP_FOR = 86_400
+
+
+def save_cache() -> None:
+    now = time.time()
+    keep = {k: v for k, v in list(_cache.items())
+            if k.startswith(_KEEP) and not k.endswith(":miss") and now - v[0] < _KEEP_FOR}
+    if not keep:
+        return
+    tmp = CACHE_FILE.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(keep))
+        os.replace(tmp, CACHE_FILE)
+    except (OSError, TypeError, ValueError) as e:
+        print(f"[market_data] price cache not saved: {e}")
+
+
+def load_cache() -> int:
+    """Bring back saved prices with their original times, so old ones still count as old."""
+    try:
+        saved = json.loads(CACHE_FILE.read_text())
+        now = time.time()
+        rows = {k: (float(t), [tuple(p) for p in v] if k.startswith("chart:") else v)
+                for k, (t, v) in saved.items() if k.startswith(_KEEP) and 0 <= now - t < _KEEP_FOR}
+    except FileNotFoundError:
+        return 0
+    except (OSError, TypeError, ValueError, AttributeError) as e:
+        print(f"[market_data] price cache not read: {e}")
+        return 0
+    for k, v in rows.items():
+        _cache.setdefault(k, v)
+    return len(rows)
 
 
 # Stablecoins we never want in a "what's a good buy" screener.
@@ -549,6 +633,9 @@ def _option_quote(yf, occ: str) -> tuple[float | None, float | None]:
     return (trade, prev) if trade is not None else (q["last"], None)
 
 
+QUOTE_TTL = 180
+
+
 def live_quote(symbol: str, kind: str) -> dict:
     """Live price + 24h/1D % change for a holding. Cached 3 min (kept warm in the background).
 
@@ -557,9 +644,21 @@ def live_quote(symbol: str, kind: str) -> dict:
     """
     sym = symbol.upper()
     key = f"live:{kind}:{sym}"
-    cached = _get(key, 180)
+    cached = _get(key, QUOTE_TTL)
     if cached is not None:
         return cached  # type: ignore[return-value]
+    fetch = lambda: fetch_once(key, QUOTE_TTL, lambda: _fetch_quote(sym, kind, key))  # noqa: E731
+    if page_is_waiting():
+        old = _get(key, QUOTE_TTL + STALE_OK)
+        if old is not None:
+            refresh_soon(key, fetch)
+            return old  # type: ignore[return-value]
+    return fetch()
+
+
+def _fetch_quote(sym: str, kind: str, key: str) -> dict:
+    if _get(f"{key}:miss", MISS_TTL):
+        return {"price": None, "change_1d": None}
 
     price = prev = None
     if kind == "crypto":
@@ -608,6 +707,8 @@ def live_quote(symbol: str, kind: str) -> dict:
         _set(key, out)
         if kind == "option":
             _set(f"{key}:last", {**out, "change_1d": None})
+    else:
+        _set(f"{key}:miss", True)
     return out
 
 

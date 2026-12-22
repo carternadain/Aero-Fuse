@@ -6,24 +6,35 @@
 
 import { useSyncExternalStore } from "react";
 import { api } from "./api";
+import { recall, remember } from "./remember";
 import type { LiveHolding } from "@/components/AssetDetail";
 
 export interface Account { id: number; name: string; category: string; kind: "asset" | "liability"; balance: number; updated_at: string }
-export interface Totals { assets: number; liabilities: number; net_worth: number }
+export interface Totals {
+  assets: number; liabilities: number; net_worth: number;
+  investments: number; cash: number; property: number;
+}
 export interface LiveState {
   holdings: LiveHolding[];
   accounts: Account[];
   totals: Totals | null;
   loaded: boolean;
+  /** true while this is what the device last showed and the current numbers are on their way */
+  cached: boolean;
   updatedAt: number;
 }
 
-let state: LiveState = { holdings: [], accounts: [], totals: null, loaded: false, updatedAt: 0 };
+const empty: LiveState = { holdings: [], accounts: [], totals: null, loaded: false, cached: false, updatedAt: 0 };
+const last = recall<Pick<LiveState, "holdings" | "accounts" | "totals">>("live");
+let state: LiveState = last ? { ...empty, ...last, loaded: true, cached: true } : empty;
 const subs = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 let inflight: Promise<void> | null = null;
 
 const POLL = 60_000;
+
+// Same numbers keep the same object, so a quiet poll doesn't redraw the net worth chart under your finger.
+const sameTotals = (a: Totals, b: Totals | null) => !!b && (Object.keys(a) as (keyof Totals)[]).every((k) => a[k] === b[k]);
 
 export function refreshLive(): Promise<void> {
   if (inflight) return inflight;
@@ -34,10 +45,12 @@ export function refreshLive(): Promise<void> {
     state = {
       holdings: h?.holdings ?? state.holdings,
       accounts: a?.accounts ?? state.accounts,
-      totals: a?.totals ?? state.totals,
+      totals: a?.totals && !sameTotals(a.totals, state.totals) ? a.totals : state.totals,
       loaded: true,
+      cached: state.cached && !(h && a),
       updatedAt: Date.now(),
     };
+    if (h && a) remember("live", { holdings: state.holdings, accounts: state.accounts, totals: state.totals });
     subs.forEach((f) => f());
   }).finally(() => { inflight = null; });
   return inflight;
@@ -55,7 +68,6 @@ function subscribe(f: () => void) {
   };
 }
 
-const empty = state;
 export function useLive(): LiveState {
   return useSyncExternalStore(subscribe, () => state, () => empty);
 }

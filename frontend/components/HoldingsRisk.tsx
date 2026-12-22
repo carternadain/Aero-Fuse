@@ -8,10 +8,33 @@ import { api, fmtPct } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
 import { fmtUsd } from "./NetWorth";
-import { HORIZONS, HORIZON_KEY, SEL_KEY, ZONE_COLOR, ZONE_NAME, fmtRisk, isHorizon, zoneOf, type ZoneHoldingX } from "./CheckTicker";
+import { HORIZONS, HORIZON_KEY, RISK_BUY, RISK_SELL, SEL_KEY, ZONE_COLOR, ZONE_NAME, fmtRisk, isHorizon, zoneOf, type ZoneHoldingX } from "./CheckTicker";
 import { Empty, Seg } from "./ui";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The gauge column, shared by the rows and the zone names above them. Phones read the number and zone instead.
+const GAUGE_COL = "hidden md:block w-[36%] shrink-0 mr-6";
+const ZONES: { z: Zone; width: number; label: string }[] = [
+  { z: "buy", width: RISK_BUY, label: "Buy" },
+  { z: "hold", width: RISK_SELL - RISK_BUY, label: "Hold" },
+  { z: "sell", width: 100 - RISK_SELL, label: "Sell" },
+];
+
+/** Where a risk score falls: its zone is filled in and a needle marks the spot. No round knob, so it doesn't look draggable. */
+function Gauge({ risk }: { risk: number }) {
+  const on = zoneOf(risk);
+  return (
+    <span className="relative flex h-2">
+      {ZONES.map(({ z, width }) => (
+        <span key={z} className="px-px" style={{ width: `${width}%` }}>
+          <span className="block h-full rounded-[2px]" style={{ background: z === on ? ZONE_COLOR[z] : "var(--color-edge)" }} />
+        </span>
+      ))}
+      <span className="absolute -inset-y-1 w-[3px] -ml-[1.5px] bg-txt ring-2 ring-panel" style={{ left: `${Math.min(99, Math.max(1, risk))}%` }} />
+    </span>
+  );
+}
 
 function Row({ h, risk, horizon, onPick }: { h: ZoneHoldingX; risk: number | null; horizon: ZoneHorizon; onPick: (h: ZoneHolding) => void }) {
   const z = zoneOf(risk);
@@ -37,14 +60,7 @@ function Row({ h, risk, horizon, onPick }: { h: ZoneHoldingX; risk: number | nul
           </span>
         )}
       </span>
-      <span className="hidden md:block w-[36%] shrink-0 mr-6" aria-hidden>
-        {risk != null && (
-          <span className="relative flex h-1.5 gap-0.5">
-            <span className="w-[30%] rounded-l-full bg-up/35" /><span className="flex-1 bg-edge2" /><span className="w-[30%] rounded-r-full bg-down/35" />
-            <span className="absolute top-1/2 size-3 -ml-1.5 -mt-1.5 rounded-full ring-2 ring-panel" style={{ left: `${risk}%`, background: c }} />
-          </span>
-        )}
-      </span>
+      <span className={GAUGE_COL} aria-hidden>{risk != null && <Gauge risk={risk} />}</span>
       <span className="shrink-0 min-w-[72px] text-right">
         {h.gain_pct != null && (
           <span className={`block tabular-nums text-body font-semibold ${h.gain_pct >= 0 ? "text-up" : "text-down"}`}>{fmtPct(h.gain_pct)}</span>
@@ -118,6 +134,13 @@ export default function HoldingsRisk() {
               <span key={s.z}>{i > 0 && " · "}<span className="font-bold" style={{ color: ZONE_COLOR[s.z] }}>{s.n}</span> {s.text}</span>
             ))}
           </p>
+          <div className="hidden md:flex items-center gap-3 px-4 pt-2 text-caption text-dim" aria-hidden>
+            <span className="flex-1" />
+            <span className={GAUGE_COL}>
+              <span className="flex text-center">{ZONES.map(({ z, width, label }) => <span key={z} style={{ width: `${width}%` }}>{label}</span>)}</span>
+            </span>
+            <span className="min-w-[72px]" />
+          </div>
           <div className="divide-y divide-edge">
             {rows.map(({ h, r }) => <Row key={`${h.kind}-${h.symbol}`} h={h} risk={r} horizon={horizon} onPick={pick} />)}
           </div>

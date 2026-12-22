@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, Fingerprint, Loader2, Lock } from "lucide-react";
 import LoginScene, { type SceneState } from "@/components/LoginScene";
 import { greeting } from "@/lib/greeting";
+import { forgetAll } from "@/lib/remember";
 import { passkeyName, passkeysSupported, signInWithPasskey, wasCancelled } from "@/lib/passkey";
 
 const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
@@ -39,6 +40,7 @@ export default function Login() {
   const clock = useRef({ start: 0, splash: SPLASH, from: 0, exit: 0, settled: false });
 
   useEffect(() => {
+    forgetAll(); // signed out: no balances stay behind on this device
     setNow(new Date());
     const tick = setInterval(() => setNow(new Date()), 15_000);
     if (passkeysSupported()) {

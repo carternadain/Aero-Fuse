@@ -5,6 +5,7 @@ import { Bell, CalendarClock, ChevronRight, Clock, Flag, Flame, Gauge, Snowflake
 import { api } from "@/lib/api";
 import { haptic, navigate, openTicker, type NavTarget, type TickerTarget } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
+import { recall, remember } from "@/lib/remember";
 import Skeleton from "./Skeleton";
 
 interface Item {
@@ -26,7 +27,8 @@ let cache: { items: Item[]; more: number } | null = null;
 export default function TodayBrief() {
   const [d, setD] = useState(cache);
   useEffect(() => {
-    const load = () => api.get<{ items: Item[]; more: number }>("/api/brief").then((r) => { cache = r; setD(r); }).catch(() => setD((c) => c ?? { items: [], more: 0 }));
+    const load = () => api.get<{ items: Item[]; more: number }>("/api/brief").then((r) => { cache = r; setD(r); remember("brief", r); }).catch(() => setD((c) => c ?? { items: [], more: 0 }));
+    if (!cache) setD(recall<NonNullable<typeof cache>>("brief"));
     load();
     const t = setInterval(load, 300_000);
     return () => clearInterval(t);

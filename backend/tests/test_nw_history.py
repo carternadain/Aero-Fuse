@@ -49,6 +49,16 @@ def test_snapshot_buckets(env):
     assert db.networth_totals(250)["net_worth"] == 16450
 
 
+def test_accounts_totals_match_a_fresh_snapshot(env, monkeypatch):
+    """Home ends every chart range on these totals, so they need the split and must agree with a saved day."""
+    import main
+    monkeypatch.setattr(main, "valued_holdings", lambda: {"holdings": [], "value": 250.0})
+    monkeypatch.setattr(main.cashflow, "safe_sync", lambda: None)
+    totals = main.get_accounts()["totals"]
+    snap = db.take_snapshot(250)
+    assert totals == {k: snap[k] for k in ("assets", "liabilities", "net_worth", "investments", "cash", "property")}
+
+
 def test_copy_missing_snapshot(env):
     with db.conn() as c:
         c.execute("INSERT INTO networth_snapshots (date, assets, liabilities, net_worth) VALUES ('2026-01-01',5,1,4)")

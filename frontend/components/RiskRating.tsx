@@ -78,10 +78,10 @@ export default function RiskRating() {
               </div>
             </div>
           </div>
-          <div className="relative h-2 rounded-full overflow-hidden"
+          <div className="relative h-2 rounded-[2px]"
                style={{ background: "linear-gradient(90deg, var(--color-cyan), var(--color-amber), var(--color-warn), var(--color-down))" }}>
-            <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-bg bg-txt"
-                 style={{ left: `${r.score}%` }} />
+            {/* a needle, not a knob: this is a reading, nothing to drag */}
+            <div className="absolute -inset-y-1 w-[3px] -ml-[1.5px] bg-txt ring-2 ring-panel" style={{ left: `${Math.min(99, Math.max(1, r.score))}%` }} />
           </div>
           <div className="flex justify-between text-note text-dim -mt-2">
             <span>Steady</span><span>Very risky</span>
