@@ -502,12 +502,9 @@ def _pos(x) -> float | None:
     return v if math.isfinite(v) and v > 0 else None
 
 
-def _option_chain_quote(yf, occ: str) -> float | None:
-    """Per-share premium for an OCC contract from its underlying's option chain.
-
-    The middle of bid and ask when both are quoted (the honest mark for a contract that rarely
-    trades), otherwise the last trade.
-    """
+def _option_chain_quote(yf, occ: str) -> dict | None:
+    """What an OCC contract's row in its underlying's option chain says, per share:
+    {"bid", "ask", "last"}, each None when it isn't quoted. None when the chain can't be read."""
     m = _OCC.fullmatch(occ)
     if not m:
         return None
@@ -519,11 +516,37 @@ def _option_chain_quote(yf, occ: str) -> float | None:
         if row.empty:
             return None
         r = row.iloc[0]
-        bid, ask, last = _pos(r.get("bid")), _pos(r.get("ask")), _pos(r.get("lastPrice"))
-        return (bid + ask) / 2 if bid and ask else last
+        return {"bid": _pos(r.get("bid")), "ask": _pos(r.get("ask")), "last": _pos(r.get("lastPrice"))}
     except Exception as e:
         print(f"[market_data] option chain {occ} error: {e}")
         return None
+
+
+def _option_quote(yf, occ: str) -> tuple[float | None, float | None]:
+    """(price, previous close) per share for an option contract, marked the way brokers do.
+
+    The middle of bid and ask comes first: a long-dated contract can go days without a trade, so
+    its last trade may be far from what it is worth. Offers disappear while the market is closed;
+    then the last middle we saw stands, and only without one do we use the last trade.
+    The previous close is a trade too, so it is only compared when the last trade is inside today's
+    offers. Otherwise the "change today" would mostly be the old trade catching up.
+    """
+    trade = prev = None
+    try:
+        fi = yf.Ticker(occ).fast_info
+        trade, prev = _pos(fi["last_price"]), _pos(fi["previous_close"])
+    except Exception as e:
+        print(f"[market_data] live_quote option {occ} error: {e}")
+    q = _option_chain_quote(yf, occ) or {"bid": None, "ask": None, "last": None}
+    bid, ask = q["bid"], q["ask"]
+    if bid and ask and ask >= bid:
+        mid = (bid + ask) / 2
+        _set(f"option-mid:{occ}", mid)
+        return mid, prev if trade is not None and bid <= trade <= ask else None
+    mid = _get(f"option-mid:{occ}", 5 * 86400)  # long enough for a holiday weekend
+    if mid is not None:
+        return mid, None
+    return (trade, prev) if trade is not None else (q["last"], None)
 
 
 def live_quote(symbol: str, kind: str) -> dict:
@@ -558,13 +581,7 @@ def live_quote(symbol: str, kind: str) -> dict:
         # OCC symbol (e.g. AMZN271217C00260000) — per-share premium; caller applies the x100.
         yf = _yf()
         if yf is not None:
-            try:
-                fi = yf.Ticker(sym).fast_info
-                price, prev = _pos(fi["last_price"]), _pos(fi["previous_close"])
-            except Exception as e:
-                print(f"[market_data] live_quote option {sym} error: {e}")
-            if price is None:  # a contract that hasn't traded lately has no price history: read the chain
-                price, prev = _option_chain_quote(yf, sym), None
+            price, prev = _option_quote(yf, sym)
         if price is None:  # keep the last mark we saw instead of dropping the position from the totals
             last = _get(f"{key}:last", 7 * 86400)
             if last is not None:
