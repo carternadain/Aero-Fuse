@@ -16,8 +16,8 @@ ROUTINE = {"rent", "subscriptions", "savings", "transfer", "debt", "utilities"} 
 MIN_DAYS = 14
 
 
-def _worth(year: str) -> dict | None:
-    rows = [s for s in db.list_snapshots() if s["date"].startswith(year)]
+def _worth(year: str, snaps: list[dict]) -> dict | None:
+    rows = [s for s in snaps if s["date"].startswith(year)]
     if len(rows) < MIN_DAYS:
         return None
     first, last, high = rows[0], rows[-1], max(rows, key=lambda r: r["net_worth"])
@@ -100,13 +100,15 @@ def month_worth(snaps: list[dict], line: list[tuple[float, float]], t0: float, t
             "since": datetime.fromtimestamp(days[0][0], timezone.utc).strftime("%Y-%m-%d") if late else None}
 
 
-def build(year: int, series: dict[str, list[tuple[float, float]]], line: list[tuple[float, float]], now: datetime | None = None) -> dict:
-    """`series`: daily prices by symbol for what's owned. `line`: the daily value of today's holdings."""
+def build(year: int, series: dict[str, list[tuple[float, float]]], line: list[tuple[float, float]],
+          now: datetime | None = None, snaps: list[dict] | None = None) -> dict:
+    """`series`: daily prices by symbol for what's owned. `line`: the daily value of today's holdings.
+    `snaps`: the recorded days, when the caller has a fresher today than the saved one."""
     now = now or datetime.now(timezone.utc)
     t0 = datetime(year, 1, 1, tzinfo=timezone.utc).timestamp()
     t1 = min(datetime(year + 1, 1, 1, tzinfo=timezone.utc).timestamp(), now.timestamp())
     y = str(year)
-    out = {"year": year, "complete": now.year > year, "worth": _worth(y), "days": _days(line, t0, t1),
+    out = {"year": year, "complete": now.year > year, "worth": _worth(y, db.list_snapshots() if snaps is None else snaps), "days": _days(line, t0, t1),
            "prices": _prices(series, t0, t1), "spending": _spending(y), "auto": _auto(y)}
     out["facts"] = sum(bool(out[k]) for k in ("worth", "days", "prices", "spending", "auto"))
     return out

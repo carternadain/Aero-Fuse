@@ -2561,6 +2561,16 @@ def get_search_index():
     return {"tickers": list(tickers.values()), "accounts": labels + [a["name"] for a in db.list_accounts()]}
 
 
+def _recorded_days() -> list[dict]:
+    """The recorded days, with today as it is right now. The saved one can be an hour old, and these pages
+    should end on the same net worth Home shows."""
+    vh, snaps = valued_holdings(), db.list_snapshots()
+    if not snaps or (vh["holdings"] and not vh["value"]):  # no prices at all would look like losing everything
+        return snaps
+    today = db.utcnow()[:10]
+    return [s for s in snaps if s["date"] < today] + [{"date": today, **db.networth_breakdown(vh["value"])}]
+
+
 # ── Monthly report ────────────────────────────────────────
 
 @app.get("/api/recap/month")
@@ -2581,7 +2591,7 @@ def get_month_recap(month: str | None = None):
         raise HTTPException(400, "That month hasn't started yet")
 
     pts = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]]
-    worth = yearly.month_worth(db.list_snapshots(), pts, t0, t1)
+    worth = yearly.month_worth(_recorded_days(), pts, t0, t1)
     nw_start, nw_end = worth["start"], worth["end"]
 
     days = [(tt, p) for tt, p in pts if t0 <= tt <= t1]
@@ -2637,7 +2647,7 @@ def get_year_recap(year: int | None = None):
     with ThreadPoolExecutor(max_workers=8) as pool:
         got = list(pool.map(lambda p: p[0].run(charts.series, p[1][1], p[1][0], "1Y"), zip(ctxs, live.items())))
     line = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]] if live else []
-    return yearly.build(year, dict(zip(live, got)), line, now)
+    return yearly.build(year, dict(zip(live, got)), line, now, _recorded_days())
 
 
 @app.get("/")
