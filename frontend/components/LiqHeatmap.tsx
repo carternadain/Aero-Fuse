@@ -2,7 +2,6 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame } from "lucide-react";
 import { api, fmtPct } from "@/lib/api";
 import Skeleton from "./Skeleton";
 import { RefreshButton, Seg } from "./ui";
@@ -218,7 +217,7 @@ export default function LiqHeatmap() {
     <section className="panel">
       <div className="panel-head flex-wrap gap-2">
         <span className="panel-title">
-          <Flame size={14} /> BTC liquidation heatmap
+          BTC liquidation heatmap
           <span className="panel-sub text-note text-dim font-normal ml-1 inline-flex items-center gap-1">Where borrowed bets get wiped out
           <InfoTip topic="the liquidation heatmap" title="How this is estimated">
             <p>{d ? `Estimated from ${d.source} open interest, candles and taker buy/sell volume` : "Estimated from open interest, candles and taker buy/sell volume"}: new positions are spread over the model&apos;s leverage levels and removed once price trades through their liquidation price. Like every public heatmap it&apos;s a model of one exchange, not actual orders.</p>

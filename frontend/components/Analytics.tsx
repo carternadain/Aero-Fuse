@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart3 } from "lucide-react";
 import type { Analytics as AnalyticsT, AnalyticsBucket } from "@/lib/types";
 import Metric, { StatRow } from "./StatTile";
 import { api, fmtR, sentence } from "@/lib/api";
@@ -47,7 +46,7 @@ export default function Analytics() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <BarChart3 size={14} /> Performance
+          Performance
           <span className="panel-sub text-note text-dim font-normal ml-1">In R, the amount you risk per trade{a ? ` · ${a.sample} trades` : ""}</span>
         </span>
         <RefreshButton what="performance" busy={loading} onClick={load} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarRange, Flame, PiggyBank, Share, TrendingDown, TrendingUp } from "lucide-react";
+import { Flame, PiggyBank, Share, TrendingDown, TrendingUp } from "lucide-react";
 import { api, fmtPct } from "@/lib/api";
 import { haptic, toast } from "@/lib/bus";
 import { shareWeekCard } from "@/lib/shareCard";
@@ -53,7 +53,7 @@ export default function WeekRecap() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarRange size={14} />Your week</span>
+        <span className="panel-title">Your week</span>
         {r && (
           <span className="flex items-center gap-1">
             <span className="text-caption text-faint">{r.up_count} up · {r.down_count} down</span>

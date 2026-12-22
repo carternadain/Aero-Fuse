@@ -2,7 +2,6 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useState } from "react";
-import { Zap } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { Empty } from "./ui";
@@ -101,7 +100,7 @@ export default function StressTest() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Zap size={14} />Crash test</span>
+        <span className="panel-title">Crash test</span>
         <span className="flex items-center gap-2 text-note text-dim">Replay a crash on what you own today
           <InfoTip topic="the stress test" title="How the stress test works">
             <p>Approximate peak-to-bottom drops from each event, applied to your current mix. Real losses depend on exactly what you hold and when you sell. Selling at the bottom is how paper losses become real ones.</p>

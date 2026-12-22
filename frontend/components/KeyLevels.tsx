@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Layers, Plus, TriangleAlert } from "lucide-react";
+import { Plus, TriangleAlert } from "lucide-react";
 import type { Level } from "@/lib/types";
 import { api, fmtPrice, sentence } from "@/lib/api";
 import SwipeRow, { deferDelete } from "./SwipeRow";
@@ -48,7 +48,7 @@ export default function KeyLevels({
   return (
     <section className="panel flex flex-col sm:max-h-[480px]">
       <div className="panel-head">
-        <span className="panel-title"><Layers size={14} />Key levels</span>
+        <span className="panel-title">Key levels</span>
         <button className="btn btn-primary btn-icon" onClick={() => setAdding(true)} aria-label="Add a level"><Plus size={16} /></button>
       </div>
 

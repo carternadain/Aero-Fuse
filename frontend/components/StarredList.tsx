@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Star, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { fmtPrice, fmtPct } from "@/lib/api";
 import { openSearch, openTicker } from "@/lib/bus";
 import { toggleStar, useStars } from "@/lib/stars";
@@ -18,7 +18,7 @@ export default function StarredList({ compact = false }: { compact?: boolean }) 
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Star size={14} />Starred</span>
+        <span className="panel-title">Starred</span>
         <div className="flex items-center gap-2">
           {items.length > 0 && !compact && (
             <button className="btn" onClick={() => setEdit(!edit)} aria-label={edit ? "Done editing" : "Edit starred"} aria-pressed={edit}>{edit ? "Done" : "Edit"}</button>

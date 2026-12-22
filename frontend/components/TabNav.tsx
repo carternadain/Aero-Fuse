@@ -1,9 +1,10 @@
 "use client";
 
+import { Fragment } from "react";
 import {
-  Bitcoin, Bot, BriefcaseBusiness, House, Lightbulb, LineChart, Newspaper, Search, Wallet, type LucideIcon,
+  Bitcoin, Bot, BriefcaseBusiness, House, Lightbulb, LineChart, Newspaper, Plus, Search, Wallet, type LucideIcon,
 } from "lucide-react";
-import { haptic } from "@/lib/bus";
+import { haptic, openQuick } from "@/lib/bus";
 import { usePrefs } from "@/lib/prefs";
 import Glide from "./Glide";
 
@@ -80,12 +81,17 @@ export default function TabNav({
       {/* Phone: thumb-reachable bottom bar, clear of the home indicator */}
       <nav className="bottom-nav sm:hidden fixed inset-x-2 z-40 bottom-[max(8px,env(safe-area-inset-bottom))]
                       rounded-2xl border border-edge2/70 bg-panel/80 backdrop-blur-xl shadow-[0_8px_30px_var(--color-shade-float)]">
-        <div className="grid px-1 py-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-          {tabs.map(({ key, short, icon: Icon }) => {
+        <div className="grid px-1 py-1.5" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+          {tabs.map(({ key, short, icon: Icon }, i) => {
             const on = active === key;
             return (
+              <Fragment key={key}>
+              {i === 2 && (
+                <button onClick={() => openQuick()} aria-label="Add something" className="flex items-center justify-center">
+                  <span className="size-11 rounded-full bg-txt text-bg flex items-center justify-center"><Plus size={22} strokeWidth={2.4} aria-hidden /></span>
+                </button>
+              )}
               <button
-                key={key}
                 onClick={() => pick(key)}
                 aria-current={on ? "page" : undefined}
                 className={`flex flex-col items-center gap-1 py-1 text-caption font-semibold transition-colors ${
@@ -97,9 +103,10 @@ export default function TabNav({
                 </span>
                 {short}
               </button>
+              </Fragment>
             );
           })}
-          <Glide className="nav-glow rounded-full bg-up/15" />
+          <Glide className="rounded-full bg-up/15" />
         </div>
       </nav>
     </>

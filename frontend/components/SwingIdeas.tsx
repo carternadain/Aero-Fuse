@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Lightbulb } from "lucide-react";
 import type { SwingIdea } from "@/lib/types";
 import { fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
@@ -78,7 +77,7 @@ export default function SwingIdeas({ skipTop = 0 }: { skipTop?: number }) {
   return (
     <section className="panel overflow-hidden">
       <div className="panel-head">
-        <span className="panel-title"><Lightbulb size={14} />{all ? "All ideas" : "More to look at"}</span>
+        <span className="panel-title">{all ? "All ideas" : "More to look at"}</span>
         {!all && <span className="text-note text-dim">1-month move and score</span>}
         {all && (
           <div className="flex items-center gap-2">

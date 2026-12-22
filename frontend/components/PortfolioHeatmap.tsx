@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtPct } from "@/lib/api";
-import { LayoutGrid } from "lucide-react";
 import { useLive } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import AssetDetail, { type LiveHolding } from "./AssetDetail";
@@ -59,17 +58,16 @@ export default function PortfolioHeatmap() {
   const holdings = live.loaded ? live.holdings : null;
   const [detail, setDetail] = useState<LiveHolding | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [W, setW] = useState(0);
+  const [[W, H], setSize] = useState([0, 0]);
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    const ro = new ResizeObserver(([e]) => setSize([e.contentRect.width, e.contentRect.height]));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
-  const H = W < 500 ? 300 : 340;
   const rects = useMemo(() => {
     if (!holdings) return [];
     // one tile per symbol, combining accounts (VOO in the Roth + Investing = one tile)
@@ -88,12 +86,12 @@ export default function PortfolioHeatmap() {
   const total = rects.reduce((t, r) => t + r.value, 0);
 
   return (
-    <section className="panel">
+    <section className="panel h-full flex flex-col">
       <div className="panel-head">
-        <span className="panel-title"><LayoutGrid size={14} />Today&apos;s map</span>
+        <span className="panel-title">Today&apos;s map</span>
         <span className="text-note text-dim">Bigger means you hold more</span>
       </div>
-      <div ref={box} className="relative m-2" style={{ height: H }}>
+      <div ref={box} className="relative m-2 flex-1 min-h-[300px] sm:min-h-[340px]">
         {!holdings ? (
           <Skeleton className="absolute inset-0" />
         ) : W > 0 && rects.length === 0 ? (

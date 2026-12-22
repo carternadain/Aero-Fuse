@@ -6,7 +6,6 @@ import { api, fmtPrice, sentence, ago } from "@/lib/api";
 import ScoreMeter from "./ScoreMeter";
 import TickerEditor from "./TickerEditor";
 import { Empty, RefreshButton } from "./ui";
-import { Radar } from "lucide-react";
 import { SkeletonRows } from "./Skeleton";
 
 export default function OptionsWatch() {
@@ -40,7 +39,7 @@ export default function OptionsWatch() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Radar size={14} />Options watch</span>
+        <span className="panel-title">Options watch</span>
         <RefreshButton what="options watch" busy={loading} onClick={loadData} />
       </div>
 

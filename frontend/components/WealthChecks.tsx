@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarX2, Gift, Landmark, LifeBuoy } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
@@ -22,10 +21,10 @@ interface Contribution {
 }
 interface Holding { kind: string; symbol: string; display: string; value: number | null; label: string }
 
-function Card({ icon, title, action, children }: { icon: React.ReactNode; title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="panel">
-      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3>{action}</div>
+      <div className="panel-head"><h3 className="panel-title">{title}</h3>{action}</div>
       <div className="p-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -103,7 +102,7 @@ export default function WealthChecks() {
 
   return (
     <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
-      <Card icon={<Gift size={14} />} title="Employer match">
+      <Card title="Employer match">
         {k401s.length === 0 ? (
           <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>Add your 401(k) to the Savings plan to see if you get the full employer match.</Empty>
         ) : (
@@ -145,7 +144,7 @@ export default function WealthChecks() {
         )}
       </Card>
 
-      <Card icon={<Landmark size={14} />} title={`${LIMIT_YEAR} contribution limits`}>
+      <Card title={`${LIMIT_YEAR} contribution limits`}>
         {[
           { name: "401(k)", pace: k401Pace, limit: k401Limit, note: "The match doesn't count toward this." },
           { name: "IRA", pace: iraPace, limit: iraLimit, note: "Roth contributions phase out from $153k to $168k of income if you file single." },
@@ -169,7 +168,7 @@ export default function WealthChecks() {
         <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
-      <Card icon={<LifeBuoy size={14} />} title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
+      <Card title="Emergency fund" action={spend ? <button className="btn" onClick={() => setEditSpend(true)}>Edit</button> : undefined}>
         {months != null ? (
           <>
             <div className="flex items-baseline gap-2">
@@ -194,7 +193,7 @@ export default function WealthChecks() {
         )}
       </Card>
 
-      <Card icon={<CalendarX2 size={14} />} title="Option expirations">
+      <Card title="Option expirations">
         {options.length === 0 ? (
           <Empty action={{ label: "Add an option", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Options you hold show up here with the days they have left.</Empty>
         ) : (

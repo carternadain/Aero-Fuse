@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock } from "lucide-react";
 import type { EarningsRow } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
@@ -51,7 +50,7 @@ export default function EarningsCalendar() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <CalendarClock size={14} /> Earnings
+          Earnings
           <span className="panel-sub text-note text-dim font-normal ml-1">Next report, and what analysts expect</span>
         </span>
         <RefreshButton what="earnings" busy={loading} onClick={load} />

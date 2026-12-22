@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays } from "lucide-react";
 import type { EconEvent } from "@/lib/types";
 import { api } from "@/lib/api";
 import { DateTile } from "./EarningsCalendar";
@@ -29,7 +28,7 @@ export default function EconCalendar() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <CalendarDays size={14} /> Economic dates
+          Economic dates
           <span className="panel-sub text-note text-dim font-normal ml-1">Reports that move the market</span>
         </span>
       </div>
@@ -51,7 +50,7 @@ export default function EconCalendar() {
         ))}
       </div>
       <p className="px-3 py-2 text-note text-dim border-t border-edge">
-        Prices can jump on these days, so be careful opening a new trade right before one. CPI dates are estimates.
+        Prices can jump on these days, so be careful opening a new trade right before one.
       </p>
     </section>
   );

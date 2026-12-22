@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { Flame } from "lucide-react";
 import { api } from "@/lib/api";
 import { setAge, useAge } from "@/lib/profile";
 import { fmtUsd } from "./NetWorth";
@@ -118,7 +117,7 @@ export default function FireCalc() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title"><Flame size={14} />When could you stop working?</span>
+        <span className="panel-title">When could you stop working?</span>
         <span className="text-note text-dim">
           {loadedNW ? "Uses your live net worth" : "After inflation"}
         </span>

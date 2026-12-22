@@ -379,8 +379,10 @@ export default function BudgetTracker() {
   const batchSizes = new Map<string, number>();
   for (const t of txs) if (t.import_batch) batchSizes.set(t.import_batch, (batchSizes.get(t.import_batch) ?? 0) + 1);
   const anyMoved = txs.some(isMoved);
-  const pieData = (sum?.categories ?? []).filter((c) => c.spent > 0)
-    .map((c) => ({ name: catLabel(c.category), value: c.spent }));
+  // Biggest first. The color is set before sorting, so a category keeps it as the order changes.
+  const spentCats = (sum?.categories ?? []).map((c, i) => ({ ...c, color: PIE_COLORS[i % PIE_COLORS.length] }))
+    .filter((c) => c.spent > 0).sort((a, b) => b.spent - a.spent);
+  const pieData = spentCats.map((c) => ({ name: catLabel(c.category), value: c.spent, color: c.color }));
   const pieTotal = pieData.reduce((t, d) => t + d.value, 0);
   const slice = pieData.find((d) => d.name === sliceKey) ?? null;
   const income = sum?.income ?? 0;
@@ -419,7 +421,7 @@ export default function BudgetTracker() {
       {pieData.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
           <div className="w-[190px] h-[190px] mx-auto">
-            <Ring items={pieData.map((d, i) => ({ key: d.name, v: d.value, color: PIE_COLORS[i % PIE_COLORS.length] }))}
+            <Ring items={pieData.map((d) => ({ key: d.name, v: d.value, color: d.color }))}
                   active={slice?.name ?? null} onHover={setSliceKey} onPick={(k) => setSliceKey(sliceKey === k ? null : k)}>
               <span className="text-note text-dim max-w-full truncate">{slice ? slice.name : "Spent"}</span>
               <span className="font-display text-[22px] leading-tight text-txt tabular-nums">{fmtUsd(slice ? slice.value : pieTotal)}</span>
@@ -429,12 +431,12 @@ export default function BudgetTracker() {
 
           {/* Spent per category, colored like the ring */}
           <ul className="space-y-1 min-w-0 self-center">
-            {(sum?.categories ?? []).filter((c) => c.spent > 0).map((c, i) => {
+            {spentCats.map((c) => {
               const over = c.limit !== null && c.spent > c.limit;
               return (
                 <li key={c.category} className="flex items-center gap-2 text-body min-w-0 min-h-7">
                   <span className="h-2 w-2 rounded-full shrink-0" aria-hidden
-                        style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                        style={{ background: c.color }} />
                   <span className="min-w-0 flex-1 truncate text-txt">{catLabel(c.category)}</span>
                   {over && <span className="shrink-0 text-caption text-down font-bold">Over</span>}
                   <span className={`shrink-0 tabular-nums ${over ? "text-down font-bold" : "text-dim"}`}>{fmtUsd(c.spent)}</span>

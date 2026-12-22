@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Flag, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
@@ -151,8 +151,8 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
     <section className="panel">
       <div className="panel-head">
         {/* Home has no section heading above this card, so it keeps its title there */}
-        {compact ? <span className="panel-title"><Flag size={14} />Goals</span>
-          : <span className="panel-title"><Flag size={14} />Your goals</span>}
+        {compact ? <span className="panel-title">Goals</span>
+          : <span className="panel-title">Your goals</span>}
         {compact ? (
           <button className="btn" onClick={() => navigate({ tab: "wealth", anchor: "sec-goals" })}>Manage</button>
         ) : (

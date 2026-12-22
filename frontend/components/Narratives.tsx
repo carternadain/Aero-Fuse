@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Flame } from "lucide-react";
 import type { Narrative } from "@/lib/types";
 import { api, fmtPct } from "@/lib/api";
 import { SkeletonRows } from "./Skeleton";
@@ -33,7 +32,7 @@ export default function Narratives() {
     <section className="panel flex flex-col">
       <div className="panel-head">
         <span className="panel-title">
-          <Flame size={14} /> Themes
+          Themes
           <span className="panel-sub text-note text-dim font-normal ml-1">How each group moved today</span>
         </span>
         <RefreshButton what="themes" busy={loading} onClick={load} />

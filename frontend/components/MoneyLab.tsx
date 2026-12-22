@@ -2,7 +2,7 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useMemo, useState } from "react";
-import { FlaskConical, Hourglass, Rocket, Sprout, Trophy } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { isHidden } from "@/lib/privacy";
@@ -52,10 +52,10 @@ function fmtWhen(months: number | null, age: number): string {
   return `${when} · age ${Math.round(age + yrs)}`;
 }
 
-function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="panel">
-      <div className="panel-head"><h3 className="panel-title">{icon}{title}</h3></div>
+      <div className="panel-head"><h3 className="panel-title">{title}</h3></div>
       <div className="p-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -129,7 +129,7 @@ export default function MoneyLab() {
   return (
     <div className="lg:columns-2 gap-3 [&>*]:break-inside-avoid [&>*]:mb-3">
       {/* 1 — Dollar time machine */}
-      <Card icon={<Hourglass size={14} />} title="Dollar time machine">
+      <Card title="Dollar time machine">
         <div className="flex items-baseline gap-2 flex-wrap">
           <span className="text-note text-dim">If you invest</span>
           <span className="relative">
@@ -165,7 +165,7 @@ export default function MoneyLab() {
       </Card>
 
       {/* 2 — The +$X effect */}
-      <Card icon={<Rocket size={14} />} title={`What an extra ${fmtUsd(extra)}/month does`}>
+      <Card title={`What an extra ${fmtUsd(extra)}/month does`}>
         <input type="range" aria-label="Extra invested per month, in dollars" min={25} max={1500} step={25} value={extra}
                onChange={(e) => setExtra(parseFloat(e.target.value))} className="w-full h-1 accent-up cursor-pointer" />
         <div className="space-y-2">
@@ -196,7 +196,7 @@ export default function MoneyLab() {
       </Card>
 
       {/* 3 — Milestones */}
-      <Card icon={<Trophy size={14} />} title="Next milestones at your current pace">
+      <Card title="Next milestones at your current pace">
         {nextMilestones.length > 0 && (
           <div>
             <div className="flex justify-between text-note text-dim mb-1">
@@ -222,7 +222,7 @@ export default function MoneyLab() {
       </Card>
 
       {/* 4 — Crossover */}
-      <Card icon={<Sprout size={14} />} title="When your money out-earns you">
+      <Card title="When your money out-earns you">
         {monthly === 0 ? (
           <Empty action={{ label: "Open the Savings plan", onClick: () => navigate({ tab: "wealth", anchor: "sec-plan" }) }}>
             Your investments earn about {fmtUsd(growthNow)} a month. Add what you put in to see when they out-earn you.

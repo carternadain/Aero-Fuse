@@ -36,6 +36,7 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 load_dotenv()  # also pick up a local backend/.env if present
 
 import auth
+import ahead
 import autoinvest
 import backup
 import budget
@@ -423,7 +424,7 @@ WARM_TIERS = [
                              lambda: get_portfolio_chart("5Y"), lambda: get_income(),
                              lambda: get_holdings_news(), lambda: get_exit_desk()]),
     # brief: TTL 180s -> 0.5×180 + 60 ≈ 150s
-    ("brief", 60, 0.5, [lambda: get_brief()]),
+    ("brief", 60, 0.5, [lambda: get_brief(), lambda: get_ahead()]),
     # live: LIVE TTL 90s -> 0.4×90 + 40 + ~3s ≈ 79s
     ("live", 40, 0.4, [lambda: get_portfolio_chart("LIVE")]),
     # liquidation heatmap: 24h TTL 120s -> 0.5×120 + 60 ≈ 120s; 3d/1w have longer TTLs
@@ -2458,6 +2459,18 @@ def put_exit_rule(body: ExitRuleIn):
 @app.get("/api/brief")
 def get_brief():
     return brief.build(valued_holdings()["holdings"], get_goals()["goals"])
+
+
+@app.get("/api/ahead")
+def get_ahead(today: str | None = None, days: int = ahead.DAYS, money: bool = False):
+    """The next two weeks in one list (`money` leaves the market out). `today` is the reader's own date, which can differ from the server's."""
+    from datetime import date
+    here = date.today()
+    try:
+        asked = date.fromisoformat(today) if today else here
+    except ValueError:
+        raise HTTPException(400, "today must be YYYY-MM-DD")
+    return ahead.build(None if money else valued_holdings()["holdings"], asked if abs((asked - here).days) <= 1 else here, days)
 
 
 @app.get("/api/income")

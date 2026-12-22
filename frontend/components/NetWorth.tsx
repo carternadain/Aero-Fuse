@@ -198,7 +198,7 @@ export default function NetWorth() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title"><Landmark size={14} />Accounts</span>
+        <span className="panel-title">Accounts</span>
         <div className="flex items-center gap-2">
           {hold.holdings.length > 0 && <button className="btn" onClick={() => openHoldings()}><Pencil size={14} aria-hidden />Update holdings</button>}
           <button className="btn btn-primary btn-icon" onClick={() => { setErr(null); setAdding(true); }} aria-label="Add a holding or account"><Plus size={16} /></button>

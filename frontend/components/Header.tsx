@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Search, Settings as Gear } from "lucide-react";
+import { Plus, Search, Settings as Gear } from "lucide-react";
 import { api, fmtPrice } from "@/lib/api";
 import AeroMark from "./AeroMark";
 import AlertsCenter from "./AlertsCenter";
-import { openSearch, openSettings } from "@/lib/bus";
+import { openQuick, openSearch, openSettings } from "@/lib/bus";
 
 /**
  * Phone: logo, search, settings (the bell only appears when an alert has fired).
@@ -91,6 +91,7 @@ export default function Header() {
             <Search size={19} />
           </button>
         </span>
+        <button onClick={() => openQuick()} className="btn !hidden sm:!inline-flex"><Plus size={15} aria-hidden />Add</button>
         <AlertsCenter />
         <button className="icon-btn !text-dim hover:!text-txt" aria-label="Settings" title="Settings" onClick={() => openSettings()}>
           <Gear size={19} className="sm:size-[17px]" />

@@ -62,9 +62,8 @@ export default function AccountCards() {
           const up = (chg ?? 0) >= 0;
           return (
             <button key={`${c.manual ? "a" : "h"}:${c.name}`} onClick={() => jump(c)}
-                    className="snap-start shrink-0 w-[78%] sm:w-[260px] rounded-2xl border border-edge p-4 text-left relative overflow-hidden
-                               bg-gradient-to-br from-panel2 to-panel hover:border-edge2">
-              <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full opacity-15" style={{ background: SECTION_COLOR[c.section] }} />
+                    className="snap-start shrink-0 w-[78%] sm:w-[260px] rounded-[14px] border border-edge p-4 text-left 
+                               bg-panel hover:border-edge2">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full" style={{ background: SECTION_COLOR[c.section] }} />
                 <span className="text-note font-semibold text-dim">{SECTION_LABEL[c.section]}</span>

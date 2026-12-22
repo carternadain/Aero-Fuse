@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X, ListOrdered } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Droplets, Plus, Trash2, X } from "lucide-react";
 import type { Trade } from "@/lib/types";
 import { ago, api, fmtPnl, fmtPrice, sentence } from "@/lib/api";
 import { askConfirm } from "./DialogHost";
@@ -227,7 +227,7 @@ export default function TradeTracker({ trades, onChanged }: { trades: Trade[]; o
   return (
     <section className="panel flex flex-col sm:max-h-[640px]">
       <div className="panel-head">
-        <span className="panel-title"><ListOrdered size={14} />Trades</span>
+        <span className="panel-title">Trades</span>
         <div className="flex items-center gap-2 max-sm:w-full">
           <Select aria-label="Filter by status" className="field !w-auto max-sm:flex-1 min-w-0 min-h-9" value={filter.status} onChange={(v) => setFilter({ ...filter, status: v })}>
             <option value="">All trades</option><option value="open">Open</option><option value="closed">Closed</option>

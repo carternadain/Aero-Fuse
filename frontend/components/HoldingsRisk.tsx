@@ -2,7 +2,6 @@
 
 import Skeleton from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
-import { Layers } from "lucide-react";
 import type { Zone, ZoneHolding, ZoneHorizon, ZonesResponse } from "@/lib/types";
 import { api, fmtPct } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
@@ -116,7 +115,7 @@ export default function HoldingsRisk() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Layers size={14} /> Your holdings</span>
+        <span className="panel-title">Your holdings</span>
         <Seg compact label="Time horizon" value={horizon} onChange={chooseHorizon} options={HORIZONS.map((h) => [h.key, h.label] as const)} />
       </div>
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Bell, Bot, Download, Layers, LayoutGrid, CornerDownLeft, Eye, FileBarChart, Hash, Search, Settings as Gear, Star, Wallet, X, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic, navigate, on, openAlerts, openHoldings, openReport, openSettings, openTicker, type Kind } from "@/lib/bus";
+import { haptic, navigate, on, openAlerts, openHoldings, openQuick, openReport, openSettings, openTicker, type Kind } from "@/lib/bus";
 import { accountAnchor } from "@/lib/live";
 import { setHidden, usePrivacy } from "@/lib/privacy";
 import { useStars } from "@/lib/stars";
@@ -19,6 +19,7 @@ type Item = {
 // Every place worth jumping to: [label, tab, sub, anchor id, extra keywords]
 const PLACES: [string, string, string | undefined, string | undefined, string][] = [
   ["Net worth chart", "home", undefined, "sec-networth", "balance total live"],
+  ["Next two weeks", "home", undefined, "sec-ahead", "upcoming calendar bills payday paycheck earnings what's coming schedule"],
   ["Today's map (heatmap)", "home", undefined, "sec-heatmap", "treemap movers"],
   ["Allocation", "home", undefined, "sec-allocation", "donut pie mix"],
   ["Your week", "home", undefined, "sec-week", "recap weekly"],
@@ -163,6 +164,9 @@ export default function CommandPalette() {
           setBotTools(!botTools);
           if (botTools && window.location.hash.startsWith("#trading")) navigate({ tab: "home" });
         } },
+      { id: "x:spent", group: "Actions", label: "Log something you spent", icon: Wallet, keywords: "add expense transaction purchase spent bought", run: () => openQuick("spent") },
+      { id: "x:paid", group: "Actions", label: "Log a paycheck", icon: Wallet, keywords: "add income got paid deposit", run: () => openQuick("paid") },
+      { id: "x:afford", group: "Actions", label: "Can I afford it?", icon: Wallet, keywords: "purchase buy price cash enough budget", run: () => openQuick("afford") },
       { id: "x:holdings", group: "Actions", label: "Update holdings", icon: Wallet, keywords: "edit shares quantity bought sold buy sell paste import claude robinhood positions brokerage cost basis", run: () => openHoldings() },
       { id: "x:settings", group: "Actions", label: "Settings", icon: Gear, keywords: "preferences options colors palette theme holiday view simple pro log out sign out logout",
         run: () => openSettings() },
@@ -248,9 +252,7 @@ export default function CommandPalette() {
                 {head && <div className="px-4 pt-3 pb-1 text-note font-semibold text-dim">{head}</div>}
                 <button data-idx={idx} onMouseEnter={() => setSel(idx)} onClick={() => pick(r)}
                         className={`w-full flex items-center gap-3 px-4 py-2.5 text-left ${idx === sel ? "bg-panel2" : ""}`}>
-                  <span className={`rounded-lg p-1.5 shrink-0 ${r.group === "Tickers" ? "bg-up/10 text-up" : "bg-bg/60 text-amber"}`}>
-                    <Icon size={14} />
-                  </span>
+                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-dim" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block text-head font-bold text-txt truncate">{r.label}</span>
                     {r.hint && <span className="block text-note text-dim truncate">{r.hint}</span>}

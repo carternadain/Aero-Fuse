@@ -4,7 +4,7 @@
 // sell and what it pays; Aero sends a notification at each one. Your own steps are one tap away in a sheet.
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import type { ZoneHolding, ZonesResponse } from "@/lib/types";
 import { api, fmtPct, fmtPrice } from "@/lib/api";
 import { haptic, navigate, toast } from "@/lib/bus";
@@ -168,7 +168,7 @@ export default function ExitPlanner() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Target size={14} /> Sell plan</span>
+        <span className="panel-title">Sell plan</span>
         <div className="flex items-center gap-2">
           <InfoTip topic="the sell plan">
             <p>Decide now what price you would sell at, so you don&apos;t have to decide in the moment.</p>

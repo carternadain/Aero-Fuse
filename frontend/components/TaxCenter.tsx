@@ -2,7 +2,7 @@
 
 import InfoTip from "./InfoTip";
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Landmark, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { api, sentence } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtUsd } from "./NetWorth";
@@ -83,7 +83,7 @@ export default function TaxCenter() {
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <div className="min-w-0">
-            <h3 className="panel-title"><Landmark size={14} />So far in {d.year}</h3>
+            <h3 className="panel-title">So far in {d.year}</h3>
             {d.days_left > 0 && <p className="text-note text-dim pl-[31px]">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
           </div>
           <div className="flex items-center gap-1">

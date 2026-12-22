@@ -40,6 +40,10 @@ export const onAccountsChanged = (fn: () => void) => on<null>("app:accounts", fn
 /** Open the sheet for updating every holding at once. */
 export const openHoldings = () => emit("app:holdings", null);
 
+/** The + button: open its menu, or go straight to one thing. */
+export type QuickKind = "spent" | "paid" | "trade" | "move" | "afford";
+export const openQuick = (k?: QuickKind) => emit<QuickKind | null>("app:quick", k ?? null);
+
 /** Light tap on Android (iOS Safari doesn't expose vibration). */
 export function haptic(ms = 8) {
   try { navigator.vibrate?.(ms); } catch { /* unsupported */ }

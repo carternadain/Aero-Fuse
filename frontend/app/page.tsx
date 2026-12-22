@@ -46,6 +46,7 @@ import IdeasPage from "@/components/IdeasPage";
 import Overview from "@/components/Overview";
 import DialogHost from "@/components/DialogHost";
 import HoldingsEditor from "@/components/HoldingsEditor";
+import QuickAdd from "@/components/QuickAdd";
 import Celebrate from "@/components/Celebrate";
 import HolidayFx from "@/components/HolidayFx";
 import PullToRefresh from "@/components/PullToRefresh";
@@ -275,6 +276,7 @@ export default function Dashboard() {
       <TabNav active={tab} onChange={setTab} />
       <DialogHost />
       <HoldingsEditor />
+      <QuickAdd />
       <Celebrate />
       <HolidayFx />
       <PullToRefresh />

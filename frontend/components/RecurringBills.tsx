@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
 import { navigate, onBudgetChanged, toast } from "@/lib/bus";
@@ -136,7 +136,7 @@ export default function RecurringBills() {
   return (
     <section className="panel flex flex-col">
       <div className="panel-head">
-        <span className="panel-title"><CalendarClock size={14} />Bills &amp; subscriptions</span>
+        <span className="panel-title">Bills &amp; subscriptions</span>
       </div>
 
       {failed && !data && (

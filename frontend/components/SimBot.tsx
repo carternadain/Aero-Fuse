@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot } from "lucide-react";
 import type { SimStats, SimTrade } from "@/lib/types";
 import Metric, { StatRow } from "./StatTile";
 import { api, fmtPrice, sentence, ago, fmtPct, fmtR } from "@/lib/api";
@@ -34,7 +33,7 @@ export default function SimBot() {
     <section className="panel">
       <div className="panel-head">
         <span className="panel-title">
-          <Bot size={14} /> Paper bot
+          Paper bot
           <span className="panel-sub text-note text-dim font-normal ml-1">Practice money only</span>
         </span>
         <RefreshButton what="the paper bot" busy={loading} onClick={load} />

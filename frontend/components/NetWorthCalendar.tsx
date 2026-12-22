@@ -4,7 +4,7 @@
 // your best and worst days beside it, and the full detail of whichever day you point at or tap.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { api, fmtPct } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
@@ -119,7 +119,7 @@ export default function NetWorthCalendar() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarDays size={14} />Net worth calendar</span>
+        <span className="panel-title">Net worth calendar</span>
         <span className="text-note text-dim">What each day added or took away</span>
       </div>
 

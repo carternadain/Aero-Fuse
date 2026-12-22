@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClock, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
@@ -245,7 +245,7 @@ export default function SavingsPlan() {
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><CalendarClock size={14} />Savings plan</span>
+        <span className="panel-title">Savings plan</span>
         <button className="btn btn-primary btn-icon" onClick={openNew} aria-label="Add a contribution">
           <Plus size={16} />
         </button>

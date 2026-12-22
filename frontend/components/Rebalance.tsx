@@ -3,7 +3,6 @@
 // Rebalance helper: set a target mix across your four groups and see the dollars that get you back to it.
 
 import { useEffect, useMemo, useState } from "react";
-import { Scale } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, toast } from "@/lib/bus";
 import { sectionForAccount, sectionForLabel, useLive } from "@/lib/live";
@@ -65,7 +64,7 @@ export default function Rebalance() {
   return (
     <section className="panel" aria-labelledby="rebalance-h">
       <div className="panel-head">
-        <span id="rebalance-h" className="panel-title"><Scale size={14} aria-hidden />Rebalance</span>
+        <span id="rebalance-h" className="panel-title">Rebalance</span>
         {targets && <button type="button" className="btn" onClick={startEdit}>Change targets</button>}
       </div>
 

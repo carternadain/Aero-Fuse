@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Pencil, Bitcoin, Briefcase, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Pencil } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
@@ -13,12 +13,12 @@ import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Accoun
 import { recall, remember } from "@/lib/remember";
 import { Disclosure } from "./ui";
 
-const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: number }> = {
-  investing: { title: "Investing", icon: Briefcase, order: 0 },
-  retirement: { title: "Retirement", icon: PiggyBank, order: 1 },
-  crypto: { title: "Crypto", icon: Bitcoin, order: 2 },
-  cash: { title: "Cash", icon: Wallet, order: 3 },
-  debt: { title: "Owed", icon: Landmark, order: 4 },
+const SECTION_META: Record<Section, { title: string; order: number }> = {
+  investing: { title: "Investing", order: 0 },
+  retirement: { title: "Retirement", order: 1 },
+  crypto: { title: "Crypto", order: 2 },
+  cash: { title: "Cash", order: 3 },
+  debt: { title: "Owed", order: 4 },
 };
 
 
@@ -150,14 +150,12 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
       </div>
 
       {sections.map((s) => {
-        const Icon = SECTION_META[s].icon;
         const sc = cards.filter((c) => c.section === s);
         const sTotal = sc.reduce((t, c) => t + c.total, 0);
         const sBlind = sc.some((c) => c.unpriced > 0); // a total that leaves holdings out isn't the total
         return (
           <div key={s}>
             <div className="flex items-baseline gap-2 mb-2 px-1">
-              <Icon size={15} className="text-amber self-center" />
               <h3 className="text-head font-extrabold text-txt">{SECTION_META[s].title}</h3>
               <span className="ml-auto text-body font-bold tabular-nums text-dim">{sBlind && sTotal === 0 ? "—" : fmtCents(sTotal)}{sBlind && sTotal !== 0 ? "+" : ""}</span>
             </div>

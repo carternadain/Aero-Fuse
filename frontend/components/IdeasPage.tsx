@@ -3,7 +3,6 @@
 // Invest › Ideas, top to bottom: the three best ideas as cards, the next ones beside what you starred
 // and how sectors are moving, then the research tools.
 
-import { LayoutGrid } from "lucide-react";
 import { fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { sectorMoves, useDiscover, useTopIdeas } from "@/lib/discover";
@@ -68,7 +67,7 @@ function SectorBars() {
   return (
     <section className="panel overflow-hidden">
       <div className="panel-head">
-        <span className="panel-title"><LayoutGrid size={14} />Sectors today</span>
+        <span className="panel-title">Sectors today</span>
         {rows.length > 6 && <span className="text-note text-dim">Strongest and weakest</span>}
       </div>
       {!stocks ? <div className="p-3 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6" />)}</div>

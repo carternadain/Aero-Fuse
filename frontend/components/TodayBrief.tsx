@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CalendarClock, ChevronRight, Clock, Flag, Flame, Gauge, Snowflake, Sparkles, Star, Target, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, ChevronRight, Clock, Flag, Flame, Gauge, Snowflake, Star, Target, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, navigate, openTicker, type NavTarget, type TickerTarget } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
@@ -17,9 +17,8 @@ const ICON: Record<string, LucideIcon> = {
   target: Target, flame: Flame, snow: Snowflake, clock: Clock, bell: Bell, calendar: CalendarClock,
   gauge: Gauge, flag: Flag, star: Star,
 };
-const TONE: Record<Item["tone"], string> = {
-  up: "text-up bg-up/10", down: "text-down bg-down/10", amber: "text-amber bg-amber/10", cyan: "text-cyan bg-cyan/10", flat: "text-dim bg-panel2",
-};
+// Only the ones that need you are colored; the rest are there to read.
+const TONE: Record<Item["tone"], string> = { up: "text-dim", down: "text-down", amber: "text-amber", cyan: "text-dim", flat: "text-dim" };
 
 let cache: { items: Item[]; more: number } | null = null;
 
@@ -34,26 +33,27 @@ export default function TodayBrief() {
     return () => clearInterval(t);
   }, []);
 
+  const items = d?.items.filter((i) => i.icon !== "move") ?? []; // the line at the top of Home already says it
   const mask = (t: string) => (isHidden() ? t.replace(/[−+-]?\$[\d,]+(\.\d+)?/g, "•••") : t);
 
   return (
     <section className="panel">
       <div className="panel-head">
-        <span className="panel-title"><Sparkles size={14} />Today&apos;s brief</span>
+        <h2 className="panel-title">Worth knowing</h2>
       </div>
       {!d ? (
         <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}</div>
-      ) : !d.items.length ? (
-        <p className="px-4 py-4 text-note text-dim">Quiet day. Nothing stretched, expiring or alerting.</p>
+      ) : !items.length ? (
+        <p className="px-4 py-4 text-note text-dim">Nothing needs you today.</p>
       ) : (
         <div>
-          {d.items.map((it, i) => {
-            const Icon = it.icon === "move" ? (it.tone === "up" ? TrendingUp : TrendingDown) : ICON[it.icon] ?? Sparkles;
+          {items.map((it, i) => {
+            const Icon = ICON[it.icon] ?? Bell;
             const act = () => { haptic(); if (it.ticker) openTicker(it.ticker); else if (it.go) navigate(it.go); };
             return (
               <button key={i} onClick={act}
                       className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 border-t border-edge/50 first:border-t-0 text-left hover:bg-panel2/50 active:bg-panel2">
-                <span className={`rounded-lg p-2 shrink-0 ${TONE[it.tone]}`}><Icon size={16} /></span>
+                <Icon size={18} strokeWidth={1.9} className={`shrink-0 ${TONE[it.tone]}`} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block text-body text-txt leading-snug">{it.money ? mask(it.text) : it.text}</span>
                   {it.sub && <span className="block text-note text-dim">{it.sub}</span>}
