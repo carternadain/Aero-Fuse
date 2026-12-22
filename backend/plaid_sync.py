@@ -9,7 +9,8 @@ is what Plaid's free Trial plan uses; `sandbox` for test logins). Access tokens 
 database and are never sent to the browser.
 
 Rules carried over from how Aero is used:
-- Cash inside a brokerage is skipped (Robinhood cash there is margin, not your money).
+- Cash inside a brokerage is skipped (Robinhood cash there is margin, not your money). When it
+  is negative (margin owed) and Aero has a debt named like "<account> margin", that debt is updated.
 - A brokerage's balance never becomes an Aero account; its holdings are what count.
 - Cost basis already in Aero is kept. Plaid's fills in only where Aero has none.
 """
@@ -87,6 +88,11 @@ def ensure_tables() -> None:
                         target TEXT DEFAULT 'skip' CHECK (target IN ('holdings','balance','skip')),
                         label TEXT DEFAULT '',             -- holdings: the Aero account label
                         aero_account_id INTEGER)           -- balance: the Aero account (NULL = make one)""")
+        # A margin debt is fed only by its brokerage's negative cash. Undo any card or loan that an
+        # earlier version pointed at one, so it gets its own account on the next sync.
+        c.execute("""UPDATE plaid_accounts SET aero_account_id=NULL
+                     WHERE type IN ('credit','loan') AND aero_account_id IN
+                       (SELECT id FROM accounts WHERE lower(name) LIKE '%margin%')""")
 
 
 def items() -> list[dict]:
@@ -131,7 +137,9 @@ def guess_label(institution: str, name: str, subtype: str, labels: list[str]) ->
 
 def guess_balance_account(institution: str, kind: str, aero_accounts: list[dict]) -> int | None:
     inst = (institution or "").split()[0].lower() if institution else ""
-    hits = [a for a in aero_accounts if inst and inst in a["name"].lower() and a["kind"] == kind]
+    # A margin debt is fed by the brokerage's own cash, never by a card or a loan.
+    hits = [a for a in aero_accounts if inst and inst in a["name"].lower() and a["kind"] == kind
+            and "margin" not in a["name"].lower()]
     return hits[0]["id"] if len(hits) == 1 else None
 
 
@@ -177,6 +185,17 @@ def display(symbol: str) -> str:
     return f"{root} ${int(k) / 1000:g}{cp} {int(mm)}/{int(dd)}/{yy}"
 
 
+def contracts(qty: float, price: float | None, value: float | None) -> float:
+    """Plaid says option quantity is "typically contracts x 100", but Robinhood sends contracts.
+    The reported value tells which: value = contracts x price x 100."""
+    if price and value and qty:
+        as_contracts = abs(value - qty * price * 100)
+        as_shares = abs(value - qty * price)
+        return qty if as_contracts <= as_shares else qty / 100
+    whole_hundreds = abs(qty) >= 100 and abs(qty / 100 - round(qty / 100)) < 1e-9
+    return qty / 100 if whole_hundreds else qty
+
+
 def positions(holdings: list[dict], securities: list[dict]) -> dict[str, dict]:
     """Per Plaid account: {"rows": [{symbol, kind, qty, cost_basis, value}], "unmatched": [...],
     "cash": total skipped}. Lots of one security in one account are added together."""
@@ -184,8 +203,10 @@ def positions(holdings: list[dict], securities: list[dict]) -> dict[str, dict]:
     sums: dict[tuple, dict] = {}
     for h in holdings:
         k = (h["account_id"], h["security_id"])
-        s = sums.setdefault(k, {"qty": 0.0, "cost": 0.0, "cost_known": True, "value": 0.0})
+        s = sums.setdefault(k, {"qty": 0.0, "cost": 0.0, "cost_known": True, "value": 0.0, "price": None})
         s["qty"] += h.get("quantity") or 0
+        if h.get("institution_price"):
+            s["price"] = h["institution_price"]
         s["value"] += h.get("institution_value") or 0
         if h.get("cost_basis") is None:
             s["cost_known"] = False
@@ -203,7 +224,8 @@ def positions(holdings: list[dict], securities: list[dict]) -> dict[str, dict]:
             continue
         per = s["cost"] / s["qty"] if s["cost_known"] and s["cost"] > 0 else None
         if typ == "derivative" and sec.get("option_contract"):
-            sym, kind, qty = occ_symbol(sec["option_contract"]), "option", s["qty"] / 100
+            sym, kind, qty = occ_symbol(sec["option_contract"]), "option", contracts(s["qty"], s["price"], s["value"])
+            per = s["cost"] / (qty * 100) if s["cost_known"] and s["cost"] > 0 else None  # per share, like Aero
         elif typ == "cryptocurrency":
             sym, kind, qty = _clean_ticker(sec.get("ticker_symbol")), "crypto", s["qty"]
         else:
@@ -227,6 +249,9 @@ def plan(rows: list[dict], held: list[dict], unmatched: bool) -> dict:
         seen.add(key)
         h = have.get(key)
         cost = p["cost_basis"] if (h is None or h.get("cost_basis") is None) else None
+        if (h and p["kind"] == "option" and p["cost_basis"] and h.get("cost_basis")
+                and 95 <= h["cost_basis"] / p["cost_basis"] <= 105):
+            cost = p["cost_basis"]  # saved per contract by an earlier sync; Aero keeps it per share
         if h is None:
             status = "new"
         elif abs(h["qty"] - p["qty"]) > 1e-6 or cost is not None:
@@ -475,9 +500,26 @@ def preview():
             else:
                 merged[(r["symbol"], r["kind"])] = dict(r)
         p = plan(list(merged.values()), [h for h in held if (h.get("label") or "") == label], bool(g["unmatched"]))
+        margin = margin_account(label, list(aero.values())) if g["cash"] < -0.5 else None
+        if margin:
+            balances[f"margin:{margin['id']}"] = {
+                "key": f"margin:{margin['id']}", "account_ids": [], "margin_account_id": margin["id"],
+                "aero_account_id": margin["id"], "name": margin["name"], "kind": "liability",
+                "old": margin["balance"], "new": round(-g["cash"], 2), "parts": [f"Margin in {label}"]}
         accounts.append({"label": label, "sources": g["sources"], "unmatched": g["unmatched"],
-                         "cash_skipped": round(g["cash"], 2), **p})
+                         "cash_skipped": round(g["cash"], 2), "margin_tracked": bool(margin), **p})
     return {"accounts": accounts, "balances": list(balances.values()), "errors": errors}
+
+
+def margin_account(label: str, aero_accounts: list[dict]) -> dict | None:
+    """The Aero debt that tracks this brokerage account's margin, e.g. "Robinhood Investing margin"."""
+    debts = [a for a in aero_accounts if a["kind"] == "liability" and "margin" in a["name"].lower()]
+    exact = [a for a in debts if label.lower() in a["name"].lower()]
+    if len(exact) == 1:
+        return exact[0]
+    first = label.split()[0].lower() if label else ""
+    loose = [a for a in debts if first and first in a["name"].lower()]
+    return loose[0] if len(loose) == 1 else None
 
 
 class HoldRow(BaseModel):
@@ -495,7 +537,8 @@ class HoldGroup(BaseModel):
 
 
 class BalanceRow(BaseModel):
-    account_ids: list[str]
+    account_ids: list[str] = []
+    margin_account_id: int | None = None   # margin owed in a brokerage, from its negative cash
     balance: float
 
 
@@ -525,7 +568,13 @@ def apply(body: ApplyIn):
     except LookupError:
         raise HTTPException(409, "Your holdings changed since the review opened. Nothing more was saved.")
     linked = {a["account_id"]: (a, it) for it in items() for a in it["accounts"]}
+    debts = {a["id"]: a for a in db.list_accounts() if a["kind"] == "liability" and "margin" in a["name"].lower()}
     for b in body.balances:
+        if b.margin_account_id is not None:
+            if b.margin_account_id in debts and b.balance >= 0:
+                db.update_account(b.margin_account_id, {"balance": round(b.balance, 2)})
+                counts["balances"] += 1
+            continue
         found = [linked[i] for i in b.account_ids if i in linked and linked[i][0]["target"] == "balance"]
         if not found:
             continue

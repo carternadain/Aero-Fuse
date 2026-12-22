@@ -147,7 +147,7 @@ export default function PlaidSettings({ onSync }: { onSync: () => void }) {
                           </>
                         ) : a.type === "depository" || a.type === "credit" || a.type === "loan" ? (
                           <>
-                            {accounts.filter((x) => x.kind === kind).map((x) => <option key={x.id} value={`b:${x.id}`}>{x.name}</option>)}
+                            {accounts.filter((x) => x.kind === kind && !/margin/i.test(x.name)).map((x) => <option key={x.id} value={`b:${x.id}`}>{x.name}</option>)}
                             <option value="b:new">New {kind === "asset" ? "account" : "debt"} in Aero</option>
                           </>
                         ) : null}
