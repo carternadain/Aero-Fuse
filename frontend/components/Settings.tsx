@@ -7,11 +7,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bell, Bot, ChevronLeft, ChevronRight, Download, EyeOff, LayoutGrid, LogOut, PanelsTopLeft, PartyPopper, ScanEye, X,
+  Bell, Bot, ChevronLeft, ChevronRight, Download, Link2, EyeOff, LayoutGrid, LogOut, PanelsTopLeft, PartyPopper, ScanEye, X,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic, navigate, on, openAlerts, type SettingsPage } from "@/lib/bus";
+import { haptic, navigate, on, openAlerts, openHoldings, type SettingsPage } from "@/lib/bus";
 import { getCoverAway, isHidden, setCoverAway, setHidden } from "@/lib/privacy";
 import { setHolidayFxOff, useHolidayFx } from "@/lib/holidays";
 import { isShown, setBotTools, setHomeCard, setMode, setPanel, usePrefs } from "@/lib/prefs";
@@ -20,6 +20,7 @@ import PalettePicker from "./PalettePicker";
 import ThemePicker from "./ThemePicker";
 import PasskeySettings from "./PasskeySettings";
 import BackupPanel from "./BackupPanel";
+import PlaidSettings from "./PlaidSettings";
 import { Seg } from "./ui";
 
 /** Invest/News panels you can switch on or off. `pro` = hidden by default in Simple view. */
@@ -31,7 +32,7 @@ const PANELS: { id: string; label: string; pro: boolean; group: string }[] = [
 ];
 
 const TITLES: Record<SettingsPage, string> = {
-  root: "Settings", home: "Home screen", panels: "Invest and News", backup: "Backup and export",
+  root: "Settings", home: "Home screen", panels: "Invest and News", backup: "Backup and export", linked: "Linked accounts",
 };
 
 const ROW = "w-full flex items-center gap-3 px-4 min-h-12 text-left transition-colors hover:bg-panel2/50 " +
@@ -146,6 +147,7 @@ function Root({ go, close, authOn }: { go: (p: SettingsPage) => void; close: (th
         <NavRow icon={Bell} label="Price alerts" sub="Alerts and phone notifications" onClick={() => close(() => openAlerts())} />
       </Group>
       <Group title="Your data">
+        <NavRow icon={Link2} label="Linked accounts" sub="Sync holdings and balances through Plaid" onClick={() => go("linked")} />
         <NavRow icon={Download} label="Backup and export" sub="Download everything, automatic backups" onClick={() => go("backup")} />
       </Group>
       {authOn && (
@@ -306,6 +308,7 @@ export default function Settings() {
           {page === "root" && <Root go={go} close={close} authOn={authOn} />}
           {page === "home" && <HomeCards />}
           {page === "panels" && <Panels />}
+          {page === "linked" && <PlaidSettings onSync={() => close(() => openHoldings("sync"))} />}
           {page === "backup" && (
             <Group>
               <div className="p-4"><BackupPanel bare /></div>
