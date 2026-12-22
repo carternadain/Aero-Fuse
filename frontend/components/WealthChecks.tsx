@@ -11,12 +11,16 @@ import Skeleton from "./Skeleton";
 import { haptic, navigate } from "@/lib/bus";
 import { Empty, Sheet, SheetActions } from "./ui";
 
-// IRS limits for 2026 (IR-2025-111, Nov 13 2025). Update each November.
-const LIMIT_YEAR = 2026;
-const LIMITS = {
-  k401: 24_500, k401CatchUp50: 8_000, k401CatchUp60to63: 11_250,
-  ira: 7_500, iraCatchUp50: 1_100,
+// IRS limits by year. The next year's come out each November: add a line then.
+// 2026: IR-2025-111. 2027: Notice 2026-66, https://www.irs.gov/newsroom/401k-limit-increases-to-25500-for-2027-ira-limit-remains-7500
+interface Limits { k401: number; k401CatchUp50: number; k401CatchUp60to63: number; ira: number; iraCatchUp50: number; roth: string }
+const LIMITS: Record<number, Limits> = {
+  2026: { k401: 24_500, k401CatchUp50: 8_000, k401CatchUp60to63: 11_250, ira: 7_500, iraCatchUp50: 1_100, roth: "$153k to $168k" },
+  2027: { k401: 25_500, k401CatchUp50: 8_500, k401CatchUp60to63: 11_750, ira: 7_500, iraCatchUp50: 1_100, roth: "$158k to $173k" },
 };
+const NEWEST = Math.max(...Object.keys(LIMITS).map(Number));
+const k401For = (l: Limits, age: number) => l.k401 + (age >= 60 && age <= 63 ? l.k401CatchUp60to63 : age >= 50 ? l.k401CatchUp50 : 0);
+const iraFor = (l: Limits, age: number) => l.ira + (age >= 50 ? l.iraCatchUp50 : 0);
 
 interface Contribution {
   id: number; account: string; plan_type: "401k" | "ira" | "other";
@@ -84,8 +88,10 @@ export default function WealthChecks() {
   const leftOnTable = matchKnown.reduce((t, r) => t + Math.max(0, (r.monthly_match_max ?? 0) - r.monthly_match), 0) * 12;
 
   // ── IRS limits (yearly pace = monthly × 12; limits are per person across all plans) ──
-  const k401Limit = LIMITS.k401 + (age >= 60 && age <= 63 ? LIMITS.k401CatchUp60to63 : age >= 50 ? LIMITS.k401CatchUp50 : 0);
-  const iraLimit = LIMITS.ira + (age >= 50 ? LIMITS.iraCatchUp50 : 0);
+  const thisYear = new Date().getFullYear();
+  const limitYear = Math.max(2026, Math.min(NEWEST, thisYear));
+  const limits = LIMITS[limitYear], next = LIMITS[limitYear + 1];
+  const k401Limit = k401For(limits, age), iraLimit = iraFor(limits, age);
   const k401Pace = k401s.reduce((t, r) => t + r.monthly, 0) * 12;
   const iraPace = rows.filter((r) => r.plan_type === "ira").reduce((t, r) => t + r.monthly, 0) * 12;
 
@@ -147,10 +153,10 @@ export default function WealthChecks() {
         )}
       </Card>
 
-      <Card title={`${LIMIT_YEAR} contribution limits`}>
+      <Card title={`${limitYear} contribution limits`}>
         {[
           { name: "401(k)", pace: k401Pace, limit: k401Limit, note: "The match doesn't count toward this." },
-          { name: "IRA", pace: iraPace, limit: iraLimit, note: "Roth contributions phase out from $153k to $168k of income if you file single." },
+          { name: "IRA", pace: iraPace, limit: iraLimit, note: `Roth contributions phase out from ${limits.roth} of income if you file single.` },
         ].map((l) => {
           const room = l.limit - l.pace;
           return (
@@ -168,6 +174,12 @@ export default function WealthChecks() {
             </div>
           );
         })}
+        {next && (
+          <p className="text-body text-txt">
+            In {limitYear + 1} the 401(k) limit {k401For(next, age) === k401Limit ? "stays at" : "goes to"} {fmtUsd(k401For(next, age))} and
+            the IRA {iraFor(next, age) === iraLimit ? "stays at" : "goes to"} {fmtUsd(iraFor(next, age))}.
+          </p>
+        )}
         <p className="text-note text-dim">Based on a full year of your Savings plan and the IRS limits for age {age}.</p>
       </Card>
 
