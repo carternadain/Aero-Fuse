@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, CalendarClock, History } from "lucide-react";
-import { api, fmtPrice, fmtPct } from "@/lib/api";
+import { api, fmtMove, fmtPrice, fmtPct } from "@/lib/api";
 import { on, openAlerts, type Kind, type TickerTarget } from "@/lib/bus";
 import { useLive } from "@/lib/live";
 import { fmtCents, fmtQty } from "@/lib/privacy";
@@ -99,7 +99,7 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
           <div className="text-note h-4 tabular-nums">
             {chg != null && (
               <span className={chg >= 0 ? "text-up" : "text-down"}>
-                {chg >= 0 ? "▲" : "▼"} ${Math.abs(chg) >= 1 ? Math.abs(chg).toFixed(2) : fmtPrice(Math.abs(chg))} ({Math.abs(chgPct ?? 0).toFixed(2)}%)
+                {chg >= 0 ? "▲" : "▼"} ${fmtMove(chg, shown)} ({Math.abs(chgPct ?? 0).toFixed(2)}%)
               </span>
             )}
             <span className="text-dim ml-1.5">{scrub ? fmtTime(scrub.t, range) : RANGE_LABEL[range]}</span>
@@ -124,7 +124,7 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
 
         <div className="px-4 mt-5 pb-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-head font-extrabold text-txt">Why it&apos;s on the list</div>
+            <div className="text-head font-extrabold text-txt">What stands out</div>
             {why?.score != null && (
               <button className="btn" onClick={() => setHistory(true)}>
                 <History size={12} /> Score history
@@ -136,7 +136,8 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
           ) : (
             <>
               {why.score != null && (
-                <div className="flex items-center gap-3 mb-3">
+                <>
+                <div className="flex items-center gap-3 mb-2">
                   <div className="font-display text-[34px] leading-none" style={{ color: scoreColor(why.score) }}>{why.score.toFixed(0)}</div>
                   <div className="flex-1">
                     <div className="text-note font-bold" style={{ color: scoreColor(why.score) }}>{why.label}</div>
@@ -145,6 +146,8 @@ function TickerSheet({ target, onClose }: { target: TickerTarget; onClose: () =>
                     </div>
                   </div>
                 </div>
+                <p className="mb-3 text-note text-dim">Buy score out of 100. Higher means cheaper than usual for the past year.</p>
+                </>
               )}
               <ul className="space-y-1.5">
                 {why.reasons.map((r, i) => (
