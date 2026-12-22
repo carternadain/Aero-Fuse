@@ -192,7 +192,11 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
 
       {/* The number and its line on the page itself, and beside it what needs you and what's coming */}
       <div className={on("chart") && side ? "space-y-5 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px] lg:gap-8" : "space-y-5"}>
-        {on("chart") && <div id="sec-networth" className="scroll-mt-28 min-w-0"><NetWorthHistory /></div>}
+        <div className="min-w-0 space-y-5">
+          {on("chart") && <div id="sec-networth" className="scroll-mt-28"><NetWorthHistory /></div>}
+          <YearBanner />
+          <CashInvestPrompts />
+        </div>
         {side && (
           <div className="space-y-3 min-w-0">
             {on("ahead") && <div id="sec-ahead" className="scroll-mt-28"><TwoWeeks data={ahead} /></div>}
@@ -200,10 +204,6 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
           </div>
         )}
       </div>
-
-      <YearBanner />
-
-      <CashInvestPrompts />
 
       <Panes grid even items={moneyItems} />
 

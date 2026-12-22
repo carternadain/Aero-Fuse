@@ -84,7 +84,7 @@ export default function TaxCenter() {
         <div className="panel-head">
           <div className="min-w-0">
             <h3 className="panel-title">So far in {d.year}</h3>
-            {d.days_left > 0 && <p className="text-note text-dim pl-[31px]">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
+            {d.days_left > 0 && <p className="text-note text-dim">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
           </div>
           <div className="flex items-center gap-1">
             {d.years.length > 1 && (

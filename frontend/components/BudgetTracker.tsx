@@ -14,6 +14,7 @@ import ImportStatement, { type ImportResult } from "./ImportStatement";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { askConfirm } from "./DialogHost";
 import StatTile, { StatRow } from "./StatTile";
+import Skeleton from "./Skeleton";
 import Select from "./Select";
 import { Empty, MoreButton, Seg, Sheet, SheetActions } from "./ui";
 
@@ -459,6 +460,8 @@ export default function BudgetTracker() {
           </button>
         )}
       </div>
+
+      {!sum && <div className="px-4 pb-4 space-y-3" role="status" aria-label="Loading transactions">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10" />)}</div>}
 
       {sum && txs.length === 0 && (
         <Empty action={{ label: "Add a transaction", onClick: () => setAdding(true) }}>

@@ -142,7 +142,7 @@ def seed(today: date | None = None) -> None:
     cashflow.setup(acc["Checking"], None, 4_850, today)
     start = (today - timedelta(days=90)).isoformat()
     for item in [
-        {"name": "Paycheck", "type": "income", "amount": 2_450, "frequency": "biweekly", "day": 4},
+        {"name": "Paycheck", "type": "income", "amount": 2_450, "frequency": "biweekly", "day": 4, "start_date": friday.isoformat()},
         {"name": "Rent", "type": "bill", "amount": 1_650, "frequency": "monthly", "day": 1, "category": "rent"},
         {"name": "Phone", "type": "bill", "amount": 65, "frequency": "monthly", "day": 18, "category": "subscriptions"},
         {"name": "Car insurance", "type": "bill", "amount": 128, "frequency": "monthly", "day": 22, "category": "transport"},
