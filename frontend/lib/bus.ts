@@ -43,7 +43,9 @@ export const onAccountsChanged = (fn: () => void) => on<null>("app:accounts", fn
 export const openHoldings = () => emit("app:holdings", null);
 
 /** The + button: open its menu, or go straight to one thing. */
-export type QuickKind = "spent" | "paid" | "trade" | "move" | "afford";
+/** Check every balance you enter by hand. */
+export const openBalances = () => emit("app:balances", null);
+export type QuickKind = "spent" | "paid" | "trade" | "move" | "balances" | "afford";
 export const openQuick = (k?: QuickKind) => emit<QuickKind | null>("app:quick", k ?? null);
 
 /** Light tap on Android (iOS Safari doesn't expose vibration). */

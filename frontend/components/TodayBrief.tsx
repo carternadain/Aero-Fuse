@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CalendarClock, ChevronRight, Clock, Flag, Flame, Gauge, Snowflake, Star, Target, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, ChevronRight, Clock, Flag, Flame, ListChecks, Gauge, Snowflake, Star, Target, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic, navigate, openTicker, type NavTarget, type TickerTarget } from "@/lib/bus";
+import { haptic, navigate, onAccountsChanged, openBalances, openTicker, type NavTarget, type TickerTarget } from "@/lib/bus";
 import { isHidden } from "@/lib/privacy";
 import { recall, remember } from "@/lib/remember";
 import Skeleton from "./Skeleton";
 
 interface Item {
   icon: string; tone: "up" | "down" | "amber" | "cyan" | "flat"; text: string; sub?: string; money?: boolean;
-  go?: NavTarget; ticker?: TickerTarget;
+  go?: NavTarget; open?: "balances"; ticker?: TickerTarget;
 }
 
 const ICON: Record<string, LucideIcon> = {
   target: Target, flame: Flame, snow: Snowflake, clock: Clock, bell: Bell, calendar: CalendarClock,
-  gauge: Gauge, flag: Flag, star: Star,
+  gauge: Gauge, flag: Flag, star: Star, check: ListChecks,
 };
 // Only the ones that need you are colored; the rest are there to read.
 const TONE: Record<Item["tone"], string> = { up: "text-dim", down: "text-down", amber: "text-amber", cyan: "text-dim", flat: "text-dim" };
@@ -30,7 +30,8 @@ export default function TodayBrief() {
     if (!cache) setD(recall<NonNullable<typeof cache>>("brief"));
     load();
     const t = setInterval(load, 300_000);
-    return () => clearInterval(t);
+    const off = onAccountsChanged(load);
+    return () => { clearInterval(t); off(); };
   }, []);
 
   const items = d?.items.filter((i) => i.icon !== "move") ?? []; // the line at the top of Home already says it
@@ -49,7 +50,7 @@ export default function TodayBrief() {
         <div>
           {items.map((it, i) => {
             const Icon = ICON[it.icon] ?? Bell;
-            const act = () => { haptic(); if (it.ticker) openTicker(it.ticker); else if (it.go) navigate(it.go); };
+            const act = () => { haptic(); if (it.open) openBalances(); else if (it.ticker) openTicker(it.ticker); else if (it.go) navigate(it.go); };
             return (
               <button key={i} onClick={act}
                       className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 border-t border-edge/50 first:border-t-0 text-left hover:bg-panel2/50 active:bg-panel2">

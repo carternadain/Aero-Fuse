@@ -563,6 +563,28 @@ def set_balance(account_id: int, balance: float, today: date | None = None) -> N
         _flow(c, m, +1)
 
 
+def check_balances(rows: list[dict], today: date | None = None) -> None:
+    """Every hand-entered balance in one go: {id, balance}, where a missing balance means "still right".
+    All or nothing. The Cash account's change is written down as a correction, like changing it on the Cash page."""
+    today = today or today_local()
+    cash_id = get_cfg().get("account_id")
+    with db.conn() as c:
+        for r in rows:
+            a, new = _acct(c, r["id"]), r.get("balance")
+            if a is None:
+                raise Invalid("One of these accounts was removed. Close this and open it again.")
+            if new is not None:
+                if not 0 <= new <= 1_000_000_000:
+                    raise Invalid(f"Enter {a['name']} as a number.")
+                delta = _round(new - a["balance"])
+                if delta and r["id"] == cash_id:
+                    _flow(c, _new_move(c, date=today.isoformat(), kind="adjust", to_account_id=r["id"], amount=delta,
+                                       note="Balance correction"), +1)
+                elif delta:
+                    c.execute("UPDATE accounts SET balance=? WHERE id=?", (_round(new), r["id"]))
+            c.execute("UPDATE accounts SET updated_at=? WHERE id=?", (db.utcnow(), r["id"]))
+
+
 def move_money(from_id: int, to_id: int, amount: float, day: str | None, note: str,
                today: date | None = None) -> None:
     today = today or today_local()

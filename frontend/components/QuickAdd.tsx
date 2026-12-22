@@ -4,9 +4,9 @@
 // It opens from anywhere (the + in the tab bar, "Add" in the header) and never leaves the screen you were on.
 
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, CircleHelp, Minus, Plus, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CircleHelp, ListChecks, Minus, Plus, TrendingUp, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
-import { accountsChanged, budgetChanged, haptic, on, openHoldings, toast, type QuickKind } from "@/lib/bus";
+import { accountsChanged, budgetChanged, haptic, on, openBalances, openHoldings, toast, type QuickKind } from "@/lib/bus";
 import { refreshLive } from "@/lib/live";
 import Afford from "./Afford";
 import { EntrySheet, MoveSheet } from "./Cash";
@@ -18,6 +18,7 @@ const CHOICES: { k: QuickKind; label: string; sub: string; icon: LucideIcon }[] 
   { k: "paid", label: "I got paid", sub: "Goes into your cash", icon: Plus },
   { k: "trade", label: "I bought or sold", sub: "Updates your shares and cost", icon: TrendingUp },
   { k: "move", label: "I moved money", sub: "Between two of your accounts", icon: ArrowLeftRight },
+  { k: "balances", label: "My balances changed", sub: "Check every account you enter by hand", icon: ListChecks },
   { k: "afford", label: "Can I afford it?", sub: "See what a purchase does to your cash", icon: CircleHelp },
 ];
 
@@ -29,6 +30,7 @@ export default function QuickAdd() {
   const pick = (k: "menu" | QuickKind) => {
     haptic();
     if (k === "trade") { setStep(null); openHoldings(); return; }
+    if (k === "balances") { setStep(null); openBalances(); return; }
     if (k !== "spent" && k !== "paid" && k !== "move") { setStep(k); return; }
     api.get<CashPayload>("/api/cash").then((c) => {
       if (k === "move" && c.accounts.filter((a) => a.kind === "asset").length < 2) { toast("Add a second account first, then you can move money."); return; }

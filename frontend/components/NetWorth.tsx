@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { onAccountsChanged, openHoldings } from "@/lib/bus";
+import { onAccountsChanged, openBalances, openHoldings } from "@/lib/bus";
 import { Pencil,
   Banknote, Bitcoin, Car, CreditCard, Home, Landmark, Package, PiggyBank,
   Plus, TrendingUp, type LucideIcon,
@@ -263,7 +263,7 @@ export default function NetWorth() {
         })}
         {assets.length > 0 && groups.length > 0 && (
           <div className="list-head tabular-nums">
-            <span>Entered by hand</span><span>{fmtUsd(manualAssets)}</span>
+            <span className="flex items-center gap-1">Entered by hand<button type="button" className="min-h-10 px-2 font-semibold text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={openBalances}>Check all</button></span><span>{fmtUsd(manualAssets)}</span>
           </div>
         )}
         {assets.map((a) => (

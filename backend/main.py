@@ -824,6 +824,15 @@ class HoldingPatch(BaseModel):
     note: str | None = None
 
 
+class BalanceIn(BaseModel):
+    id: int
+    balance: float | None = None  # None: checked, still right
+
+
+class BalancesIn(BaseModel):
+    accounts: list[BalanceIn]
+
+
 class AccountPatch(BaseModel):
     name: str | None = None
     category: str | None = None
@@ -1225,9 +1234,16 @@ def post_account(acc: AccountIn):
     return db.create_account(acc.model_dump())
 
 
+@app.post("/api/accounts/check")
+def post_accounts_check(body: BalancesIn):
+    _cash_call(cashflow.check_balances, [r.model_dump() for r in body.accounts])
+    return get_accounts()
+
+
 @app.patch("/api/accounts/{acc_id}")
 def patch_account(acc_id: int, body: AccountPatch):
-    acc = db.update_account(acc_id, {k: v for k, v in body.model_dump().items() if v is not None})
+    # an empty rate that was sent on purpose clears it
+    acc = db.update_account(acc_id, {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "rate"})
     if not acc:
         raise HTTPException(404, "Account not found")
     return acc
@@ -2459,7 +2475,9 @@ def put_exit_rule(body: ExitRuleIn):
 
 @app.get("/api/brief")
 def get_brief():
-    return brief.build(valued_holdings()["holdings"], get_goals()["goals"])
+    out = brief.build(valued_holdings()["holdings"], get_goals()["goals"])
+    old = brief.old_balances(db.list_accounts())  # outside the brief's cache, so it goes away as soon as you check them
+    return {**out, "items": [*out["items"][:5], old]} if old else out
 
 
 @app.get("/api/ahead")

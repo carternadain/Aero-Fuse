@@ -18,6 +18,30 @@ def _money(v: float) -> str:
     return f"{'+' if v >= 0 else '−'}${abs(v):,.0f}"
 
 
+OLD_DAYS = 30
+
+
+def old_balances(accounts: list[dict], now: datetime | None = None) -> dict | None:
+    """Balances you type in yourself that nobody has touched for a month: your net worth may be off by now."""
+    now = now or datetime.now(timezone.utc)
+    old = []
+    for a in accounts:
+        try:
+            when = datetime.fromisoformat(str(a["updated_at"]).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        days = (now - (when if when.tzinfo else when.replace(tzinfo=timezone.utc))).days
+        if days >= OLD_DAYS and a["balance"]:
+            old.append((days, a["name"]))
+    if not old:
+        return None
+    old.sort(reverse=True)
+    rest = len(old) - 1
+    who = old[0][1] + (f" and {rest} more" if rest else "")
+    return {"prio": 60, "icon": "check", "tone": "amber", "text": f"{who} may be out of date",
+            "sub": f"Last checked {old[0][0]} days ago", "open": "balances"}
+
+
 def build(holdings: list[dict], goals: list[dict]) -> dict:
     key = "brief:demo" if demo.on() else "brief"  # built from the signed-in user's holdings
     hit = market_data._get(key, 180)

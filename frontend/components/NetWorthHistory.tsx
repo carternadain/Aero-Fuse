@@ -264,9 +264,11 @@ export default function NetWorthHistory() {
   // first recorded day, when the visible history starts with estimated days
   const estFrom = !liveMode && chart && estEnd != null ? rows?.find((r) => !isEst(r))?.date ?? null : null;
 
-  // Bucket change uses the first row in range with a full split.
-  const splitBase = inRange.find(hasSplit) ?? null;
+  // Bucket change covers the picked range, so it adds up to the change under the big number. Within Live, 1D and 1W
+  // only prices move (the line holds typed-in balances still); longer ranges start at their first day with a full split.
   const split = shownRow && hasSplit(shownRow) ? shownRow : null;
+  const splitBase = liveMode ? split && totals && live?.baseline != null ? { ...split, investments: split.investments! - (totals.net_worth - live.baseline) } : null
+    : inRange.find(hasSplit) ?? null;
 
   const buckets = split ? [
     { key: "inv", label: "Investments", color: "var(--color-cyan)", val: split.investments!, base: splitBase?.investments ?? null },
