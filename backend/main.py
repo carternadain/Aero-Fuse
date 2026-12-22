@@ -64,6 +64,7 @@ import scoring
 import seed_demo
 import taxes
 import universe
+import yearly
 import zones
 
 WATCHLIST_FILE = Path(__file__).parent / "watchlist.json"
@@ -2594,6 +2595,22 @@ def get_month_recap(month: str | None = None):
         "spent": budget["expenses"] or None, "earned": budget["income"] or None,
         "series": [{"t": int(tt), "p": round(p, 2)} for tt, p in days],
     }
+
+
+@app.get("/api/recap/year")
+def get_year_recap(year: int | None = None):
+    """The year in a few facts. In January "the year" is still the one that just ended."""
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    year = year or (now - timedelta(days=31)).year
+    if not 2000 <= year <= now.year:
+        raise HTTPException(400, "That year hasn't started yet")
+    live = {h["symbol"]: h["kind"] for h in valued_holdings()["holdings"] if h["kind"] in ("crypto", "stock") and h.get("value")}
+    ctxs = [contextvars.copy_context() for _ in live]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        got = list(pool.map(lambda p: p[0].run(charts.series, p[1][1], p[1][0], "1Y"), zip(ctxs, live.items())))
+    line = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]] if live else []
+    return yearly.build(year, dict(zip(live, got)), line, now)
 
 
 @app.get("/")

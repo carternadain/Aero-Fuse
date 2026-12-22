@@ -57,8 +57,8 @@ function initial(item: CashItem | null, type: ItemType): Form {
   };
 }
 
-export default function CashItemSheet({ item, defaultType = "income", accounts, onClose, onSaved }: {
-  item: CashItem | null; defaultType?: ItemType; accounts: CashAccount[];
+export default function CashItemSheet({ item, defaultType = "income", defaultAccount, accounts, onClose, onSaved }: {
+  item: CashItem | null; defaultType?: ItemType; /** a new debt payment opens on this debt */ defaultAccount?: CashAccount; accounts: CashAccount[];
   onClose: () => void; onSaved: (p: CashPayload) => void;
 }) {
   usePrivacy();
@@ -67,6 +67,7 @@ export default function CashItemSheet({ item, defaultType = "income", accounts, 
     const base = initial(item, defaultType);
     // an existing debt shows its current rate
     if (item?.type === "debt") base.rate = String(accounts.find((a) => a.id === item.account_id)?.rate ?? "");
+    if (!item && defaultAccount) Object.assign(base, { name: `${defaultAccount.name} payment`, account: String(defaultAccount.id), rate: String(defaultAccount.rate ?? "") });
     return base;
   });
   const [tried, setTried] = useState(false);

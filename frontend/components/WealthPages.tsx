@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
+  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, CreditCard, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -29,6 +29,7 @@ import RiskRating from "./RiskRating";
 import SavingsPlan from "./SavingsPlan";
 import AutoInvest from "./AutoInvest";
 import Cash from "./Cash";
+import Debts from "./Debts";
 import MoneyLab from "./MoneyLab";
 import StressTest from "./StressTest";
 import FireCalc from "./FireCalc";
@@ -41,6 +42,7 @@ interface Meta { title: string; sub: string; icon: LucideIcon }
 const META: Record<WealthPage, Meta> = {
   accounts: { title: "Accounts", sub: "Balances and risk", icon: Landmark },
   cash: { title: "Cash", sub: "Paychecks, bills and what's left", icon: Wallet },
+  debts: { title: "Debts", sub: "What you owe and when it's gone", icon: CreditCard },
   budget: { title: "Budget & spending", sub: "Import statements, set limits", icon: WalletCards },
   bills: { title: "Bills", sub: "Subscriptions and what's due", icon: CalendarClock },
   dividends: { title: "Dividends", sub: "Payouts and yield", icon: Coins },
@@ -50,7 +52,7 @@ const META: Record<WealthPage, Meta> = {
 };
 
 const GROUPS: WealthPage[][] = [
-  ["accounts", "cash"],
+  ["accounts", "cash", "debts"],
   ["budget", "bills", "dividends", "taxes"],
   ["goals", "whatif"],
 ];
@@ -60,6 +62,7 @@ export const WEALTH_ANCHOR: Record<string, WealthPage | null> = {
   "sec-nwhistory": null,
   "sec-wealth": "accounts", "sec-autoinvest": "accounts", "sec-rebalance": "accounts", "sec-risk": "accounts", "sec-nwcal": "accounts",
   "sec-cash": "cash",
+  "sec-debts": "debts",
   "sec-cashflow": "budget", "sec-spending": "budget", "sec-budget": "budget",
   "sec-bills": "bills",
   "sec-income": "dividends",
@@ -77,7 +80,7 @@ type Summaries = Partial<Record<WealthPage | "worth", string>>;
 async function loadSummaries(): Promise<Summaries> {
   const get = <T,>(u: string) => api.get<T>(u).catch(() => null);
   const [acc, risk, plan, bills, inc, tax, goals, cash] = await Promise.all([
-    get<{ accounts: unknown[]; totals: { net_worth: number } }>("/api/accounts"),
+    get<{ accounts: { kind: string; balance: number; rate?: number | null }[]; totals: { net_worth: number; liabilities: number } }>("/api/accounts"),
     get<{ label?: string }>("/api/networth/risk"),
     get<{ totals: { target: number; spent: number; left: number } }>("/api/budget/plan"),
     get<{ totals: { monthly: number; count: number; upcoming_count: number } }>("/api/recurring"),
@@ -91,6 +94,10 @@ async function loadSummaries(): Promise<Summaries> {
     out.worth = usd(acc.totals.net_worth);
     const n = acc.accounts.length;
     out.accounts = n ? [plural(n, "account"), risk?.label ? `${risk.label} risk` : ""].filter(Boolean).join(" · ") : "Add your first account";
+  }
+  if (acc?.accounts) {
+    const cost = acc.accounts.reduce((t, a) => t + (a.kind === "liability" ? (a.balance * (a.rate ?? 0)) / 1200 : 0), 0);
+    out.debts = acc.totals.liabilities > 0 ? `${usd(acc.totals.liabilities)}${cost >= 0.5 ? ` · ${usd(cost)} a month in interest` : ""}` : "You don't owe anything";
   }
   if (cash) {
     if (cash.setup?.account_id == null || !cash.cash) out.cash = "Set up your cash";
@@ -148,6 +155,7 @@ function PageBody({ page }: { page: WealthPage }) {
         </div>
       );
     case "cash": return <div id="sec-cash" className="scroll-mt-28"><Cash /></div>;
+    case "debts": return <div id="sec-debts" className="scroll-mt-28"><Debts /></div>;
     case "budget":
       return (
         <div id="sec-cashflow" className="scroll-mt-28">

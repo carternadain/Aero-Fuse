@@ -60,7 +60,7 @@ function Sheet({ initial, onClose }: { initial: string; onClose: () => void }) {
     <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label="Monthly report" className="w-full sm:max-w-md max-h-[94dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-edge
-                      bg-gradient-to-b from-panel2 via-panel to-bg pb-[max(16px,env(safe-area-inset-bottom))]">
+                      bg-panel pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-1 px-3 pt-3">
           <button className={SHEET_BTN} aria-label="Previous month" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])}><ChevronLeft size={18} /></button>
           <div className="flex-1 text-center">

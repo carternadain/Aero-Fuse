@@ -28,6 +28,8 @@ export const openAlerts = (prefill?: { symbol: string; kind?: Kind; price?: numb
 /** Open Settings, optionally straight on one of its pages. */
 export type SettingsPage = "root" | "home" | "panels" | "backup";
 export const openSettings = (page: SettingsPage = "root") => emit("app:settings", page);
+/** Your year, one fact at a time. Pass it when it's already loaded. */
+export const openYear = (loaded?: unknown) => emit("app:year", loaded ?? null);
 export const openReport = (month?: string) => emit("app:report", month ?? null);
 
 /** Transactions were added, removed, re-filed or imported: panels built on them should reload. */

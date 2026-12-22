@@ -18,6 +18,7 @@ import DaySentence from "./DaySentence";
 import FirstRun from "./FirstRun";
 import TwoWeeks, { useAhead } from "./TwoWeeks";
 import Goals from "./Goals";
+import { YearBanner } from "./YearStory";
 import { ReportBanner } from "./MonthlyReport";
 import { useLive, type Section } from "@/lib/live";
 import TodayBrief from "./TodayBrief";
@@ -199,6 +200,8 @@ export default function Overview({ onNavigate }: { onNavigate: (t: TabKey) => vo
           </div>
         )}
       </div>
+
+      <YearBanner />
 
       <CashInvestPrompts />
 

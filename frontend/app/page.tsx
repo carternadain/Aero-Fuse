@@ -46,6 +46,7 @@ import IdeasPage from "@/components/IdeasPage";
 import Overview from "@/components/Overview";
 import DialogHost from "@/components/DialogHost";
 import HoldingsEditor from "@/components/HoldingsEditor";
+import YearStoryHost from "@/components/YearStory";
 import QuickAdd from "@/components/QuickAdd";
 import Celebrate from "@/components/Celebrate";
 import HolidayFx from "@/components/HolidayFx";
@@ -277,6 +278,7 @@ export default function Dashboard() {
       <DialogHost />
       <HoldingsEditor />
       <QuickAdd />
+      <YearStoryHost />
       <Celebrate />
       <HolidayFx />
       <PullToRefresh />

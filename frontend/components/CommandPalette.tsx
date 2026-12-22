@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Bell, Bot, Download, Layers, LayoutGrid, CornerDownLeft, Eye, FileBarChart, Hash, Search, Settings as Gear, Star, Wallet, X, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
-import { haptic, navigate, on, openAlerts, openHoldings, openQuick, openReport, openSettings, openTicker, type Kind } from "@/lib/bus";
+import { haptic, navigate, on, openAlerts, openHoldings, openQuick, openReport, openSettings, openTicker, openYear, type Kind } from "@/lib/bus";
 import { accountAnchor } from "@/lib/live";
 import { setHidden, usePrivacy } from "@/lib/privacy";
 import { useStars } from "@/lib/stars";
@@ -51,6 +51,7 @@ const PLACES: [string, string, string | undefined, string | undefined, string][]
   ["Trading stats", "trading", undefined, "sec-analytics", "expectancy"],
   ["Goals", "wealth", undefined, "sec-goals", "target progress"],
   ["Cash", "wealth", undefined, "sec-cash", "cash checking spent paycheck bills move savings invest robinhood weekly"],
+  ["Debts", "wealth", undefined, "sec-debts", "owe loan credit card margin interest payoff pay off debt free"],
   ["Net worth by account", "wealth", undefined, "sec-wealth", "edit balances"],
   ["Net worth over time", "wealth", undefined, "sec-nwhistory", "history chart daily snapshots debts cash property"],
   ["Auto-invest (recurring buys)", "wealth", undefined, "sec-autoinvest", "recurring buy deposits dca dollar cost averaging robinhood schedule weekly monthly invest automatically"],
@@ -177,6 +178,7 @@ export default function CommandPalette() {
       { id: "x:backup", group: "Actions", label: "Backup and export", icon: Download, keywords: "download csv json database restore backup export settings",
         run: () => openSettings("backup") },
       { id: "x:alert", group: "Actions", label: "New price alert", icon: Bell, keywords: "notify ping", run: () => openAlerts() },
+      { id: "x:year", group: "Actions", label: "Your year in numbers", icon: FileBarChart, keywords: "recap review wrapped annual summary", run: () => openYear() },
       { id: "x:report", group: "Actions", label: "Monthly report", icon: FileBarChart, keywords: "recap summary month", run: () => openReport() },
     );
     return out;
