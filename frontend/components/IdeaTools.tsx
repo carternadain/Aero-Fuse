@@ -36,13 +36,14 @@ export default function IdeaTools() {
   return (
     <section id="sec-research" aria-label="More tools" className="scroll-mt-28 space-y-2">
       <h2 className="px-1 text-body font-semibold text-dim">More tools</h2>
-      <div className="rounded-2xl border border-edge bg-panel overflow-hidden divide-y divide-edge">
+      {/* tiles on a wide screen: an open one takes the full width under the row */}
+      <div className="max-lg:rounded-2xl max-lg:border max-lg:border-edge max-lg:bg-panel max-lg:overflow-hidden max-lg:divide-y max-lg:divide-edge lg:grid lg:grid-cols-4 lg:gap-3">
         {TOOLS.map(({ id, title, sub, icon: Icon, node }) => {
           const on = open === id;
           return (
-            <div key={id} id={id} className="scroll-mt-28">
-              <button onClick={() => { haptic(); setOpen(on ? null : id); }} aria-expanded={on}
-                      className="w-full min-h-[56px] flex items-center gap-3 pl-3.5 pr-3 py-2 text-left transition-colors
+            <div key={id} className="lg:contents">
+              <button id={id} onClick={() => { haptic(); setOpen(on ? null : id); }} aria-expanded={on}
+                      className="scroll-mt-28 w-full min-h-[56px] flex items-center gap-3 pl-3.5 pr-3 py-2 text-left transition-colors lg:row-start-1 lg:rounded-2xl lg:border lg:border-edge lg:bg-panel lg:min-h-[68px] lg:aria-expanded:border-edge2
                                  hover:bg-panel2/60 active:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
                 <span className="shrink-0 w-8 h-8 rounded-[9px] flex items-center justify-center bg-cyan/15 text-cyan">
                   <Icon size={17} strokeWidth={2.2} />
@@ -53,7 +54,7 @@ export default function IdeaTools() {
                 </span>
                 <Disclosure open={on} />
               </button>
-              {on && <div className="tool-body bg-bg/40 border-t border-edge">{node()}</div>}
+              {on && <div className="tool-body bg-bg/40 border-t border-edge lg:col-span-4 lg:border-t-0 lg:bg-transparent">{node()}</div>}
             </div>
           );
         })}

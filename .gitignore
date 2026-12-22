@@ -6,6 +6,7 @@
 __pycache__/
 backend/terminal.db*
 backend/demo.db*
+backend/price_cache.*
 *.db-journal
 *.db-wal
 *.db-shm

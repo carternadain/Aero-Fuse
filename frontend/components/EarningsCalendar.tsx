@@ -8,22 +8,27 @@ import { openTicker } from "@/lib/bus";
 import { SkeletonRows } from "./Skeleton";
 import { Empty, MoreButton, RefreshButton } from "./ui";
 
-const FIRST = 8; // rows shown before "Show more"
-
-function fmtDate(d: string | null) {
-  if (!d) return "No date yet";
-  const dt = new Date(d + "T00:00:00");
-  if (isNaN(dt.getTime())) return d;
-  return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
+const FIRST = 6; // rows shown before "Show more"
 
 function daysUntil(d: string | null): string {
   if (!d) return "";
   const diff = Math.round((new Date(d + "T00:00:00").getTime() - Date.now()) / 86400000);
-  if (diff < 0) return "reported";
-  if (diff === 0) return "today";
-  if (diff === 1) return "tomorrow";
-  return `in ${diff} days`;
+  if (diff < 0) return "Reported";
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return `In ${diff} days`;
+}
+
+/** A little calendar page: month on top, day below. */
+export function DateTile({ date }: { date: string | null }) {
+  const d = date ? new Date(date + "T00:00:00") : null;
+  const ok = d && !isNaN(d.getTime());
+  return (
+    <span aria-hidden className="shrink-0 w-12 h-12 rounded-lg bg-panel2 flex flex-col items-center justify-center leading-none">
+      <span className="text-caption font-semibold text-amber">{ok ? d.toLocaleDateString("en-US", { month: "short" }) : "Date"}</span>
+      <span className="mt-1 text-head font-bold tabular-nums text-txt">{ok ? d.getDate() : "?"}</span>
+    </span>
+  );
 }
 
 export default function EarningsCalendar() {
@@ -61,9 +66,10 @@ export default function EarningsCalendar() {
           return (
             <button key={r.symbol} onClick={() => openTicker({ symbol: r.symbol, kind: "stock" })}
                     className="w-full min-h-[60px] flex items-center gap-3 px-4 py-2.5 text-left border-b border-edge last:border-b-0 hover:bg-panel2/60 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+              <DateTile date={r.next_earnings} />
               <span className="min-w-0 flex-1">
                 <span className="block text-head font-semibold text-txt">{r.symbol}</span>
-                <span className="block text-note text-dim tabular-nums">{[fmtDate(r.next_earnings), daysUntil(r.next_earnings)].filter(Boolean).join(" · ")}</span>
+                <span className="block text-note text-dim tabular-nums">{r.next_earnings ? daysUntil(r.next_earnings) : "No date yet"}</span>
               </span>
               {gap != null && (
                 <span className="shrink-0 text-right tabular-nums">

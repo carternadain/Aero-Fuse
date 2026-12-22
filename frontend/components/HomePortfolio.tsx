@@ -10,6 +10,7 @@ import { openHoldings } from "@/lib/bus";
 import AssetDetail, { type LiveHolding } from "./AssetDetail";
 
 import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type Section } from "@/lib/live";
+import { recall, remember } from "@/lib/remember";
 import { Disclosure } from "./ui";
 
 const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: number }> = {
@@ -47,7 +48,9 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
 
   useEffect(() => {
     try { const p = localStorage.getItem(PILL_KEY) as PillMode | null; if (p) setPill(p); } catch { /* */ }
-    const loadSparks = () => api.get<Record<string, number[]>>("/api/portfolio/sparks").then(setSparks).catch(() => {});
+    const loadSparks = () => api.get<Record<string, number[]>>("/api/portfolio/sparks").then((s) => { setSparks(s); remember("sparks", s); }).catch(() => {});
+    const old = recall<Record<string, number[]>>("sparks");
+    if (old) setSparks(old);
     loadSparks();
     const b = setInterval(loadSparks, 300_000);
     // an account card was tapped: make sure that account is expanded when we scroll to it

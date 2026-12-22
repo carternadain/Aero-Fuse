@@ -715,7 +715,7 @@ export default function CheckTicker() {
                     {hasRange && (
                       <Tile k="52-week range" note={rangePos != null ? (
                         <span className="block relative h-1.5 mt-1.5 rounded-full bg-edge" aria-hidden>
-                          <span className="absolute top-1/2 w-2 h-2 -ml-1 -mt-1 rounded-full bg-txt ring-2 ring-panel2" style={{ left: `${rangePos}%` }} />
+                          <span className="absolute -inset-y-1 w-[3px] -ml-[1.5px] bg-txt ring-2 ring-panel2" style={{ left: `${rangePos}%` }} />
                         </span>
                       ) : undefined}>
                         {usdRange(w!.low_52w!)} – {usdRange(w!.high_52w!)}

@@ -5,6 +5,7 @@ import { Layers, Plus, TriangleAlert } from "lucide-react";
 import type { Level } from "@/lib/types";
 import { api, fmtPrice, sentence } from "@/lib/api";
 import SwipeRow, { deferDelete } from "./SwipeRow";
+import Select from "./Select";
 import { Empty, Sheet, SheetActions } from "./ui";
 
 const KIND_COLORS: Record<string, string> = {
@@ -107,12 +108,12 @@ export default function KeyLevels({
               <input className="field" autoComplete="off" enterKeyHint="go" placeholder="Weekly high" value={f.label} onChange={(e) => setF({ ...f, label: e.target.value })} />
             </label>
             <label className="field-wrap"><span className="field-label">Kind</span>
-              <select className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              <Select className="field" value={f.kind} onChange={(v) => setF({ ...f, kind: v })}>
                 <option value="liquidity">Liquidity</option>
                 <option value="support">Support</option>
                 <option value="resistance">Resistance</option>
                 <option value="fib">Fib</option>
-              </select>
+              </Select>
             </label>
           </div>
           <SheetActions error={err} submit="Add level" />

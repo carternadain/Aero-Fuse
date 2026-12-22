@@ -14,6 +14,7 @@ import ImportStatement, { type ImportResult } from "./ImportStatement";
 import SwipeRow, { deferDelete } from "./SwipeRow";
 import { askConfirm } from "./DialogHost";
 import StatTile, { StatRow } from "./StatTile";
+import Select from "./Select";
 import { Empty, MoreButton, Seg, Sheet, SheetActions } from "./ui";
 
 interface Tx {
@@ -138,9 +139,9 @@ function AddForm({ month, recent, onClose, onAdded }: {
         </label>
         {kind !== "income" && (
           <label className="field-wrap"><span className="field-label">Category</span>
-            <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <Select className="field" value={category} onChange={setCategory}>
               {EXPENSE_CATS.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
       </div>
@@ -226,16 +227,16 @@ function TxEditor({ t, batchSize, onSaved, onCancel, onDelete, onDeleteBatch }: 
         <label className="field-wrap"><span className="field-label">Date</span>
           <input type="date" className="field tabular-nums" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         <label className="field-wrap"><span className="field-label">Category</span>
-          <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <Select className="field" value={category} onChange={setCategory}>
             {ALL_CATS.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
-          </select></label>
+          </Select></label>
         <label className="field-wrap"><span className="field-label">Counts in</span>
-          <select className="field" value={countIn && countIn !== dateMonth ? countIn : ""}
-                  onChange={(e) => setCountIn(e.target.value)}>
+          <Select className="field" value={countIn && countIn !== dateMonth ? countIn : ""}
+                  onChange={setCountIn}>
             {monthOpts.map((m) => (
               <option key={m} value={m === dateMonth ? "" : m}>{monthLabel(m)}</option>
             ))}
-          </select></label>
+          </Select></label>
       </div>
       {monthChanged && t.import_batch && batchSize > 1 && (
         <label className="flex items-center gap-3 min-h-10 text-body text-txt cursor-pointer">
@@ -509,12 +510,12 @@ export default function BudgetTracker() {
           <form className="sheet-form" onSubmit={(e) => { e.preventDefault(); moveAll(); }}>
             <p className="text-body text-dim leading-snug">Count them in another month, for a card bill you pay later. Purchase dates stay the same.</p>
             <label className="field-wrap"><span className="field-label">Count them in</span>
-              <select className="field" value={moveTo || monthShift(month, 1)} onChange={(e) => setMoveTo(e.target.value)}>
+              <Select className="field" value={moveTo || monthShift(month, 1)} onChange={setMoveTo}>
                 <option value={monthShift(month, -1)}>{monthLabel(monthShift(month, -1))}</option>
                 <option value={monthShift(month, 1)}>{monthLabel(monthShift(month, 1))}</option>
                 <option value={monthShift(month, 2)}>{monthLabel(monthShift(month, 2))}</option>
                 {anyMoved && <option value="dates">Their purchase months</option>}
-              </select>
+              </Select>
             </label>
             <SheetActions submit="Move them" del={{ label: `Delete all ${txs.length}`, run: deleteAll }} />
           </form>

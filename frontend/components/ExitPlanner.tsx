@@ -1,212 +1,169 @@
 "use client";
 
-import InfoTip from "./InfoTip";
-import Skeleton from "./Skeleton";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Plus, Target, Trash2 } from "lucide-react";
-import type { ZoneHolding, ZonesResponse } from "@/lib/types";
-import { api, fmtPrice } from "@/lib/api";
-import { haptic, navigate } from "@/lib/bus";
-import { fmtCents, isHidden } from "@/lib/privacy";
-import { Empty, RefreshButton } from "./ui";
+// Sell plan: pick a holding, pick one of three plans, turn it on. The steps show the price, how much to
+// sell and what it pays; Aero sends a notification at each one. Your own steps are one tap away in a sheet.
 
-interface Sel { kind: "stock" | "crypto"; symbol: string }
-interface LadderRow { id: number; price: string; pct: string }
+import { useEffect, useMemo, useState } from "react";
+import { Check, Pencil, Plus, Target, Trash2 } from "lucide-react";
+import type { ZoneHolding, ZonesResponse } from "@/lib/types";
+import { api, fmtPct, fmtPrice } from "@/lib/api";
+import { haptic, navigate, toast } from "@/lib/bus";
+import { fmtQty, isHidden } from "@/lib/privacy";
+import { fmtUsd } from "./NetWorth";
+import InfoTip from "./InfoTip";
+import Select from "./Select";
+import Skeleton from "./Skeleton";
+import { Empty, FieldError, RefreshButton, Seg, Sheet, SheetActions } from "./ui";
+
 interface Rule { tp: { pct: number; trim: number }[]; stop?: number; trail?: number; heat?: number }
-interface Level { id: number; target: number; sellPct: number; effPct: number; units: number; proceeds: number; profit: number | null }
+interface Step { price: number; pct: number }
+interface Plan { steps: Step[]; stop: number; trail: number } // 0 = off
 
 const SEL_KEY = "exitplan:sel";
-const draftKey = (s: Sel) => `exitplan:draft:${s.kind}:${s.symbol}`;
-const MAX_LEVELS = 6; // the saved exit rule stores at most six take-profit levels
-const EPS = 1e-9;
+const MAX_STEPS = 6; // the saved rule stores at most six
+const keyOf = (h: Pick<ZoneHolding, "kind" | "symbol">) => `${h.kind}:${h.symbol}`;
+const NONE: Plan = { steps: [], stop: 0, trail: 0 };
 
-/** Plain-number string for an input box. */
-function numStr(n: number): string {
-  if (!isFinite(n)) return "";
-  if (n >= 1000) return String(Math.round(n));
-  if (n >= 1) return String(Number(n.toFixed(2)));
-  return String(Number(n.toPrecision(4)));
+/** A tidy price for a target: $284, $12.35, $0.1712 */
+const tidy = (n: number) => (n >= 100 ? Math.round(n) : n >= 1 ? Number(n.toFixed(2)) : Number(n.toPrecision(4)));
+const num = (s: string) => { const n = Number(s.replace(/[$,%\s]/g, "")); return s.trim() && isFinite(n) ? n : null; };
+const pctText = (n: number) => `${Number(n.toFixed(1))}%`;
+const priceText = (n: number) => `$${fmtPrice(n)}`;
+const same = (a: Plan, b: Plan) => a.stop === b.stop && a.trail === b.trail && sameSteps(a.steps, b.steps);
+const sameSteps = (a: Step[], b: Step[]) => a.length === b.length && a.every((s, i) => Math.abs(s.price / b[i].price - 1) < 0.002 && Math.abs(s.pct - b[i].pct) < 0.05);
+
+function fromRule(r: Rule | undefined, cost: number): Plan {
+  if (!r) return NONE;
+  return {
+    steps: [...(r.tp ?? [])].sort((a, b) => a.pct - b.pct).map((t) => ({ price: tidy(cost * (1 + t.pct / 100)), pct: t.trim })),
+    stop: Math.abs(r.stop ?? 0), trail: r.trail ?? 0,
+  };
 }
-const parse = (s: string): number | null => {
-  const n = Number(s.replace(/,/g, "").trim());
-  return s.trim() !== "" && isFinite(n) && n > 0 ? n : null;
-};
-const money = (n: number) => fmtCents(n);
-const signedMoney = (n: number) => (isHidden() ? money(n) : `${n < 0 ? "−" : "+"}${money(Math.abs(n))}`);
-const signedPct = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toFixed(1)}%`;
-const mult = (n: number) => `${Number(n.toFixed(2))}×`;
-const units = (n: number) => (isHidden() ? "•••" : n.toLocaleString(undefined, { maximumFractionDigits: 6 }));
 
-const Label = ({ children }: { children: React.ReactNode }) => (
-  <div className="text-note font-semibold text-dim">{children}</div>
-);
+interface Ready { name: string; sub: string; steps: Step[] }
+/** Built from the higher of what you paid and today's price, so no step has already passed. */
+function readyMade(cost: number, now: number): Ready[] {
+  const base = Math.max(cost, now), of = base === now && now > cost ? "today's price" : "what you paid";
+  const back = Math.max(cost * 2, now * 1.1), backPct = Math.min(100, Math.ceil((cost / back) * 100));
+  return [
+    { name: "Sell on the way up", sub: `A quarter each at 1.5×, 2× and 3× ${of}. You keep the last quarter.`, steps: [1.5, 2, 3].map((m) => ({ price: tidy(base * m), pct: 25 })) },
+    { name: "Get your money back", sub: `Sell ${backPct}% at ${priceText(tidy(back))}. That covers what you paid, and the rest rides.`, steps: [{ price: tidy(back), pct: backPct }] },
+    { name: "Sell it all at one price", sub: `Everything at ${priceText(tidy(base * 1.5))}, 1.5× ${of}.`, steps: [{ price: tidy(base * 1.5), pct: 100 }] },
+  ];
+}
+
+function StepsSheet({ h, cost, plan, onClose, onDone }: { h: ZoneHolding; cost: number; plan: Plan; onClose: () => void; onDone: (p: Plan) => void }) {
+  const [rows, setRows] = useState(() => (plan.steps.length ? plan.steps : [{ price: tidy(Math.max(cost, h.price ?? 0) * 1.5), pct: 25 }]).map((s) => ({ price: String(s.price), pct: String(s.pct) })));
+  const [trail, setTrail] = useState(plan.trail ? String(plan.trail) : "");
+  const [err, setErr] = useState<string | null>(null);
+  const set = (i: number, patch: Partial<{ price: string; pct: string }>) => { setErr(null); setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r))); };
+  const total = rows.reduce((t, r) => t + (num(r.pct) ?? 0), 0);
+
+  const done = () => {
+    const steps = rows.filter((r) => r.price.trim() || r.pct.trim()).map((r) => ({ price: num(r.price) ?? 0, pct: num(r.pct) ?? 0 }));
+    const t = trail.trim() ? num(trail) : 0;
+    if (steps.some((s) => s.price <= 0 || s.pct <= 0)) return setErr("Each step needs a price and how much to sell.");
+    if (steps.some((s) => s.price <= cost)) return setErr(`Prices have to be above ${priceText(cost)}, what you paid.`);
+    if (total > 100.05) return setErr(`Your steps add up to ${pctText(total)}. Keep them to 100% or less.`);
+    if (t == null || t < 0 || t >= 100) return setErr("The drop from its high has to be between 1 and 99%.");
+    onDone({ ...plan, steps: steps.sort((a, b) => a.price - b.price), trail: t });
+  };
+
+  const cols = "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 items-center";
+  return (
+    <Sheet title="Your own steps" sub={`${h.symbol}, you paid ${isHidden() ? "$•••••" : priceText(cost)}`} onClose={onClose}>
+      <form className="sheet-form" noValidate onSubmit={(e) => { e.preventDefault(); done(); }}>
+        <div className="space-y-2">
+          <div className={`${cols} field-label`} aria-hidden><span>When it hits ($)</span><span>Sell (%)</span><span /></div>
+          {rows.map((r, i) => (
+            <div key={i} className={cols}>
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.price} aria-label={`Step ${i + 1}: price in dollars`} onChange={(e) => set(i, { price: e.target.value })} />
+              <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.pct} aria-label={`Step ${i + 1}: percent to sell`} onChange={(e) => set(i, { pct: e.target.value })} />
+              <button type="button" className="icon-btn !m-0 size-10 rounded-lg focus-visible:outline-2 focus-visible:outline-cyan" aria-label={`Remove step ${i + 1}`} onClick={() => { setErr(null); setRows(rows.filter((_, j) => j !== i)); }}><Trash2 size={15} aria-hidden /></button>
+            </div>
+          ))}
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" className="btn" disabled={rows.length >= MAX_STEPS}
+                    onClick={() => { const top = Math.max(cost, h.price ?? 0, ...rows.map((r) => num(r.price) ?? 0)); setRows([...rows, { price: String(tidy(top * 1.25)), pct: String(Math.min(25, Math.max(0, 100 - total)) || 25) }]); }}>
+              <Plus size={14} aria-hidden />Add a step
+            </button>
+            <span className={`text-note tabular-nums ${total > 100.05 ? "text-down font-semibold" : "text-dim"}`}>Sells {pctText(total)} in all</span>
+          </div>
+        </div>
+        <label className="field-wrap">
+          <span className="field-label">Also warn me if it drops this much from its high (%)</span>
+          <input className="field tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" placeholder="Optional" value={trail} onChange={(e) => { setErr(null); setTrail(e.target.value); }} />
+        </label>
+        <SheetActions error={err} submit="Use these steps" />
+      </form>
+    </Sheet>
+  );
+}
 
 export default function ExitPlanner() {
-  const [data, setData] = useState<ZonesResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [holdings, setHoldings] = useState<ZoneHolding[] | null>(null);
   const [rules, setRules] = useState<Record<string, Rule> | null>(null);
-  const [sel, setSel] = useState<Sel | null>(null);
-  const [rows, setRows] = useState<LadderRow[]>([]);
-  const [readyKey, setReadyKey] = useState<string | null>(null);
-  const [stop, setStop] = useState("");
-  const [trail, setTrail] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [sel, setSel] = useState<string>(() => { try { const s = JSON.parse(localStorage.getItem(SEL_KEY) || "null"); return s ? keyOf(s) : ""; } catch { return ""; } });
+  const [draft, setDraft] = useState<Plan | null>(null); // null = showing what's saved
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const nextId = useRef(1);
+  const [err, setErr] = useState<string | null>(null);
 
   const load = () => {
     setLoading(true);
     setFailed(false);
-    api.get<ZonesResponse>("/api/zones").then(setData).catch(() => setFailed(true)).finally(() => setLoading(false));
-    api.get<{ rules: Record<string, Rule> }>("/api/exits/rules").then((r) => setRules(r.rules ?? {})).catch(() => setRules((p) => p ?? {}));
+    Promise.all([api.get<ZonesResponse>("/api/zones"), api.get<{ rules: Record<string, Rule> }>("/api/exits/rules")])
+      .then(([z, r]) => { setHoldings(z.holdings); setRules(r.rules ?? {}); })
+      .catch(() => setFailed(true)).finally(() => setLoading(false));
   };
   useEffect(load, []);
 
-  const holdings = useMemo(() => data?.holdings ?? [], [data]);
+  const on = (k: string) => { const r = rules?.[k]; return !!r && (!!r.tp?.length || r.stop != null || r.trail != null); };
+  const h = holdings?.find((x) => keyOf(x) === sel) ?? holdings?.[0] ?? null;
+  const key = h ? keyOf(h) : "";
+  const cost = h?.cost_basis && h.cost_basis > 0 ? h.cost_basis : null;
+  const now = h?.price && h.price > 0 ? h.price : null;
+  const saved = useMemo(() => (cost ? fromRule(rules?.[key], cost) : NONE), [rules, key, cost]);
+  const plan = draft ?? saved;
+  const ready = cost ? readyMade(cost, now ?? cost) : [];
+  const choice = ready.findIndex((r) => sameSteps(r.steps, plan.steps));
+  const custom = plan.steps.length > 0 && choice < 0;
+  const active = on(key);
+  const changed = !!draft && !same(draft, saved);
 
-  // Default / remembered holding
-  useEffect(() => {
-    if (!holdings.length || sel) return;
-    let saved: Sel | null = null;
-    try { saved = JSON.parse(localStorage.getItem(SEL_KEY) || "null"); } catch { /* unavailable */ }
-    const hit = saved && holdings.find((h) => h.symbol === saved!.symbol && h.kind === saved!.kind);
-    const h = hit || holdings[0];
-    setSel({ kind: h.kind, symbol: h.symbol });
-  }, [holdings, sel]);
-
-  const holding: ZoneHolding | null = holdings.find((h) => sel && h.symbol === sel.symbol && h.kind === sel.kind) ?? null;
-  const key = sel ? `${sel.kind}:${sel.symbol}` : null;
-  const Q = holding?.qty ?? 0;
-  const c = holding?.cost_basis && holding.cost_basis > 0 ? holding.cost_basis : null;
-  const p = holding?.price && holding.price > 0 ? holding.price : null;
-  const base = c ?? p;
-  const savedRule = key && rules ? rules[key] ?? null : null;
-
-  // Load the draft for the chosen holding: local draft first, then the saved exit rule.
-  useEffect(() => {
-    if (!sel || !key || !holding || rules == null) return;
-    let next: LadderRow[] | null = null;
+  const change = (p: Plan) => { haptic(); setErr(null); setDraft(p); };
+  const choose = (k: string) => {
+    setSel(k); setDraft(null); setErr(null);
+    const x = holdings?.find((v) => keyOf(v) === k);
+    try { if (x) localStorage.setItem(SEL_KEY, JSON.stringify({ kind: x.kind, symbol: x.symbol })); } catch { /* unavailable */ }
+  };
+  const put = async (rule: Rule | null, msg: string) => {
+    setSaving(true); setErr(null);
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(sel)) || "null");
-      if (Array.isArray(d)) next = d.filter((r) => r && typeof r.price === "string" && typeof r.pct === "string").map((r) => ({ id: nextId.current++, price: r.price, pct: r.pct }));
-    } catch { /* unavailable */ }
-    if (!next) {
-      const tp = savedRule?.tp ?? [];
-      next = c && tp.length ? tp.map((t) => ({ id: nextId.current++, price: numStr(c * (1 + t.pct / 100)), pct: numStr(t.trim) })) : [];
-    }
-    setRows(next);
-    setStop(savedRule?.stop != null ? numStr(Math.abs(savedRule.stop)) : "");
-    setTrail(savedRule?.trail != null ? numStr(savedRule.trail) : "");
-    setNote(null);
-    setReadyKey(key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, holding?.symbol, rules == null]);
-
-  // Keep the draft per symbol so edits survive a reload.
-  useEffect(() => {
-    if (!sel || readyKey !== key) return;
-    try { localStorage.setItem(draftKey(sel), JSON.stringify(rows.map(({ price, pct }) => ({ price, pct })))); } catch { /* unavailable */ }
-  }, [rows, readyKey, key, sel]);
-
-  const choose = (s: Sel) => {
-    haptic();
-    setSel(s);
-    try { localStorage.setItem(SEL_KEY, JSON.stringify(s)); } catch { /* unavailable */ }
+      const r = await api.put<{ rules?: Record<string, Rule> }>("/api/exits/rule", { key, rule });
+      setRules(r.rules ?? (() => { const n = { ...rules }; if (rule) n[key] = rule; else delete n[key]; return n; })());
+      setDraft(null); haptic(); toast(msg);
+    } catch { setErr("Couldn't save the plan. Try again."); } finally { setSaving(false); }
+  };
+  const save = () => {
+    if (!cost || !h) return;
+    if (!plan.steps.length && !plan.stop && !plan.trail) { put(null, `${h.symbol} plan is off`); return; }
+    const heat = rules?.[key]?.heat;
+    put({
+      tp: plan.steps.map((s) => ({ pct: Number(((s.price / cost - 1) * 100).toFixed(2)), trim: s.pct })),
+      ...(plan.stop ? { stop: -plan.stop } : {}), ...(plan.trail ? { trail: plan.trail } : {}), ...(heat != null ? { heat } : {}),
+    }, `${h.symbol} plan is on`);
   };
 
-  // The math. Levels fill from the lowest target up; anything past 100% of the position is ignored.
-  const calc = useMemo(() => {
-    const valid = rows
-      .map((r) => ({ id: r.id, target: parse(r.price), sellPct: parse(r.pct) }))
-      .filter((r): r is { id: number; target: number; sellPct: number } => r.target != null && r.sellPct != null)
-      .sort((a, b) => a.target - b.target);
-    const rawTotal = valid.reduce((s, r) => s + r.sellPct, 0);
-    let left = 100;
-    const levels: Level[] = valid.map((r) => {
-      const effPct = Math.max(0, Math.min(r.sellPct, left));
-      left -= effPct;
-      const u = (Q * effPct) / 100;
-      return { id: r.id, target: r.target, sellPct: r.sellPct, effPct, units: u, proceeds: u * r.target, profit: c != null ? u * (r.target - c) : null };
-    });
-    const kept = Math.max(0, left);
-    const cashed = levels.reduce((s, l) => s + l.proceeds, 0);
-    const profit = c != null ? levels.reduce((s, l) => s + (l.profit ?? 0), 0) : null;
-    const lastTarget = levels.length ? levels[levels.length - 1].target : p;
-    const keptUnits = (Q * kept) / 100;
-    return { levels, byId: new Map(levels.map((l) => [l.id, l])), rawTotal, kept, cashed, profit, keptUnits, lastTarget, keptValue: lastTarget != null ? keptUnits * lastTarget : null };
-  }, [rows, Q, c, p]);
-
-  const over = calc.rawTotal > 100 + EPS;
-  const soldPct = 100 - calc.kept;
-
-  const setRow = (id: number, patch: Partial<LadderRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const addRow = () => {
-    haptic();
-    const top = Math.max(0, ...calc.levels.map((l) => l.target), ...rows.map((r) => parse(r.price) ?? 0));
-    const ref = top || p || c || 1;
-    const fresh = Math.max(0, 100 - calc.rawTotal);
-    setRows((rs) => [...rs, { id: nextId.current++, price: numStr(top ? ref * 1.25 : ref * 1.5), pct: numStr(fresh >= 25 ? 25 : fresh || 25) }]);
-  };
-  const removeRow = (id: number) => { haptic(); setRows((rs) => rs.filter((r) => r.id !== id)); };
-
-  const presets: { label: string; sub: string; build: () => [number, number][] }[] = base == null ? [] : [
-    { label: "Sell as it climbs", sub: `25% each at 2×, 3× and 4× ${c ? "your cost" : "today's price"}`, build: () => [[2, 25], [3, 25], [4, 25]] },
-    { label: "Sell in thirds", sub: "A third each when it's up 50%, 100% and 200%", build: () => [[1.5, 33], [2, 33], [3, 34]] },
-    c
-      ? { label: "Get your money back", sub: "Sell half when it doubles, keep the rest", build: () => [[2, 50]] }
-      : { label: "Sell half at double", sub: "Half goes at 2× today's price, keep the rest", build: () => [[2, 50]] },
-  ];
-  const applyPreset = (steps: [number, number][]) => {
-    if (base == null) return;
-    haptic();
-    setRows(steps.map(([m, pct]) => ({ id: nextId.current++, price: numStr(base * m), pct: String(pct) })));
-    setNote(null);
-  };
-
-  // Save to the exit rule: tp pct = target / cost − 1 (as %), trim = sell %; stop is stored negative.
-  const tpFromLevels = calc.levels.filter((l) => c != null && l.target > c).slice(0, MAX_LEVELS);
-  const dropped = calc.levels.length - tpFromLevels.length;
-  const stopV = parse(stop);
-  const trailV = parse(trail);
-  const canSave = !!key && c != null && (tpFromLevels.length > 0 || stopV != null || trailV != null) && !saving;
-  const hasSaved = !!savedRule && (!!savedRule.tp?.length || savedRule.stop != null || savedRule.trail != null);
-  const put = async (rule: Rule | null) => {
-    if (!key) return null;
-    setSaving(true);
-    try {
-      const res = await api.put<{ rules: Record<string, Rule> }>("/api/exits/rule", { key, rule });
-      setRules(res.rules ?? (() => { const n = { ...(rules ?? {}) }; if (rule) n[key] = rule; else delete n[key]; return n; })());
-      haptic();
-      return true;
-    } catch {
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-  const save = async () => {
-    if (!key || c == null) return;
-    const tp = tpFromLevels.map((l) => ({ pct: Number(((l.target / c - 1) * 100).toFixed(2)), trim: Number(l.effPct.toFixed(2)) }));
-    if (!tp.length && stopV == null && trailV == null) return;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { stop: _s, trail: _t, ...rest } = savedRule ?? {};
-    const rule: Rule = { ...rest, tp, ...(stopV != null ? { stop: -Math.abs(stopV) } : {}), ...(trailV != null ? { trail: trailV } : {}) };
-    const ok = await put(rule);
-    const parts = [tp.length ? `${tp.length} sell level${tp.length === 1 ? "" : "s"}` : "", stopV != null ? "a stop loss" : "", trailV != null ? "a trailing stop" : ""].filter(Boolean);
-    setNote(ok ? `Saved ${parts.join(", ").replace(/, ([^,]*)$/, " and $1")}. You'll get a notification when one is reached.` : "Couldn't save the plan. Try again.");
-  };
-  const removePlan = async () => {
-    const ok = await put(null);
-    if (ok) { setRows([]); setStop(""); setTrail(""); setNote("Plan removed."); } else setNote("Couldn't remove the plan. Try again.");
-  };
-
-  const planned = useMemo(() => new Set(Object.entries(rules ?? {}).filter(([, v]) => v && (v.tp?.length || v.stop != null || v.trail != null)).map(([k]) => k)), [rules]);
-  const hasRows = rows.length > 0;
-  const allNow = p != null ? Q * p : null;
-  const planTotal = calc.cashed + (calc.keptValue ?? 0);
-  const diff = allNow != null ? planTotal - allNow : null;
-  const sym = holding?.symbol ?? "";
+  const out = h ? plan.steps.reduce((t, s) => t + (h.qty * s.pct * s.price) / 100, 0) : 0;
+  const kept = Math.max(0, 100 - plan.steps.reduce((t, s) => t + s.pct, 0));
+  const stops = [...new Set([0, 10, 20, 30, plan.stop])].sort((a, b) => a - b);
+  const card = (sel: boolean) => `w-full min-h-[64px] flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan ${sel ? "border-up/60 bg-up/10" : "border-edge2 hover:bg-panel2/60"}`;
+  const Dot = ({ on }: { on: boolean }) => (
+    <span aria-hidden className={`size-5 shrink-0 rounded-full border flex items-center justify-center ${on ? "border-up bg-up text-on-up" : "border-faint"}`}>{on && <Check size={13} strokeWidth={3} />}</span>
+  );
 
   return (
     <section className="panel">
@@ -214,206 +171,124 @@ export default function ExitPlanner() {
         <span className="panel-title"><Target size={14} /> Sell plan</span>
         <div className="flex items-center gap-2">
           <InfoTip topic="the sell plan">
-            <p>Plan your sells like a budget: pick the prices you would sell at and how much of today&apos;s position goes at each one. The totals show what you would cash out and keep.</p>
-            <p>Saved plans are checked every 10 minutes and you get a notification when a level is reached. You can also add a stop loss or a trailing stop to protect the downside.</p>
+            <p>Decide now what price you would sell at, so you don&apos;t have to decide in the moment.</p>
+            <p>Aero never sells anything. It checks prices every 10 minutes and sends you one notification at each step.</p>
+            <p>Not financial advice. Taxes aren&apos;t included.</p>
           </InfoTip>
           <RefreshButton what="holdings" busy={loading} onClick={load} />
         </div>
       </div>
 
-      {loading && !data && <div className="p-3 space-y-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></div>}
-      {failed && !data && <Empty retry={load}>Couldn&apos;t load your holdings.</Empty>}
-
-      {data && (
-        <>
-          {/* Picker */}
-          <div className="px-4 py-3 border-b border-edge">
-            <div className="flex gap-1.5 overflow-x-auto pr-6 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]" data-noswipe>
-              {holdings.map((h) => {
-                const on = sel?.symbol === h.symbol && sel.kind === h.kind;
-                return (
-                  <button key={`${h.kind}-${h.symbol}`} onClick={() => choose({ kind: h.kind, symbol: h.symbol })} aria-pressed={on}
-                          className="chip">
-                    {h.symbol}
-                    {planned.has(`${h.kind}:${h.symbol}`) && <><span className="w-1.5 h-1.5 rounded-full bg-up" aria-hidden /><span className="sr-only"> (has a plan)</span></>}
-                  </button>
-                );
-              })}
-              {holdings.length === 0 && <span className="text-note text-dim self-center">No holdings yet</span>}
+      {failed && !holdings ? <Empty retry={load}>Couldn&apos;t load your holdings.</Empty>
+        : !holdings || !rules ? <div className="p-4 space-y-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-48 w-full" /></div>
+        : !h ? <Empty action={{ label: "Add holdings", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Add what you hold to plan when to sell it.</Empty>
+        : (
+        <div className="p-4 space-y-5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="w-full sm:w-56">
+              <Select aria-label="Holding" className="field !min-h-12 !text-head font-bold" value={key} onChange={choose}>
+                {holdings.map((x) => <option key={keyOf(x)} value={keyOf(x)}>{x.symbol}{on(keyOf(x)) ? " (plan on)" : ""}</option>)}
+              </Select>
             </div>
+            <p className="text-body text-dim tabular-nums">
+              {cost && <>You paid <b className="text-txt">{isHidden() ? "$•••••" : priceText(cost)}</b>. </>}
+              {now && <>It&apos;s <b className="text-txt">{priceText(now)}</b> now</>}
+              {cost && now && <>, <b className={now >= cost ? "text-up" : "text-down"}>{fmtPct((now / cost - 1) * 100)}</b></>}{now && "."}
+            </p>
           </div>
 
-          {holdings.length === 0 ? (
-            <Empty action={{ label: "Add holdings", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>Add what you hold to plan when to sell it.</Empty>
-          ) : !holding ? null : (
-            <div className="p-4 max-lg:space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-6 lg:items-start">
+          {!cost ? (
+            <Empty action={{ label: "Add what you paid", onClick: () => navigate({ tab: "wealth", anchor: "sec-wealth" }) }}>
+              A plan is measured from what you paid for {h.symbol}, and Aero doesn&apos;t have that yet.
+            </Empty>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2 lg:gap-8 items-start">
+              <div className="space-y-2">
+                <h3 className="text-body font-bold text-txt" id="plan-pick">Pick a plan</h3>
+                <div role="radiogroup" aria-labelledby="plan-pick" className="space-y-2">
+                  {ready.map((r, i) => (
+                    <button key={r.name} type="button" role="radio" aria-checked={i === choice} onClick={() => change({ ...plan, steps: r.steps })} className={card(i === choice)}>
+                      <Dot on={i === choice} />
+                      <span className="min-w-0">
+                        <span className="block text-body font-semibold text-txt">{r.name}</span>
+                        <span className="block text-note text-dim leading-snug tabular-nums">{r.sub}</span>
+                      </span>
+                    </button>
+                  ))}
+                  <button type="button" role="radio" aria-checked={custom} aria-haspopup="dialog" onClick={() => { haptic(); setEditing(true); }} className={card(custom)}>
+                    <Dot on={custom} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-semibold text-txt">My own steps</span>
+                      <span className="block text-note text-dim leading-snug">{custom ? "Tap to change these steps." : "Set your own prices and amounts."}</span>
+                    </span>
+                    <Pencil size={15} aria-hidden className="shrink-0 text-faint" />
+                  </button>
+                </div>
+              </div>
+
               <div className="space-y-4 min-w-0">
-              <dl className="grid grid-cols-3 gap-3">
-                {([["You hold", `${units(Q)} ${sym}`], ["Your cost", c == null ? "Not set" : isHidden() ? "$•••••" : `$${fmtPrice(c)}`], ["Price now", p != null ? `$${fmtPrice(p)}` : "—"]] as const).map(([k, v]) => (
-                  <div key={k} className="min-w-0">
-                    <dt className="text-note text-dim">{k}</dt>
-                    <dd className="text-title font-semibold leading-tight tabular-nums text-txt truncate">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-
-              {/* Nothing planned yet: ready-made plans to start from */}
-              {!hasRows && presets.length > 0 && (
-                <div className="space-y-2">
-                  <Label>Start with a ready-made plan</Label>
-                  <ul id="exit-presets" className="rounded-xl border border-edge2 bg-panel2/40 divide-y divide-edge overflow-hidden">
-                    {presets.map((ps) => (
-                      <li key={ps.label}>
-                        <button onClick={() => applyPreset(ps.build())}
-                                className="w-full min-h-[56px] flex items-center gap-3 px-3 py-2 text-left hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan">
-                          <span className="flex-1 min-w-0">
-                            <span className="block text-body font-semibold text-txt">{ps.label}</span>
-                            <span className="block text-note text-dim">{ps.sub}</span>
-                          </span>
-                          <ChevronRight size={16} className="text-faint shrink-0" aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Totals */}
-              {hasRows && <div className="rounded-xl border border-edge bg-panel2/40 p-3 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="min-w-0">
-                    <Label>Total cashed out</Label>
-                    <div className="mt-1 text-[22px] leading-none font-bold tabular-nums text-txt truncate">{money(calc.cashed)}</div>
-                  </div>
-                  <div className="min-w-0">
-                    <Label>Total profit</Label>
-                    <div className={`mt-1 text-[22px] leading-none font-bold tabular-nums truncate ${calc.profit == null || !calc.levels.length ? "text-dim" : calc.profit >= 0 ? "text-up" : "text-down"}`}>
-                      {calc.profit == null || !calc.levels.length ? "—" : signedMoney(calc.profit)}
-                    </div>
-                  </div>
-                  <div className="col-span-2 min-w-0">
-                    <Label>Still holding</Label>
-                    <div className="mt-1 text-body tabular-nums text-txt">
-                      <span className="font-bold">{units(calc.keptUnits)} {sym}</span>
-                      <span className="text-dim"> · {calc.keptValue != null ? money(calc.keptValue) : "—"}{calc.lastTarget != null ? ` at $${fmtPrice(calc.lastTarget)}` : ""}</span>
-                    </div>
-                  </div>
-                </div>
-
                 <div>
-                  <div role="img" aria-label={`Position: ${soldPct.toFixed(0)}% sold across ${calc.levels.length} levels, ${calc.kept.toFixed(0)}% kept`}
-                       className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-                    {calc.levels.filter((l) => l.effPct > 0).map((l, i) => (
-                      <div key={l.id} className="h-full bg-up first:rounded-l-full" style={{ width: `${l.effPct}%`, opacity: Math.max(0.35, 1 - i * 0.18) }} />
-                    ))}
-                    <div className="h-full flex-1 bg-edge2 last:rounded-full" style={{ minWidth: calc.kept > 0 ? undefined : 0 }} />
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-caption text-dim tabular-nums">
-                    <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-up" aria-hidden />Sold {Number(soldPct.toFixed(1))}%{calc.levels.length ? ` in ${calc.levels.length} level${calc.levels.length === 1 ? "" : "s"}` : ""}</span>
-                    <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-edge2" aria-hidden />Kept {Number(calc.kept.toFixed(1))}%</span>
-                  </div>
+                  <h3 className="text-body font-bold text-txt">What happens</h3>
+                  {plan.steps.length === 0 ? (
+                    <p className="mt-1 text-body text-dim">Pick a plan to see each step and what it pays.</p>
+                  ) : (
+                    <ol className="mt-2">
+                      {plan.steps.map((s, i) => {
+                        const hit = now != null && now >= s.price;
+                        return (
+                          <li key={i} className="relative flex gap-3 pb-4">
+                            <span aria-hidden className="absolute left-[13px] top-7 bottom-0 w-0.5 bg-edge2" />
+                            <span aria-hidden className={`relative size-7 shrink-0 rounded-full flex items-center justify-center text-note font-bold tabular-nums ${hit ? "bg-up text-on-up" : "bg-panel2 text-txt"}`}>{hit ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-head font-semibold text-txt tabular-nums">At {priceText(s.price)}</span>
+                              <span className="block text-note text-dim tabular-nums">{hit ? "Reached" : now ? `${fmtPct((s.price / now - 1) * 100, 0)} from here` : ""}</span>
+                            </span>
+                            <span className="text-right">
+                              <span className="block text-head font-semibold text-txt tabular-nums">Sell {pctText(s.pct)}</span>
+                              <span className="block text-note text-dim tabular-nums">{fmtUsd((h.qty * s.pct * s.price) / 100)}</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                      <li className="flex gap-3">
+                        <span aria-hidden className="size-7 shrink-0 rounded-full border-2 border-edge2" />
+                        <span className="min-w-0 flex-1 text-body text-txt leading-snug tabular-nums pt-0.5">
+                          {kept > 0.05 ? <>Keep {pctText(kept)}, {fmtQty((h.qty * kept) / 100, 4)} {h.symbol}. </> : "All sold. "}
+                          <span className="text-dim">You&apos;d have taken out <b className="text-txt">{fmtUsd(out)}</b>, against {fmtUsd(h.qty * cost)} paid for all of it.</span>
+                        </span>
+                      </li>
+                    </ol>
+                  )}
                 </div>
 
-                {over && (
-                  <p role="status" className="text-note text-amber leading-snug">
-                    Your levels add up to {Number(calc.rawTotal.toFixed(1))}% of the position. Only the first 100% counts, starting from the lowest target.
-                  </p>
-                )}
-              </div>}
-
-              </div>
-              <div className="space-y-4 min-w-0">
-              {c == null && (
-                <p className="text-note text-dim leading-snug">
-                  No cost basis on file, so profit can&apos;t be worked out and presets use today&apos;s price.{" "}
-                  <button className="text-up font-semibold underline-offset-2 hover:underline min-h-10 focus-visible:outline-2 focus-visible:outline-cyan" onClick={() => navigate({ tab: "wealth", anchor: "sec-wealth" })}>Add cost basis in Wealth</button>
-                </p>
-              )}
-
-              {/* Ladder */}
-              <div className="space-y-2">
-                <Label>Sell ladder</Label>
-                {!hasRows && <p className="text-note text-dim">No sell levels yet. Pick a ready-made plan or add your own level.</p>}
-                {hasRows && (
-                  <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 px-0.5 field-label" aria-hidden>
-                    <span>Target price ($)</span><span>Sell (% of position)</span><span />
-                  </div>
-                )}
-                {rows.map((r, i) => {
-                  const l = calc.byId.get(r.id);
-                  const clipped = l != null && l.effPct < l.sellPct - EPS;
-                  return (
-                    <div key={r.id}>
-                      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2 items-center">
-                        <input className="field !h-10 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={r.price} aria-label={`Level ${i + 1} target price in dollars`}
-                               onChange={(e) => setRow(r.id, { price: e.target.value })} />
-                        <input className="field !h-10 tabular-nums" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={r.pct} aria-label={`Level ${i + 1} percent of position to sell`}
-                               onChange={(e) => setRow(r.id, { pct: e.target.value })} />
-                        <button onClick={() => removeRow(r.id)} aria-label={`Remove level ${i + 1}`}
-                                className="h-10 w-10 inline-flex items-center justify-center rounded-md text-faint hover:text-down focus-visible:outline-2 focus-visible:outline-cyan">
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                      <p className="mt-1 px-0.5 text-note text-dim tabular-nums leading-snug">
-                        {l ? (
-                          <>
-                            {units(l.units)} {sym} · {money(l.proceeds)}
-                            {l.profit != null && <> · <span className={l.profit >= 0 ? "text-up" : "text-down"}>{signedMoney(l.profit)}</span></>}
-                            {c != null ? <> · {mult(l.target / c)}</> : p != null ? <> · {signedPct((l.target / p - 1) * 100)} vs today</> : null}
-                            {clipped && <span className="text-amber"> · only {Number(l.effPct.toFixed(1))}% fits</span>}
-                          </>
-                        ) : (
-                          <span className="text-faint">Enter a price and a percent to see the numbers.</span>
-                        )}
-                      </p>
-                    </div>
-                  );
-                })}
-                <div className="flex flex-wrap gap-2">
-                  <button className="btn" onClick={addRow} disabled={rows.length >= 12}><Plus size={14} /> Add level</button>
-                  {hasRows && <button className="btn" onClick={() => { haptic(); setRows([]); setNote(null); }}>Start over</button>}
+                <div className="space-y-2">
+                  <h3 className="text-body font-bold text-txt">Warn me if it falls below what I paid</h3>
+                  <Seg label="Warn me if it falls below what I paid" value={plan.stop} onChange={(v) => change({ ...plan, stop: v })}
+                       options={stops.map((v) => [v, v ? `${pctText(v)}` : "Off"] as const)} />
+                  {(plan.stop > 0 || plan.trail > 0) && (
+                    <p className="text-note text-dim tabular-nums">
+                      {plan.stop > 0 && <>That&apos;s {isHidden() ? "that far under your cost" : priceText(cost * (1 - plan.stop / 100))}{now && now <= cost * (1 - plan.stop / 100) ? ", and it's already there" : ""}. </>}
+                      {plan.trail > 0 && <>You also get a warning {pctText(plan.trail)} below its 3-month high.</>}
+                    </p>
+                  )}
                 </div>
-              </div>
 
-              {/* Downside protection */}
-              <div className="space-y-2">
-                <Label>Protect the downside</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="field-wrap"><span className="field-label">Stop loss (% below cost)</span>
-                    <input className="field !h-10 tabular-nums w-full" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={stop} onChange={(e) => setStop(e.target.value)} /></label>
-                  <label className="field-wrap"><span className="field-label">Trailing stop (% off high)</span>
-                    <input className="field !h-10 tabular-nums w-full" inputMode="decimal" autoComplete="off" enterKeyHint="done" value={trail} onChange={(e) => setTrail(e.target.value)} /></label>
+                <div className="space-y-2">
+                  <FieldError msg={err} />
+                  {(changed || !active) && (
+                    <button type="button" className="btn btn-primary btn-lg w-full" onClick={save} disabled={saving || !changed}>
+                      {saving ? "Saving…" : active ? "Save changes" : "Turn on this plan"}
+                    </button>
+                  )}
+                  {active && !changed && <p className="flex items-center gap-2 text-body text-txt"><Check size={16} aria-hidden className="text-up shrink-0" />This plan is on. You&apos;ll get a notification at each step.</p>}
+                  {active && <button type="button" className="btn btn-lg btn-quiet-danger w-full" disabled={saving} onClick={() => put(null, `${h.symbol} plan is off`)}>Turn off</button>}
                 </div>
-                <p className="text-note text-dim leading-snug">Optional. You get a notification if price falls this far below your cost, or this far off its high.</p>
-              </div>
-
-              {/* Compare with selling everything now */}
-              {allNow != null && hasRows && diff != null && (
-                <p className="text-body text-dim leading-snug tabular-nums">
-                  Selling everything today gives <span className="text-txt font-semibold">{money(allNow)}</span>. If every target is reached, this plan is{" "}
-                  <span className={`font-semibold ${diff >= 0 ? "text-up" : "text-down"}`}>{isHidden() ? "" : money(Math.abs(diff)) + " "}{diff >= 0 ? "more" : "less"}</span>.
-                </p>
-              )}
-
-              {/* Save: only once there is something to save or remove */}
-              {(hasRows || hasSaved || !!stop || !!trail || note) && <div className="border-t border-edge pt-4 space-y-2">
-                  <button className="btn btn-primary btn-lg w-full" onClick={save} disabled={!canSave}>{saving ? "Saving…" : "Save plan"}</button>
-                  {hasSaved && <button className="btn btn-lg btn-quiet-danger w-full" onClick={removePlan} disabled={saving}>Remove plan</button>}
-                <p className="text-note text-dim leading-snug" aria-live="polite">
-                  {c == null
-                    ? "Saving needs a cost basis, because levels and stops are measured against your cost. Add one in Wealth."
-                    : note ?? (dropped > 0
-                      ? `${dropped} level${dropped === 1 ? " is" : "s are"} at or below your cost or past the six-level limit and won't be saved.`
-                      : "Saved plans are checked every 10 minutes and you get a notification when a level is reached.")}
-                </p>
-              </div>}
               </div>
             </div>
           )}
-
-          <p className="px-4 py-3 text-note text-dim border-t border-edge">Planning tool, not financial advice. Taxes not included.</p>
-        </>
+        </div>
       )}
+      {editing && h && cost && <StepsSheet h={h} cost={cost} plan={plan} onClose={() => setEditing(false)} onDone={(p) => { setEditing(false); change(p); }} />}
     </section>
   );
 }

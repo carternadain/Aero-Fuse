@@ -15,6 +15,7 @@ import CashItemSheet from "./CashItemSheet";
 import CashImport from "./CashImport";
 import Skeleton from "./Skeleton";
 import { apiError, money, scheduleText, signedMoney, upcomingDate, type CashItem, type CashPayload, type ItemType } from "./cashShared";
+import Select from "./Select";
 import { Empty, FieldError, MoreButton, Sheet, SheetActions } from "./ui";
 
 const GROUPS: { type: ItemType; title: string }[] = [
@@ -316,10 +317,10 @@ function Setup({ d, onDone, onImport }: { d: CashPayload; onDone: (p: CashPayloa
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); go(); }} noValidate>
         <label className="field-wrap">
           <span className="field-label">Account</span>
-          <select className="field" value={sel} onChange={(e) => pick(e.target.value)}>
+          <Select className="field" value={sel} onChange={pick}>
             {assets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             <option value="new">New account</option>
-          </select>
+          </Select>
         </label>
         {creating && (
           <label className="field-wrap">
@@ -383,9 +384,9 @@ function EntrySheet({ mode, d, onClose, onDone }: {
         {spent && (
           <label className="field-wrap">
             <span className="field-label">Category</span>
-            <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <Select className="field" value={category} onChange={setCategory}>
               {EXPENSE_CATS.map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}
-            </select>
+            </Select>
           </label>
         )}
         <label className="field-wrap">
@@ -441,16 +442,16 @@ function MoveSheet({ d, onClose, onDone }: { d: CashPayload; onClose: () => void
         <div className="grid grid-cols-2 gap-3">
           <label className="field-wrap">
             <span className="field-label">From</span>
-            <select className="field" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <Select className="field" value={from} onChange={setFrom}>
               {assets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="field-wrap">
             <span className="field-label">To</span>
-            <select className="field" value={to} onChange={(e) => setTo(e.target.value)}>
+            <Select className="field" value={to} onChange={setTo}>
               {!to && <option value="">Choose one</option>}
               {assets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         <FieldError msg={tried ? accErr : null} />

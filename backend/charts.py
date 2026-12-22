@@ -207,6 +207,20 @@ def series(kind: str, sym: str, rng: str) -> Series:
     hit = _get(key, ttl)
     if hit is not None:
         return hit  # type: ignore[return-value]
+    fetch = lambda: market_data.fetch_once(key, ttl, lambda: _fetch_series(kind, sym, rng, key))  # noqa: E731
+    if market_data.page_is_waiting():  # the last line now, the fresh one behind it
+        old = _get(key, ttl + market_data.STALE_OK)
+        if old is not None:
+            market_data.refresh_soon(key, fetch)
+            return old  # type: ignore[return-value]
+    return fetch()
+
+
+def _fetch_series(kind: str, sym: str, rng: str, key: str) -> Series:
+    gran, span, period, interval, ttl, _ = RANGES[rng]
+    if _get(f"{key}:miss", min(ttl, 300)):  # e.g. a coin Coinbase doesn't list, or LIVE after the close
+        return []
+    fresh = True
     try:
         s = _coinbase(sym, gran, span) if kind == "crypto" else _yahoo(sym, period, interval)
         if kind == "crypto" and not s and gran >= 86_400:  # not on Coinbase: daily bars elsewhere
@@ -216,10 +230,13 @@ def series(kind: str, sym: str, rng: str) -> Series:
             s = [pt for pt in s if pt[0] >= cutoff]
     except Exception as e:
         print(f"[charts] {kind} {sym} {rng} error: {e}")
-        s = _get(f"{key}:stale", 86_400) or []  # type: ignore[assignment]
+        s, fresh = _get(f"{key}:stale", 86_400) or [], False  # type: ignore[assignment]
     if s:
         _set(key, s)
-        _set(f"{key}:stale", s)
+        if fresh:
+            _set(f"{key}:stale", s)
+    else:
+        _set(f"{key}:miss", True)
     return s
 
 

@@ -1,6 +1,7 @@
 """News fetching: CryptoPanic if a key is set, otherwise Google News RSS (free, no key)."""
 
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 
@@ -10,6 +11,56 @@ CRYPTOPANIC_KEY = os.getenv("CRYPTOPANIC_API_KEY", "")
 CACHE_TTL = 600  # seconds
 
 _cache: dict[str, tuple[float, list[dict]]] = {}
+
+# ── Plain headlines ───────────────────────────────────────
+# Rules, not AI: they shorten and calm a headline but never add anything it didn't say.
+# The original stays in `full_title`.
+
+_LABEL = re.compile(r"^(breaking( news)?|exclusive|just in|watch|video|opinion|analysis|update \d+|live updates?|market talk)\s*[:\-|]\s*", re.I)
+_TICKER = re.compile(r"\s*\((?:(?:NASDAQ|NYSE|NYSEARCA|AMEX|OTC\w*|CRYPTO)\s*:\s*)?\$?[A-Z.]{1,6}\)|\s+\$[A-Z]{1,5}\b|\s*\((?:NASDAQ|NYSE|NYSEARCA)\s*:\s*[A-Z.]+\)")
+_TEASER = re.compile(r"^(here'?s|here is|here are|why |what |should you|is it|is now|time to|this is|find out|read |don'?t miss|what'?s next|buy,? sell)", re.I)
+_CALM = [(re.compile(rf"\b({a})\b", re.I), b) for a, b in [
+    ("skyrockets|soars|surges|rockets|explodes|spikes", "jumps"), ("skyrocketed|soared|surged|rocketed|spiked", "jumped"),
+    ("skyrocketing|soaring|surging|spiking", "jumping"),
+    ("plummets|plunges|tanks|nosedives|craters|tumbles|sinks", "falls"), ("plummeted|plunged|tanked|cratered|tumbled|sank", "fell"),
+    ("plummeting|plunging|tanking|cratering|tumbling|sinking", "falling"),
+    ("slams|blasts|rips", "criticizes"), ("massive|monster|stunning|shocking|jaw-dropping|explosive", "big"),
+]]
+_CUT = re.compile(r"\s+(?:amid|while)\s+|\s+[—–]\s+|\s+-\s+|\s+\|\s+|;\s+|\.{3}|…", re.I)
+LONG = 72
+# "XYZ LLC sells 1,204 shares of ..." filings, posted by the thousand and useful to nobody here
+_FILING = re.compile(r"\b(shares|stake|position|holdings)\b.*\b(LLC|L\.?P\.?|Inc\.?|Ltd|Advis\w+|Capital|Management|Partners|Trust|Bank)\b"
+                     r"|\b(LLC|L\.?P\.?|Ltd|Advis\w+|Capital Management|Partners|Trust)\b.*\b(shares|stake|position|holdings)\b", re.I)
+
+
+def plain_title(title: str, source: str = "") -> str:
+    """The headline without its publisher, hype words, ticker codes and teasers."""
+    t = re.sub(r"\s+", " ", title).strip()
+    if source and t.lower().endswith(f" - {source.lower()}"):
+        t = t[: -len(source) - 3].rstrip()
+    base = t
+    t = _TICKER.sub("", _LABEL.sub("", t))
+    parts = [p for p in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'])", t) if p]
+    said = [p for p in parts if not p.endswith("?") and not _TEASER.match(p)]
+    if said and len(said[0]) >= 20:
+        t = said[0]
+    head, colon, tail = t.partition(": ")
+    if colon and len(head) >= 20 and _TEASER.match(tail):
+        t = head
+    for rx, word in _CALM:
+        t = rx.sub(word, t)
+    if len(t) > LONG:  # stop at the first natural break that still leaves a whole thought
+        for m in _CUT.finditer(t):
+            if 28 <= m.start() <= LONG + 10:
+                t = t[: m.start()]
+                break
+    t = t.strip(" ,;:-|!").rstrip(".")
+    return t[0].upper() + t[1:] if len(t) >= 12 else base
+
+
+def is_filing(title: str) -> bool:
+    return bool(_FILING.search(title))
+
 
 MACRO_QUERY = "Federal Reserve OR FOMC OR CPI inflation OR jobs report market"
 
@@ -40,7 +91,8 @@ def fetch_cryptopanic(symbols: list[str]) -> list[dict]:
     for post in resp.json().get("results", [])[:25]:
         items.append({
             "id": f"cp-{post.get('id')}",
-            "title": post.get("title", ""),
+            "title": plain_title(post.get("title", "")),
+            "full_title": post.get("title", ""),
             "url": post.get("url", ""),
             "source": (post.get("source") or {}).get("title", "CryptoPanic"),
             "published": post.get("published_at", ""),
@@ -59,15 +111,19 @@ def fetch_google_news(query: str, tag: str) -> list[dict]:
     resp.raise_for_status()
     root = ET.fromstring(resp.content)
     items = []
-    for i, item in enumerate(root.iter("item")):
-        if i >= 8:
+    for item in root.iter("item"):
+        if len(items) >= 8:
             break
         title = item.findtext("title") or ""
+        if is_filing(title):
+            continue
+        source = item.findtext("source") or "Google News"
         items.append({
             "id": f"gn-{tag}-{abs(hash(title)) % 10**10}",
-            "title": title,
+            "title": plain_title(title, source),
+            "full_title": title.removesuffix(f" - {source}"),
             "url": item.findtext("link") or "",
-            "source": (item.findtext("source") or "Google News"),
+            "source": source,
             "published": item.findtext("pubDate") or "",
             "symbols": [tag] if tag != "MACRO" else [],
         })

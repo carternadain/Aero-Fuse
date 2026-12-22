@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtCents, setHidden, usePrivacy } from "@/lib/privacy";
+import { useLive } from "@/lib/live";
+import { recall, remember } from "@/lib/remember";
 import { fmtUsd } from "./NetWorth";
 import AnimatedNumber from "./AnimatedNumber";
 import Skeleton from "./Skeleton";
@@ -66,12 +68,21 @@ function thin(rows: Row[], stepDays: number): Row[] {
 
 export default function NetWorthHistory() {
   const hidden = usePrivacy();
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [range, setRange] = useState<HRange>("3M");
+  const [saved, setSaved] = useState<Row[] | null>(null);
+  // What you're worth right now. Every range ends on this one figure, so switching ranges never changes it.
+  const { totals, loaded, cached, updatedAt } = useLive();
+  const [range, setRange] = useState<HRange>("1D");
   const [scrub, setScrub] = useState<{ t: number; p: number } | null>(null);
-  const [live, setLive] = useState<NwChart | null>(null);
-  const [hasLive, setHasLive] = useState(false); // intraday data actually varies (live-priced holdings)
-  const picked = useRef(false);
+  // Lines already fetched, by range, so going back to one draws at once while it refreshes.
+  const [lives, setLives] = useState<Partial<Record<HRange, NwChart>>>({});
+  const keepLive = (r: HRange, d: NwChart) => {
+    setLives((cur) => ({ ...cur, [r]: d }));
+    remember(`nw:${r}`, d);
+  };
+  // Whether the intraday line actually moves (live-priced holdings), and whether estimated earlier days
+  // are in. Until each is known its ranges are offered, so the picker doesn't grow while Home loads.
+  const [hasLive, setHasLive] = useState(true);
+  const [histReady, setHistReady] = useState(false);
   const [bench, setBench] = useState(false);                          // compare to the S&P 500
   const [spy, setSpy] = useState<{ t: number; p: number }[] | null>(null);
   useEffect(() => { try { setBench(localStorage.getItem(BENCH_KEY) === "1"); } catch { /* private mode */ } }, []);
@@ -92,19 +103,29 @@ export default function NetWorthHistory() {
   useEffect(() => {
     try {
       const r = localStorage.getItem(KEY) as HRange | null;
-      if (r && RANGES.some((x) => x.key === r)) { picked.current = true; setRange(r); }
+      if (r && RANGES.some((x) => x.key === r)) setRange(r);
     } catch { /* private mode */ }
   }, []);
 
   useEffect(() => {
     let alive = true;
-    // Recorded days first (instant), then the same list with estimated earlier days prepended.
+    // What this device last showed first, then recorded days, then the same list with estimated earlier days prepended.
+    const old = recall<Row[]>("nw:history");
+    if (old) setSaved(old);
+    const lines: Partial<Record<HRange, NwChart>> = {};
+    for (const k of LIVE_KEYS) { const d = recall<NwChart>(`nw:${k}`); if (d) lines[k] = d; }
+    setLives((cur) => ({ ...lines, ...cur }));
     api.get<Row[]>("/api/networth/history")
-      .then((d) => { if (alive) setRows((cur) => cur ?? (Array.isArray(d) ? d : [])); })
-      .catch(() => { if (alive) setRows((cur) => cur ?? []); });
+      .then((d) => { if (alive) setSaved((cur) => cur ?? (Array.isArray(d) ? d : [])); })
+      .catch(() => { if (alive) setSaved((cur) => cur ?? []); });
     api.get<Row[]>("/api/networth/history?estimate=true")
-      .then((d) => { if (alive && Array.isArray(d) && d.length) setRows((cur) => (!cur || d.length >= cur.length ? d : cur)); })
-      .catch(() => { /* recorded days are enough */ });
+      .then((d) => {
+        if (!alive || !Array.isArray(d) || !d.length) return;
+        setSaved((cur) => (!cur || d.length >= cur.length ? d : cur));
+        remember("nw:history", d);
+      })
+      .catch(() => { /* recorded days are enough */ })
+      .finally(() => { if (alive) setHistReady(true); });
     // Probe intraday data: only offer Live/1D/1W (and default to 1D) when the line actually moves.
     api.get<NwChart>("/api/networth/chart?range=1D")
       .then((d) => {
@@ -112,13 +133,24 @@ export default function NetWorthHistory() {
         const ps = (d?.points ?? []).map((x) => x.p);
         const varies = ps.length > 2 && Math.max(...ps) - Math.min(...ps) > 0.005;
         setHasLive(varies);
-        if (varies && !picked.current) setRange("1D");
+        if (varies) keepLive("1D", d);
         // A remembered Live/1D/1W pick with no live data would show an empty hero: fall back to history.
         if (!varies) setRange((r) => (isLiveRange(r) ? "3M" : r));
       })
-      .catch(() => { if (alive) setRange((r) => (isLiveRange(r) ? "3M" : r)); });
+      .catch(() => {
+        if (!alive || recall("nw:1D")) return; // keep the last line rather than drop its ranges
+        setHasLive(false);
+        setRange((r) => (isLiveRange(r) ? "3M" : r));
+      });
     return () => { alive = false; };
   }, []);
+
+  // Saved days, with today's row (saved hourly, so it can lag a holdings edit) replaced by the current totals.
+  const today = new Date(updatedAt || Date.now()).toISOString().slice(0, 10); // saved days are UTC dates
+  const rows = useMemo<Row[] | null>(() => {
+    if (!saved || !totals) return saved;
+    return [...saved.filter((r) => r.date < today), { date: today, ...totals, source: "live" }];
+  }, [saved, totals, today]);
 
   // History ranges the data actually reaches; a remembered pick beyond them shows the longest one.
   const spanDays = rows && rows.length > 1 ? (ms(rows[rows.length - 1].date) - ms(rows[0].date)) / DAY : 0;
@@ -126,29 +158,38 @@ export default function NetWorthHistory() {
     const out = [HIST[0]];
     for (let i = 1; i < HIST.length; i++) {
       const prev = HIST[i - 1].days ?? Infinity;
-      if (spanDays > prev + 1) out.push(HIST[i]);
+      if (!histReady || spanDays > prev + 1) out.push(HIST[i]);
     }
     return out;
-  }, [spanDays]);
+  }, [spanDays, histReady]);
   const visibleRanges = [...RANGES.filter((r) => hasLive && isLiveRange(r.key)), ...histRanges];
   const eff: HRange = visibleRanges.some((r) => r.key === range) ? range : histRanges[histRanges.length - 1].key;
   const liveMode = isLiveRange(eff);
 
+  // The intraday line, ending on the same current figure.
+  const live = lives[eff] ?? null;
+  const liveChart = useMemo<NwChart | null>(() => {
+    if (!live?.points.length || !totals) return live;
+    const p = totals.net_worth;
+    const base = live.baseline;
+    const change = base != null ? p - base : live.change;
+    return { ...live, points: [...live.points.slice(0, -1), { ...live.points[live.points.length - 1], p }],
+             change, change_pct: base && change != null ? (change / Math.abs(base)) * 100 : null };
+  }, [live, totals]);
+
   useEffect(() => {
-    if (!liveMode) { setLive(null); return; }
+    if (!liveMode) return;
     let alive = true;
     const load = () =>
       api.get<NwChart>(`/api/networth/chart?range=${eff}`)
-        .then((d) => { if (alive) setLive(d); })
+        .then((d) => { if (alive) keepLive(eff, d); })
         .catch(() => {});
-    setLive(null);
     load();
     const t = POLL_MS[eff as Range] ? setInterval(load, POLL_MS[eff as Range]) : undefined;
     return () => { alive = false; if (t) clearInterval(t); };
   }, [eff, liveMode]);
 
   const pick = (r: HRange) => {
-    picked.current = true;
     setRange(r);
     setScrub(null);
     try { localStorage.setItem(KEY, r); } catch { /* private mode */ }
@@ -207,12 +248,12 @@ export default function NetWorthHistory() {
     return (inRange[k + 1] ?? inRange[k]).date; // first recorded day after the rebuilt stretch
   }, [inRange]);
 
-  const loading = rows == null;
+  const loading = rows == null || !loaded; // wait for the current figure rather than flash a saved one
   const latest = inRange.length ? inRange[inRange.length - 1] : null;
   const shownRow = (!liveMode && scrub && inRange.find((r) => unix(r.date) === scrub.t)) || latest;
   const first = inRange[0] ?? null;
-  const livePts = live?.points ?? [];
-  const liveShown = scrub?.p ?? (livePts.length ? livePts[livePts.length - 1].p : null);
+  const livePts = liveChart?.points ?? [];
+  const liveShown = scrub?.p ?? totals?.net_worth ?? (livePts.length ? livePts[livePts.length - 1].p : null);
   const heroVal = liveMode ? liveShown : shownRow?.net_worth ?? null;
   const chg = liveMode
     ? (liveShown != null && live?.baseline != null ? liveShown - live.baseline : null)
@@ -267,7 +308,7 @@ export default function NetWorthHistory() {
             <div className="px-1">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-caption text-dim">Net worth</div>
+                  <div className="text-caption text-dim" aria-live="polite">Net worth{cached && <span className="text-dim"> · updating</span>}</div>
                   <div className="hero-number font-display text-[44px] sm:text-[56px] leading-[1.05] text-txt [font-variant-numeric:tabular-nums]">
                     {heroVal != null ? <AnimatedNumber value={heroVal} format={fmtCents} instant={scrub != null} />
                       : <Skeleton className="h-[42px] w-56 mt-1" />}
@@ -288,7 +329,7 @@ export default function NetWorthHistory() {
             </div>
 
             <div className="mt-3 -ml-1 mr-1.5 relative">
-              <PriceChart data={liveMode ? live : chart} range={liveMode ? (eff as Range) : "1Y"} height={190} onScrub={setScrub}
+              <PriceChart data={liveMode ? liveChart : chart} range={liveMode ? (eff as Range) : "1Y"} height={190} onScrub={setScrub}
                           ghost={liveMode ? null : ghost?.line} label="Net worth over time" tip />
               {estFrom && (
                 // estimated days sit left of this line

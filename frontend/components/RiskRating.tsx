@@ -2,9 +2,11 @@
 
 import InfoTip from "./InfoTip";
 import { useEffect, useState } from "react";
+import { haptic } from "@/lib/bus";
 import { AlertTriangle, CheckCircle2, Gauge, Info } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtUsd } from "./NetWorth";
+import { Disclosure } from "./ui";
 
 export interface RiskReport {
   score: number | null;
@@ -14,7 +16,7 @@ export interface RiskReport {
   top_position?: { name: string; pct: number };
   debt_ratio?: number;
   months_cash?: number | null;
-  buckets: { key: string; label: string; value: number; pct: number; speculative: boolean }[];
+  buckets: { key: string; label: string; value: number; pct: number; speculative: boolean; tier: 1 | 2 | 3; items: { name: string; value: number }[] }[];
   findings: { level: "high" | "medium" | "good"; text: string }[];
 }
 
@@ -44,6 +46,110 @@ const LEVEL_ICON = {
   good: <CheckCircle2 size={13} className="text-cyan shrink-0 mt-0.5" />,
 };
 
+// Where each rating starts on the dial. Keep in step with backend/risk.py.
+const BANDS = [
+  { from: 0, to: 18, name: "Conservative" }, { from: 18, to: 35, name: "Moderate" }, { from: 35, to: 55, name: "Aggressive" },
+  { from: 55, to: 75, name: "High" }, { from: 75, to: 100, name: "Very high" },
+];
+const CX = 130, CY = 122, RAD = 104;
+const at = (v: number, r = RAD) => { const a = Math.PI * (1 - v / 100); return [CX + r * Math.cos(a), CY - r * Math.sin(a)] as const; };
+const arc = (a: number, b: number) => {
+  const [x1, y1] = at(a), [x2, y2] = at(b);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${RAD} ${RAD} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+};
+
+/** The score on a half dial. Only the band you're in is lit, so the word and the picture say the same thing. */
+function Dial({ score, label }: { score: number; label: string }) {
+  const color = riskColor(score);
+  const s = Math.min(100, Math.max(0, score));
+  const [x1, y1] = at(s, RAD - 17), [x2, y2] = at(s, RAD + 13);
+  return (
+    <div className="w-full max-w-[280px] mx-auto self-center" role="img" aria-label={`Risk score ${score} out of 100: ${label}`}>
+      <div className="relative">
+        <svg viewBox="0 0 260 132" className="block w-full" aria-hidden>
+          {BANDS.map((b) => {
+            const on = s >= b.from && (s < b.to || b.to === 100);
+            return <path key={b.name} d={arc(b.from + 0.7, b.to - 0.7)} fill="none" stroke={on ? color : "var(--color-edge)"} strokeWidth={on ? 16 : 12} />;
+          })}
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--color-panel)" strokeWidth={8} />
+          <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--color-txt)" strokeWidth={3.5} />
+        </svg>
+        <div className="absolute inset-x-0 bottom-0 text-center" aria-hidden>
+          <div className="font-display text-[52px] leading-none text-txt tabular-nums">{score}</div>
+        </div>
+      </div>
+      <div className="flex justify-between text-caption text-dim mt-1" aria-hidden><span>Steady</span><span>Very risky</span></div>
+      <div className="text-center text-title font-bold mt-1" style={{ color }} aria-hidden>{label}</div>
+    </div>
+  );
+}
+
+type Bucket = RiskReport["buckets"][number];
+const TIERS = [
+  { t: 3, name: "Can lose most of its value", color: "var(--color-warn)" },
+  { t: 2, name: "Moves with the market", color: "var(--color-amber)" },
+  { t: 1, name: "Steady", color: "var(--color-cyan)" },
+] as const;
+
+/**
+ * Your money stacked by how hard it can swing: steady at the bottom, wild on top. Every slab is centred and as
+ * wide as its share, so the outline is the reading: wide at the base is stable, wide at the top is top-heavy.
+ * Tap a slab to see what is in it.
+ */
+function Tower({ buckets }: { buckets: Bucket[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const max = Math.max(...buckets.map((b) => b.pct), 1);
+  return (
+    <div className="min-w-0">
+      <h3 className="text-body font-semibold text-txt">How your money is stacked</h3>
+      <p className="text-note text-dim mt-0.5">Wide at the bottom is steady. Wide at the top can fall over. Tap a layer to see inside.</p>
+      <div className="mt-3 space-y-3">
+        {TIERS.map(({ t, name, color }) => {
+          // the wildest side of each tier is narrow on top, the biggest slab sits lowest
+          const rows = buckets.filter((b) => b.tier === t).sort((a, b) => a.pct - b.pct);
+          if (!rows.length) return null;
+          const share = rows.reduce((n, b) => n + b.pct, 0);
+          return (
+            <div key={t}>
+              <div className="flex items-baseline justify-between gap-3 text-note">
+                <span className="text-dim">{name}</span>
+                <span className="font-bold tabular-nums text-txt">{share.toFixed(0)}%</span>
+              </div>
+              <ul className="mt-1 space-y-0.5">
+                {rows.map((b) => {
+                  const on = open === b.key;
+                  return (
+                    <li key={b.key}>
+                      <button type="button" aria-expanded={on} onClick={() => { haptic(); setOpen(on ? null : b.key); }}
+                              className="group w-full min-h-10 flex items-center gap-2 rounded-lg text-note hover:bg-panel2/60 focus-visible:outline-2 focus-visible:outline-cyan">
+                        <span className="w-[38%] sm:w-[30%] text-left text-txt font-medium leading-tight pl-1">{b.label}</span>
+                        <span className="flex-1 flex justify-center" aria-hidden>
+                          <span className="h-7 rounded-[4px]" style={{ width: `max(4px, ${(b.pct / max) * 100}%)`, background: color }} />
+                        </span>
+                        <span className="w-10 text-right font-semibold tabular-nums text-txt">{b.pct > 0 && b.pct < 1 ? "<1" : b.pct.toFixed(0)}%</span>
+                        <Disclosure open={on} />
+                      </button>
+                      {on && (
+                        <ul className="mb-2 ml-1 mr-6 rounded-lg bg-panel2/50 px-3 py-2 space-y-1 text-note">
+                          {b.items.map((i) => (
+                            <li key={i.name} className="flex justify-between gap-3">
+                              <span className="text-dim truncate">{i.name}</span><span className="tabular-nums text-txt">{fmtUsd(i.value)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function RiskRating() {
   const [r, setR] = useState<RiskReport | null>(null);
 
@@ -66,56 +172,11 @@ export default function RiskRating() {
       {!r || r.score == null ? (
         <p className="p-4 text-note text-dim">Add accounts or holdings to get a rating.</p>
       ) : (
-        <div className="p-4 space-y-4">
-          {/* Score */}
-          <div className="flex items-end gap-4">
-            <div>
-              <div className="font-display text-[44px] leading-none" style={{ color: riskColor(r.score) }}>
-                {r.label}
-              </div>
-              <div className="text-caption text-faint mt-1">
-                Risk score <span className="tabular-nums text-dim font-bold">{r.score}</span>/100
-              </div>
-            </div>
-          </div>
-          <div className="relative h-2 rounded-full overflow-hidden"
-               style={{ background: "linear-gradient(90deg, var(--color-cyan), var(--color-amber), var(--color-warn), var(--color-down))" }}>
-            <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-bg bg-txt"
-                 style={{ left: `${r.score}%` }} />
-          </div>
-          <div className="flex justify-between text-note text-dim -mt-2">
-            <span>Steady</span><span>Very risky</span>
-          </div>
-
-          {/* Allocation */}
-          <div>
-            <div className="text-body font-semibold text-txt mb-2">Where your money is</div>
-            <div className="flex h-3 rounded-md overflow-hidden">
-              {r.buckets.map((b) => (
-                <div key={b.key} title={`${b.label}: ${b.pct}%`}
-                     style={{
-                       width: `${b.pct}%`,
-                       background: b.speculative
-                         ? `repeating-linear-gradient(135deg, ${BUCKET_COLORS[b.key]} 0 4px, color-mix(in srgb, ${BUCKET_COLORS[b.key]} 55%, transparent) 4px 7px)`
-                         : BUCKET_COLORS[b.key],
-                     }} />
-              ))}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 mt-3">
-              {r.buckets.map((b) => (
-                <div key={b.key} className="flex items-center gap-2 text-note">
-                  <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: BUCKET_COLORS[b.key] }} />
-                  <span className="text-dim truncate">{b.label}{b.speculative && <span className="text-faint"> *</span>}</span>
-                  <span className="ml-auto tabular-nums text-txt">{b.pct.toFixed(0)}%</span>
-                  <span className="tabular-nums text-dim w-16 text-right">{fmtUsd(b.value)}</span>
-                </div>
-              ))}
-            </div>
-            <p className="text-note text-dim mt-1.5">* Striped means speculative: {r.speculative_pct?.toFixed(0)}% of your assets.</p>
-          </div>
-
+        <div className="p-4 grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-x-8 gap-y-6">
+          <Dial score={r.score} label={r.label} />
+          <Tower buckets={r.buckets} />
           {/* Findings */}
-          <ul className="space-y-1.5">
+          <ul className="space-y-2 lg:col-span-2 border-t border-edge pt-4">
             {r.findings.map((f, i) => (
               <li key={i} className="flex gap-2 text-note text-dim leading-snug">
                 {LEVEL_ICON[f.level]}

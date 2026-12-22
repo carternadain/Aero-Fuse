@@ -22,11 +22,11 @@ function when(ts: number): string {
 
 /** "+$412 since yesterday evening · BTC did most of it" — compared with this device's last visit. */
 export default function SinceLastVisit() {
-  const { holdings, totals, loaded } = useLive();
+  const { holdings, totals, loaded, cached } = useLive();
   const [base, setBase] = useState<Snap | null>(null);
 
   useEffect(() => {
-    if (!loaded || !totals) return;
+    if (!loaded || cached || !totals) return; // remembered numbers are the last visit, not this one
     const vals: Record<string, number> = {};
     for (const h of holdings) if (h.value) vals[h.display] = (vals[h.display] ?? 0) + h.value;
     const now: Snap = { ts: Date.now(), nw: totals.net_worth, vals };
@@ -42,7 +42,7 @@ export default function SinceLastVisit() {
       setBase(b || null);
       localStorage.setItem(LAST, JSON.stringify(now));
     } catch { /* storage blocked */ }
-  }, [loaded, totals, holdings]);
+  }, [loaded, cached, totals, holdings]);
 
   if (!base || !totals || Date.now() - base.ts < 20 * 60_000) return null;
   const diff = totals.net_worth - base.nw;

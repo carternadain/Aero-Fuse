@@ -8,6 +8,7 @@ import { ArrowUpRight, ClipboardPaste, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { haptic, toast } from "@/lib/bus";
 import { CRYPTO, HOLDINGS_REQUEST, guessAccount, parseList, planImport, type Held } from "@/lib/holdingsPaste";
+import Select from "./Select";
 
 interface Row extends Held { display: string }
 const NEW = "__new";
@@ -100,10 +101,10 @@ export default function HoldingsImport({ rows, onPending, onSaving, onDone }: {
             <div className="flex flex-wrap items-end gap-2">
               <label className="flex-1 min-w-40">
                 <span className="block mb-1 text-note text-dim">Account to update</span>
-                <select className="field" value={picked ?? guess} onChange={(e) => { setPicked(e.target.value); setChoice({}); }}>
+                <Select className="field" value={picked ?? guess} onChange={(v) => { setPicked(v); setChoice({}); }}>
                   {labels.map((l) => <option key={l} value={l}>{l || "Other holdings"}</option>)}
                   <option value={NEW}>A new account…</option>
-                </select>
+                </Select>
               </label>
               {picked === NEW && (
                 <label className="flex-1 min-w-40">

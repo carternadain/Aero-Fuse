@@ -27,6 +27,7 @@ import time
 
 import requests
 
+import market_data
 from market_data import _get, _set
 
 UA = {"User-Agent": "swing-terminal/1.0"}
@@ -38,13 +39,24 @@ COINALYZE_SYMBOL = "BTCUSDT_PERP.A"  # .A = Binance
 
 # range -> (bar, bar seconds, visible bars, cache ttl)
 RANGES = {
+    "12h": ("5m", 300, 144, 120),
     "24h": ("5m", 300, 288, 120),
     "3d": ("15m", 900, 288, 300),
     "1w": ("30m", 1800, 336, 600),
+    "2w": ("1h", 3600, 336, 900),
 }
-COINALYZE_INTERVAL = {"5m": "5min", "15m": "15min", "30m": "30min"}
-# share of new open interest at each leverage (rough retail perp mix)
-LEVERAGE = [(5, 0.08), (10, 0.22), (20, 0.22), (25, 0.16), (50, 0.17), (100, 0.15)]
+COINALYZE_INTERVAL = {"5m": "5min", "15m": "15min", "30m": "30min", "1h": "1hour"}
+OKX_BAR = {"1h": "1H"}  # OKX writes hours in capitals
+# Two models, split the way CoinGlass describes its own: Model 1 counts only high leverage
+# (10x, 25x, 50x, 100x), Model 2 counts all of it. Each entry is (leverage, share of new open
+# interest); the shares are our guess at a retail mix, since CoinGlass doesn't publish its own.
+MODELS = {
+    1: [(10, 0.28), (25, 0.28), (50, 0.24), (100, 0.20)],
+    2: [(3, 0.05), (5, 0.10), (10, 0.21), (20, 0.20), (25, 0.15), (50, 0.16), (100, 0.13)],
+}
+DEFAULT_MODEL = 2
+# Room above and below the candles, at least this share of price. Model 2 shows up to its 20x levels.
+MIN_PAD = {1: 0.012, 2: 0.055}
 MMR = 0.004  # Binance BTCUSDT maintenance margin, lowest tier
 BINS = 220
 KERNEL = [(-2, 0.1), (-1, 0.22), (0, 0.36), (1, 0.22), (2, 0.1)]
@@ -77,13 +89,16 @@ def _okx_pages(path: str, params: dict, cursor: str, need: int, per: int) -> lis
 
 
 def _fetch_okx(bar: str, step: int, n: int) -> tuple[list, dict, dict]:
+    bar = OKX_BAR.get(bar, bar)
     candles = _okx_pages("/market/history-candles", {"instId": OKX_INST, "bar": bar}, "after", n, 300)
     oi = _okx_pages("/rubik/stat/contracts/open-interest-history", {"instId": OKX_INST, "period": bar}, "end", n, 100)
+    taker: list = []
     try:
-        taker = _okx_pages("/rubik/stat/taker-volume-contract", {"instId": OKX_INST, "period": bar, "unit": "2"}, "end", n, 100)
+        if not _resting("okx-taker"):
+            taker = _okx_pages("/rubik/stat/taker-volume-contract", {"instId": OKX_INST, "period": bar, "unit": "2"}, "end", n, 100)
     except Exception as e:  # nice to have; without it new OI splits 50/50
+        _rest("okx-taker", e)
         print(f"[liqmap] okx taker volume error: {e}")
-        taker = []
     c = sorted(([int(r[0]) // 1000, float(r[1]), float(r[2]), float(r[3]), float(r[4])] for r in candles), key=lambda x: x[0])
     oi_by = {int(r[0]) // 1000: float(r[3]) for r in oi}  # oiUsd
     tk_by = {int(r[0]) // 1000: (float(r[1]), float(r[2])) for r in taker}  # (sell, buy)
@@ -170,37 +185,78 @@ SOURCES = [
 ]
 
 
+# An exchange that says "too many requests" or "not from your country" is left alone for a while.
+_REST = {429: 10 * 60, 451: 6 * 3600, 403: 3600}
+_rest_until: dict[str, float] = {}
+
+
+def _rest(name: str, e: Exception) -> None:
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    if code in _REST:
+        _rest_until[name] = time.time() + _REST[code]
+
+
+def _resting(name: str) -> bool:
+    return time.time() < _rest_until.get(name, 0)
+
+
+def _candles(rng: str) -> tuple[str, list, dict, dict]:
+    """Exchange data for a range, fetched once and shared by both models."""
+    bar, step, visible, ttl = RANGES[rng]
+    key = f"liqraw:{rng}"
+
+    def fetch():
+        out = _fetch(bar, step, visible * 2)
+        _set(key, out)
+        return out
+    return _get(key, ttl) or market_data.fetch_once(key, ttl, fetch)
+
+
 def _fetch(bar: str, step: int, n: int) -> tuple[str, list, dict, dict]:
     """First source that answers with usable data wins."""
     errors = []
     for name, fn in SOURCES:
+        if _resting(name):
+            errors.append(f"{name}: resting")
+            continue
         try:
             c, oi_by, tk_by = fn(bar, step, n)
             if sum(1 for x in c if x[0] in oi_by) >= 10:
                 return name, c, oi_by, tk_by
             errors.append(f"{name}: too little data")
         except Exception as e:
+            _rest(name, e)
             errors.append(f"{name}: {e}")
     raise RuntimeError("; ".join(errors))
 
 
-def heatmap(rng: str = "24h") -> dict:
-    if rng not in RANGES:
-        raise ValueError(rng)
-    bar, step, visible, ttl = RANGES[rng]
-    key = f"liqmap:{rng}"
+def heatmap(rng: str = "24h", model: int = DEFAULT_MODEL) -> dict:
+    if rng not in RANGES or model not in MODELS:
+        raise ValueError((rng, model))
+    ttl = RANGES[rng][3]
+    key = f"liqmap:{rng}:{model}"
     hit = _get(key, ttl)
     if hit is not None:
         return hit  # type: ignore[return-value]
+    fetch = lambda: market_data.fetch_once(key, ttl, lambda: _build(rng, model, key))  # noqa: E731
+    if market_data.page_is_waiting():  # the last map now, the fresh one behind it
+        old = _get(f"{key}:stale", ttl + market_data.STALE_OK)
+        if old is not None:
+            market_data.refresh_soon(key, fetch)
+            return {**old, "updating": True}  # type: ignore[dict-item]
+    return fetch()
 
+
+def _build(rng: str, model: int, key: str) -> dict:
+    bar, step, visible, _ = RANGES[rng]
     try:
-        source, candles, oi_by, tk_by = _fetch(bar, step, visible * 2)
+        source, candles, oi_by, tk_by = _candles(rng)
     except Exception as e:
         print(f"[liqmap] fetch error: {e}")
         stale = _get(f"{key}:stale", 6 * 3600)
         if stale is not None:
             return stale  # type: ignore[return-value]
-        return {"range": rng, "error": "Couldn't reach the exchange right now", "times": [], "candles": [], "matrix": []}
+        return {"range": rng, "model": model, "error": "Couldn't reach the exchange right now", "times": [], "candles": [], "matrix": []}
     # drop leading candles from before the open-interest history starts; a candle with no
     # OI yet (the one still forming) just adds nothing new
     first_oi = min(oi_by)
@@ -209,7 +265,7 @@ def heatmap(rng: str = "24h") -> dict:
     shown = candles[-visible:]
     lo_px = min(c[3] for c in shown)
     hi_px = max(c[2] for c in shown)
-    pad = (hi_px - lo_px) * 0.35 + hi_px * 0.012
+    pad = max((hi_px - lo_px) * 0.35 + hi_px * 0.012, hi_px * MIN_PAD[model])
     lo, hi = lo_px - pad, hi_px + pad
     width = (hi - lo) / BINS
 
@@ -244,7 +300,7 @@ def heatmap(rng: str = "24h") -> dict:
                 sell, buy = tk_by.get(t, (1.0, 1.0))
                 long_share = buy / (buy + sell) if buy + sell > 0 else 0.5
                 entry = (h + l + c) / 3
-                for lev, w in LEVERAGE:
+                for lev, w in MODELS[model]:
                     amt = d * w
                     bl = bin_of(entry * (1 - 1 / lev + MMR))
                     bs = bin_of(entry * (1 + 1 / lev - MMR))
@@ -282,7 +338,7 @@ def heatmap(rng: str = "24h") -> dict:
         return [{"price": round(p, 1), "usd": round(v), "dist_pct": round((p / price - 1) * 100, 2)} for p, v in picked]
 
     out = {
-        "range": rng, "source": source, "fallback": not source.startswith("Binance"), "bar": bar, "step": step,
+        "range": rng, "model": model, "source": source, "fallback": not source.startswith("Binance"), "bar": bar, "step": step,
         "times": [c[0] for c in shown],
         "candles": [[c[1], c[2], c[3], c[4]] for c in shown],
         "price_lo": round(lo, 2), "price_hi": round(hi, 2), "bins": BINS,

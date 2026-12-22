@@ -427,14 +427,39 @@ WARM_TIERS = [
     # live: LIVE TTL 90s -> 0.4×90 + 40 + ~3s ≈ 79s
     ("live", 40, 0.4, [lambda: get_portfolio_chart("LIVE")]),
     # liquidation heatmap: 24h TTL 120s -> 0.5×120 + 60 ≈ 120s; 3d/1w have longer TTLs
-    ("liqmap", 60, 0.5, [lambda: liqmap.heatmap("24h"), lambda: liqmap.heatmap("3d"), lambda: liqmap.heatmap("1w")]),
+    # (only ranges someone opened in the last half hour: it is the heaviest job and rarely looked at)
+    ("liqmap", 60, 0.5, [lambda: warm_liqmap()]),
     # charts: 1D TTL 300s -> 0.4×300 + 120 + ~15s ≈ 255s; 1W/1M (TTL ≥ 1800s) ride along
     ("charts", 120, 0.4, [lambda: get_portfolio_sparks(), lambda: get_account_sparks(), lambda: get_portfolio_chart("1D"),
                           lambda: get_portfolio_chart("1W"), lambda: get_portfolio_chart("1M")]),
 ]
 
 
+PRICE_SAVE_INTERVAL = 180
+
+
+def price_save_loop():
+    while True:
+        time.sleep(PRICE_SAVE_INTERVAL)
+        market_data.save_cache()
+
+
+# The server has one CPU. Starting every tier at once after a restart made Home wait behind
+# screeners nobody had opened, so what Home shows goes first and the rest follow (seconds).
+WARM_AFTER = {"markets": 20, "brief": 20, "liqmap": 30, "screeners": 45}
+
+LIQMAP_WATCHED = 30 * 60
+_liqmap_asked: dict[tuple[str, int], float] = {}
+
+
+def warm_liqmap():
+    for (rng, model), t in list(_liqmap_asked.items()):
+        if time.time() - t < LIQMAP_WATCHED:
+            liqmap.heatmap(rng, model)
+
+
 def cache_warmer_loop(label: str, every: int, factor: float, jobs: list):
+    time.sleep(WARM_AFTER.get(label, 0))
     print(f"[warm] {label} warmer started (every {every}s)")
     while True:
         t0 = time.time()
@@ -464,6 +489,7 @@ async def lifespan(app: FastAPI):
         print("[auth] " + "!" * 60)
     elif not auth.webhook_secret():
         print("[auth] WEBHOOK_SECRET not set — /webhook will reject all alerts")
+    print(f"[warm] {market_data.load_cache()} saved prices and charts loaded")  # before anything asks for a price
     threading.Thread(target=backup.backup_loop, daemon=True).start()
     threading.Thread(target=sim_mark_loop, daemon=True).start()
     threading.Thread(target=networth_snapshot_loop, daemon=True).start()
@@ -471,6 +497,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=price_alert_loop, daemon=True).start()
     threading.Thread(target=exit_rule_loop, daemon=True).start()
     threading.Thread(target=spend_alert_loop, daemon=True).start()
+    threading.Thread(target=price_save_loop, daemon=True).start()
     for label, every, factor, jobs in WARM_TIERS:
         threading.Thread(target=cache_warmer_loop, args=(label, every, factor, jobs), daemon=True).start()
     if TELEGRAM_BOT_TOKEN:
@@ -479,6 +506,7 @@ async def lifespan(app: FastAPI):
     else:
         print("[telegram] TELEGRAM_BOT_TOKEN not set — poller + alerts disabled")
     yield
+    market_data.save_cache()  # so the next start opens on these prices
 
 
 app = FastAPI(title="Trading Terminal API", lifespan=lifespan)
@@ -999,7 +1027,7 @@ def remove_position(pos_id: int):
 @app.get("/api/accounts")
 def get_accounts():
     cashflow.safe_sync()  # post paychecks / bills / transfers that have come due
-    return {"accounts": db.list_accounts(), "totals": db.networth_totals(valued_holdings()["value"])}
+    return {"accounts": db.list_accounts(), "totals": db.networth_breakdown(valued_holdings()["value"])}
 
 
 OPTION_MULTIPLIER = 100
@@ -2386,10 +2414,13 @@ def post_cash_import(body: CashPlanIn):
 # ── Income, ticker insight, compare ───────────────────────
 
 @app.get("/api/liqmap")
-def get_liqmap(range: str = "24h"):
+def get_liqmap(range: str = "24h", model: int = liqmap.DEFAULT_MODEL):
     if range not in liqmap.RANGES:
         raise HTTPException(400, f"range one of {list(liqmap.RANGES)}")
-    return liqmap.heatmap(range)
+    if model not in liqmap.MODELS:
+        raise HTTPException(400, f"model one of {list(liqmap.MODELS)}")
+    _liqmap_asked[(range, model)] = time.time()
+    return liqmap.heatmap(range, model)
 
 
 class ExitRuleIn(BaseModel):

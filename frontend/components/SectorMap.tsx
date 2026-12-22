@@ -1,38 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { LayoutGrid } from "lucide-react";
-import type { SwingIdea } from "@/lib/types";
-import { api, fmtPct } from "@/lib/api";
+import { fmtPct } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
+import { sectorMoves, useDiscover, type Period } from "@/lib/discover";
 import { tileColor } from "./PortfolioHeatmap";
 import Skeleton from "./Skeleton";
 import { Seg } from "./ui";
 
-type P = "chg_1d" | "chg_1w" | "chg_1m" | "chg_3m";
-const PERIODS: [P, string][] = [["chg_1d", "1D"], ["chg_1w", "1W"], ["chg_1m", "1M"], ["chg_3m", "3M"]];
+const PERIODS: [Period, string][] = [["chg_1d", "1D"], ["chg_1w", "1W"], ["chg_1m", "1M"], ["chg_3m", "3M"]];
 // 5% is a big day; a quarter needs a wider scale to show any contrast
-const SCALE: Record<P, number> = { chg_1d: 5, chg_1w: 10, chg_1m: 20, chg_3m: 35 };
+const SCALE: Record<Period, number> = { chg_1d: 5, chg_1w: 10, chg_1m: 20, chg_3m: 35 };
 
 /** Every Swing Ideas name, grouped by sector and colored by its move, hottest sector first. */
 export default function SectorMap() {
-  const [rows, setRows] = useState<SwingIdea[] | null>(null);
-  const [p, setP] = useState<P>("chg_1d");
-
-  useEffect(() => {
-    api.get<{ stocks: SwingIdea[] }>("/api/markets/discover").then((r) => setRows(r.stocks)).catch(() => setRows([]));
-  }, []);
-
-  const sectors = useMemo(() => {
-    const by = new Map<string, SwingIdea[]>();
-    for (const r of rows ?? []) by.set(r.sector, [...(by.get(r.sector) ?? []), r]);
-    return [...by].map(([name, list]) => {
-      const vals = list.map((x) => x[p]).filter((v): v is number => v != null);
-      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      const sorted = [...list].sort((a, b) => (b[p] ?? -999) - (a[p] ?? -999));
-      return { name, avg, list: sorted, up: vals.filter((v) => v > 0).length, n: vals.length };
-    }).sort((a, b) => (b.avg ?? -999) - (a.avg ?? -999));
-  }, [rows, p]);
+  const { stocks: rows } = useDiscover();
+  const [p, setP] = useState<Period>("chg_1d");
+  const sectors = useMemo(() => sectorMoves(rows ?? [], p), [rows, p]);
 
   return (
     <section className="panel">
