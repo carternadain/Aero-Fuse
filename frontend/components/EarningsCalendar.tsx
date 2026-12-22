@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, RefreshCw, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import type { EarningsRow } from "@/lib/types";
 import { api, fmtPrice } from "@/lib/api";
+import { SkeletonRows } from "./Skeleton";
 
 const BIAS_STYLE: Record<string, string> = {
   bullish: "bg-up/15 text-up border-up/40",
@@ -56,7 +57,7 @@ export default function EarningsCalendar() {
 
       <div className="overflow-y-auto max-h-[640px]" tabIndex={0} role="region" aria-label="Upcoming earnings">
         {rows.length === 0 && (
-          <p className="p-4 text-xs text-dim">{loading ? "Loading earnings…" : "No data — try refresh."}</p>
+          loading ? <SkeletonRows /> : <p className="p-4 text-[13px] text-dim">No earnings dates came back. Try refreshing.</p>
         )}
         {rows.map((r) => {
           const Icon =

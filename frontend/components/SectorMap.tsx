@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
 import { tileColor } from "./PortfolioHeatmap";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 type P = "chg_1d" | "chg_1w" | "chg_1m" | "chg_3m";
 const PERIODS: [P, string][] = [["chg_1d", "1D"], ["chg_1w", "1W"], ["chg_1m", "1M"], ["chg_3m", "3M"]];
@@ -39,8 +40,9 @@ export default function SectorMap() {
         <span className="panel-title"><LayoutGrid size={14} />Sector Map</span>
         <div className="seg flex rounded-lg border border-edge2 text-[10px]">
           {PERIODS.map(([k, l]) => (
-            <button key={k} onClick={() => setP(k)} className={`px-2.5 py-1 font-bold ${p === k ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>{l}</button>
+            <button key={k} aria-pressed={p === k} onClick={() => setP(k)} className={`px-2.5 py-1 font-bold ${p === k ? "text-up" : "text-dim hover:text-txt"}`}>{l}</button>
           ))}
+          <Glide />
         </div>
       </div>
       {!rows ? (

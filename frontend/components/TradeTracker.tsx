@@ -66,7 +66,7 @@ function TradeForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
+    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
       <div className="panel w-full max-w-lg p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
         <h3 className="panel-title">New Trade</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -157,7 +157,7 @@ function CloseDialog({ trade, onDone, onCancel }: { trade: Trade; onDone: () => 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
+    <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={onCancel}>
       <div className="panel w-full max-w-sm p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
         <h3 className="panel-title">#{trade.id} {trade.asset} {trade.direction.toUpperCase()}</h3>
         <div className="flex gap-2">

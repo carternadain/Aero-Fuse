@@ -9,6 +9,7 @@ import { ChevronRight, Plus, Repeat, X } from "lucide-react";
 import { api, fmtPrice } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtQty, isHidden, MASK, usePrivacy } from "@/lib/privacy";
+import Glide from "./Glide";
 
 type Freq = "weekly" | "biweekly" | "monthly";
 type AssetKind = "stock" | "crypto";
@@ -195,10 +196,11 @@ function Seg<T extends string | number>({ value, options, onChange, label }: {
         <button key={String(v)} type="button" role="radio" aria-checked={value === v}
                 onClick={() => { if (value !== v) haptic(); onChange(v); }}
                 className={`flex-1 min-h-10 px-1 rounded-lg text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                  value === v ? "bg-panel2 text-txt shadow-sm" : "text-dim hover:text-txt"}`}>
+                  value === v ? "text-txt" : "text-dim hover:text-txt"}`}>
           {l}
         </button>
       ))}
+      <Glide className="rounded-lg bg-panel2 shadow-sm" />
     </div>
   );
 }
@@ -331,11 +333,11 @@ function RuleSheet({ rule, onClose, onSaved }: { rule: Rule | null; onClose: () 
   const fills = (rule?.fills ?? []).slice(0, 5);
 
   return (
-    <div className="fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="ai-sheet-h"
            className="bg-panel w-full sm:max-w-md max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
-                      pb-[max(16px,env(safe-area-inset-bottom))] tab-enter">
+                      pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
           <h2 id="ai-sheet-h" className="flex-1 text-[17px] font-bold text-txt">{isNew ? "New recurring buy" : `${rule!.symbol} recurring buy`}</h2>
           <button className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"

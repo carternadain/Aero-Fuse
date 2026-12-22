@@ -231,7 +231,7 @@ export default function ImportStatement({ onClose, onDone }: { onClose: () => vo
   };
 
   const sheet = (
-    <div className="fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="import-title"
            className="bg-bg sm:bg-panel w-full sm:max-w-2xl h-[100dvh] sm:h-[90vh] sm:rounded-2xl sm:border sm:border-edge

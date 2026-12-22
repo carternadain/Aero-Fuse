@@ -5,6 +5,8 @@ import { Minus, Newspaper, RefreshCw, TrendingDown, TrendingUp } from "lucide-re
 import type { NewsItem, NewsResponse } from "@/lib/types";
 import { api, timeAgo } from "@/lib/api";
 import { openTicker } from "@/lib/bus";
+import Glide from "./Glide";
+import { SkeletonRows } from "./Skeleton";
 
 type MineItem = NewsItem & { moves?: Record<string, number | null> };
 let mineCache: { items: MineItem[]; symbols: string[] } | null = null;
@@ -95,18 +97,20 @@ export default function NewsFeed({
         {(["mine", "watchlist", "macro"] as const).map((t) => (
           <button
             key={t}
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={`flex-1 min-h-10 py-2 font-bold transition-colors ${
-              tab === t ? "text-up border-b-2 border-up" : "text-dim hover:text-txt"
+              tab === t ? "text-up" : "text-dim hover:text-txt"
             }`}
           >
             {t === "mine" ? "My holdings" : t === "watchlist" ? "Watchlist" : "Macro / Fed"}
           </button>
         ))}
+        <Glide className="border-b-2 border-up" />
       </div>
       <div className="overflow-y-auto">
         {items.length === 0 && (
-          <p className="p-4 text-xs text-dim">{busy ? "Loading headlines…" : "No headlines."}</p>
+          busy ? <SkeletonRows rows={5} /> : <p className="p-4 text-[13px] text-dim">No headlines right now.</p>
         )}
         {items.map((item) => (
           <NewsRow key={item.id} item={item} />

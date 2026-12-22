@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/bus";
 import { getLastRevealed, isShown, usePrefs } from "@/lib/prefs";
+import Glide from "./Glide";
 
 export interface Pane { id: string; label: string; pro?: boolean; span?: string; node: React.ReactNode }
 
@@ -39,16 +40,17 @@ export default function Panes({ items, grid, label }: { items: Pane[]; grid?: bo
           <button key={i.id} role="tab" aria-selected={cur === i.id}
                   onClick={() => { if (cur !== i.id) haptic(); setActive(i.id); }}
                   className={`flex-1 whitespace-nowrap min-h-10 px-3 py-2 rounded-lg text-[12px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                    cur === i.id ? "bg-panel2 text-up shadow-sm" : "text-dim hover:text-txt"
+                    cur === i.id ? "text-up" : "text-dim hover:text-txt"
                   }`}>
             {i.label}
           </button>
         ))}
+        <Glide className="rounded-lg bg-panel2 shadow-sm" />
       </div>
       <div className={grid ? "grid grid-cols-1 lg:grid-cols-12 gap-3 items-start" : ""}>
         {vis.map((i) => (
           <div key={i.id} id={i.id}
-               className={`scroll-mt-28 ${cur === i.id ? "" : "hidden"}${grid ? ` lg:block ${i.span ?? "lg:col-span-12"}` : ""}`}>
+               className={`pane scroll-mt-28 ${cur === i.id ? "" : "hidden"}${grid ? ` lg:block ${i.span ?? "lg:col-span-12"}` : ""}`}>
             {i.node}
           </div>
         ))}

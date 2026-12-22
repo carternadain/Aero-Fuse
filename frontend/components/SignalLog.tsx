@@ -127,7 +127,7 @@ export default function SignalLog({ signals, onChanged }: { signals: Signal[]; o
       </div>
 
       {skipping && (
-        <div className="fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={() => setSkipping(null)}>
+        <div className="sheet-back fixed inset-0 z-50 flex items-center-safe justify-center bg-black/70 p-4 overflow-y-auto" onClick={() => setSkipping(null)}>
           <div className="panel w-full max-w-sm p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
             <h3 className="panel-title">Skip Signal #{skipping.id} — why?</h3>
             <div className="flex flex-wrap gap-1.5">

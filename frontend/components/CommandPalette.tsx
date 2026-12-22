@@ -163,7 +163,7 @@ export default function CommandPalette() {
           setBotTools(!botTools);
           if (botTools && window.location.hash.startsWith("#trading")) navigate({ tab: "home" });
         } },
-      { id: "x:holdings", group: "Actions", label: "Update holdings", icon: Wallet, keywords: "edit shares quantity bought sold buy sell paste positions brokerage cost basis", run: () => openHoldings() },
+      { id: "x:holdings", group: "Actions", label: "Update holdings", icon: Wallet, keywords: "edit shares quantity bought sold buy sell paste import claude robinhood positions brokerage cost basis", run: () => openHoldings() },
       { id: "x:settings", group: "Actions", label: "Settings", icon: Gear, keywords: "preferences options colors palette theme holiday view simple pro log out sign out logout",
         run: () => openSettings() },
       { id: "x:home", group: "Actions", label: "Edit Home", icon: LayoutGrid, keywords: "home screen cards customize show hide layout settings",
@@ -212,9 +212,9 @@ export default function CommandPalette() {
 
   let lastGroup = "";
   return (
-    <div className="fixed inset-0 z-[88] bg-black/60 flex items-start justify-center sm:pt-[12vh]"
+    <div className="sheet-back fixed inset-0 z-[88] bg-black/60 flex items-start justify-center sm:pt-[12vh]"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="w-full sm:max-w-xl bg-panel sm:rounded-2xl border-b sm:border border-edge2 shadow-2xl overflow-hidden tab-enter
+      <div className="w-full sm:max-w-xl bg-panel sm:rounded-2xl border-b sm:border border-edge2 shadow-2xl overflow-hidden
                       pt-[env(safe-area-inset-top)] max-h-[100dvh] sm:max-h-[70vh] flex flex-col"
            role="dialog" aria-modal="true" aria-label="Search" style={vh ? { maxHeight: `min(${vh}px, 100dvh)` } : undefined}>
         <div className="flex items-center gap-2 pl-4 pr-2 border-b border-edge">

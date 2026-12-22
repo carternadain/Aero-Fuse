@@ -211,7 +211,13 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
               <div className="text-[10.5px] text-up tabular-nums">~{fmtUsd(h.est_saved)} saved</div>
             </div>
           </div>
-          {!h.acquired && (
+          {!h.acquired && !(h.holding_id in dates) && (
+            <button className="min-h-10 -mb-2 flex items-center gap-1 rounded-lg text-[12.5px] font-semibold text-up focus-visible:outline-2 focus-visible:outline-cyan"
+                    onClick={() => setDates({ ...dates, [h.holding_id]: "" })}>
+              Add the date you bought it
+            </button>
+          )}
+          {!h.acquired && h.holding_id in dates && (
             <div className="flex gap-2 mt-2 items-center">
               <span className="text-[10.5px] text-faint shrink-0">Bought on</span>
               <input className="field min-h-10" type="date" max={today()} value={dates[h.holding_id] ?? ""}

@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { errorText } from "@/lib/categories";
 import { isHidden, MASK } from "@/lib/privacy";
+import Glide from "./Glide";
 
 export type ItemType = "income" | "bill" | "debt" | "save" | "invest";
 export type Frequency = "weekly" | "biweekly" | "semimonthly" | "monthly" | "every_n_months" | "once";
@@ -94,10 +95,11 @@ export function Seg<T extends string | number>({ value, options, onChange, label
         <button key={String(v)} type="button" role="radio" aria-checked={value === v}
                 onClick={() => { if (value !== v) haptic(); onChange(v); }}
                 className={`flex-1 min-h-10 px-1 rounded-lg text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                  value === v ? "bg-panel2 text-txt shadow-sm" : "text-dim hover:text-txt"}`}>
+                  value === v ? "text-txt" : "text-dim hover:text-txt"}`}>
           {l}
         </button>
       ))}
+      <Glide className="rounded-lg bg-panel2 shadow-sm" />
     </div>
   );
 }
@@ -136,11 +138,11 @@ export function Sheet({ title, onClose, children, wide }: {
     return () => { window.removeEventListener("keydown", k); document.body.style.overflow = prev; };
   }, []);
   return (
-    <div className="fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby={id}
            className={`bg-panel w-full ${wide ? "sm:max-w-lg" : "sm:max-w-md"} max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
-                       pb-[max(16px,env(safe-area-inset-bottom))] tab-enter`}>
+                       pb-[max(16px,env(safe-area-inset-bottom))]`}>
         <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
           <h2 id={id} className="flex-1 text-[17px] font-bold text-txt">{title}</h2>
           <button type="button" className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"

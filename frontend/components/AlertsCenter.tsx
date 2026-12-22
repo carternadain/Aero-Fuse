@@ -1,10 +1,12 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, Plus, Send, Smartphone, Trash2, X } from "lucide-react";
 import { api, fmtPrice, timeAgo } from "@/lib/api";
 import { haptic, on, openTicker, toast, type Kind, type ToastPayload } from "@/lib/bus";
 import { disablePush, enablePush, pushState, pushSupport, type PushSupport } from "@/lib/push";
+import Glide from "./Glide";
 
 interface Alert {
   id: string; symbol: string; kind: Kind; op: "above" | "below"; price: number; note: string;
@@ -120,10 +122,11 @@ export default function AlertsCenter() {
         </button>
       </span>
 
-      {open && (
-        <div className="fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
+      {/* On <body>: the header is blurred glass, which would trap a fixed pop-up inside itself */}
+      {open && createPortal(
+        <div className="sheet-back fixed inset-0 z-[86] bg-black/60 flex items-end sm:items-center justify-center"
              onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Price alerts" className="bg-bg sm:bg-panel w-full sm:max-w-lg max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto tab-enter
+          <div role="dialog" aria-modal="true" aria-label="Price alerts" className="bg-bg sm:bg-panel w-full sm:max-w-lg max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto
                           pb-[max(16px,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between px-4 pt-4 pb-2">
               <h2 className="text-lg font-extrabold text-txt flex items-center gap-2"><Bell size={17} className="text-amber" /> Price alerts</h2>
@@ -168,9 +171,10 @@ export default function AlertsCenter() {
                 </label>
                 <div className="seg flex rounded-lg border border-edge2 text-[12px] font-bold max-sm:order-last max-sm:col-span-2 max-sm:[&>button]:flex-1">
                   {(["above", "below"] as const).map((o) => (
-                    <button key={o} onClick={() => setForm({ ...form, op: o })}
-                            className={`px-3 ${form.op === o ? "bg-panel2 text-up" : "text-dim"}`}>{o === "above" ? "≥ Above" : "≤ Below"}</button>
+                    <button key={o} aria-pressed={form.op === o} onClick={() => setForm({ ...form, op: o })}
+                            className={`px-3 min-h-10 ${form.op === o ? "text-up" : "text-dim"}`}>{o === "above" ? "≥ Above" : "≤ Below"}</button>
                   ))}
+                  <Glide />
                 </div>
                 <label className="field-wrap"><span className="field-label">Price</span>
                   <input className="field" inputMode="decimal" autoComplete="off" enterKeyHint="next" value={form.price}
@@ -221,7 +225,7 @@ export default function AlertsCenter() {
             )}
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   );
 }
@@ -239,7 +243,7 @@ export function ToastHost() {
   }, []);
   if (!t) return null;
   return (
-    <div role="status" className="fixed top-[max(14px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[97] tab-enter max-w-[92vw]
+    <div role="status" className="toast-pill fixed top-[max(14px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[97] max-w-[92vw]
                     flex items-center gap-3 pl-4 pr-2 py-1.5 min-h-10 rounded-full border border-edge2 bg-panel/95 backdrop-blur shadow-xl text-[13px] font-bold text-txt">
       <span className="truncate">{t.msg}</span>
       {t.action && (

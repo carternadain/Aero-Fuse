@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { ChevronDown, PieChart as PieIcon } from "lucide-react";
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { haptic } from "@/lib/bus";
 import { sectionForAccount, sectionForLabel, useLive, type Section } from "@/lib/live";
 import { fmtCents, isHidden } from "@/lib/privacy";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
+import Ring from "./Ring";
+import AnimatedNumber from "./AnimatedNumber";
 
 export const SECTION_COLOR: Record<Section, string> = {
   investing: "var(--color-up)",
@@ -22,6 +24,7 @@ export const SECTION_LABEL: Record<Section, string> = {
 interface Slice { key: string; label: string; v: number; pct: number; color: string }
 const TOP = 7;         // slices before the rest fold into "Other": eight colors is the most that stay tellable apart
 const OTHER = "__other";
+const whole = (n: number) => fmtCents(n).replace(/\.\d\d$/, "");
 // Order checked with the dataviz palette validator in both themes: no two neighbours are a pair
 // that reads alike with a color vision deficiency (teal/pink and green/orange are kept apart).
 const CAT_ORDER = [3, 4, 1, 2, 6, 5, 7];
@@ -54,7 +57,7 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
     };
   }, [holdings, accounts]);
 
-  // Every position by value, the same symbol in two accounts counted once. The pie shows the
+  // Every position by value, the same symbol in two accounts counted once. The ring shows the
   // biggest seven and folds the rest into "Other"; the full list is one tap away.
   const held = useMemo(() => {
     const by = new Map<string, number>();
@@ -91,54 +94,49 @@ export default function AllocationDonut({ filter, onFilter }: { filter: Section 
         <div role="group" aria-label="Split by" className="flex p-0.5 rounded-lg border border-edge bg-bg/50">
           {([["groups", "By type"], ["holdings", "By holding"]] as const).map(([id, name]) => (
             <button key={id} type="button" aria-pressed={mode === id} onClick={() => { if (mode !== id) haptic(); setMode(id); setHover(null); }}
-                    className={`min-h-10 sm:min-h-8 px-3 rounded-md text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-cyan ${mode === id ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
+                    className={`min-h-10 sm:min-h-8 px-3 rounded-md text-[12px] font-bold focus-visible:outline-2 focus-visible:outline-cyan ${mode === id ? "text-up" : "text-dim hover:text-txt"}`}>
               {name}
             </button>
           ))}
+          <Glide className="rounded-md bg-panel2 shadow-sm" />
         </div>
       </div>
       {!loaded ? (
-        <div className="p-4 flex items-center gap-4"><Skeleton className="w-36 h-36 !rounded-full" /><div className="flex-1 space-y-2">
+        <div className="p-4 space-y-4"><Skeleton className="w-[200px] h-[200px] mx-auto !rounded-full" /><div className="space-y-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-6" />)}</div></div>
       ) : byHolding && held.list.length === 0 ? (
         <p className="p-6 text-center text-[13px] text-dim">No priced holdings to chart right now.</p>
       ) : (
         <>
-        <div className="p-3 flex items-center gap-3">
-          <div className="relative w-[148px] h-[148px] shrink-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={rows} dataKey="v" nameKey="key" innerRadius="64%" outerRadius="100%" paddingAngle={2}
-                     stroke="none" isAnimationActive={false} startAngle={90} endAngle={-270}
-                     onClick={(d) => pick((d as unknown as Slice).key)}
-                     onMouseEnter={(d) => setHover((d as unknown as Slice).key)} onMouseLeave={() => setHover(null)}>
-                  {rows.map((r) => (
-                    <Cell key={r.key} fill={r.color} cursor="pointer" opacity={dim(r.key) ? 0.28 : 1} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-              <div className="text-[10px] text-faint max-w-[84px] truncate">{focused ? focused.label : byHolding ? "Holdings" : "Assets"}</div>
-              <div className="text-[15px] font-extrabold text-txt tabular-nums leading-tight">
-                {focused ? `${focused.pct.toFixed(0)}%` : isHidden() ? "•••" : fmtCents(total).replace(/\.\d\d$/, "")}
-              </div>
+        <div className="@container p-4">
+          <div className="flex flex-col @lg:flex-row items-center gap-4 @lg:gap-8">
+            <div className="w-[216px] h-[216px] shrink-0">
+              <Ring items={rows} active={focus} onHover={setHover} onPick={pick}>
+                <span className="text-[11.5px] text-dim max-w-full truncate">{focused ? focused.label : byHolding ? "Holdings" : "Assets"}</span>
+                <span className="font-display text-[26px] leading-tight text-txt tabular-nums">
+                  {isHidden() ? (focused ? `${focused.pct.toFixed(1)}%` : "•••") : <AnimatedNumber value={focused ? focused.v : total} format={whole} duration={380} />}
+                </span>
+                <span className="text-[11.5px] text-dim tabular-nums">
+                  {focused ? (isHidden() ? "of the total" : `${focused.pct.toFixed(1)}%`) : byHolding ? `${held.list.length} position${held.list.length === 1 ? "" : "s"}` : `${rows.length} type${rows.length === 1 ? "" : "s"}`}
+                </span>
+              </Ring>
             </div>
-          </div>
-          <div className="flex-1 min-w-0 space-y-0.5">
-            {rows.map((r) => (
-              <button key={r.key} onClick={() => pick(r.key)}
-                      className={`w-full flex items-center gap-2 px-2 py-1.5 max-sm:min-h-10 rounded-lg focus-visible:outline-2 focus-visible:outline-up text-left transition-colors ${focus === r.key ? "bg-panel2" : "hover:bg-panel2/60"}`}>
-                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: r.color }} />
-                <span className="text-[12.5px] font-semibold text-txt flex-1 truncate">{r.label}</span>
-                <span className="text-[12px] tabular-nums text-dim">{r.pct.toFixed(1)}%</span>
-                <span className="text-[11px] tabular-nums text-faint hidden sm:inline w-[76px] text-right">{fmtCents(r.v).replace(/\.\d\d$/, "")}</span>
-              </button>
-            ))}
+            <div className="w-full flex-1 min-w-0">
+              {rows.map((r) => (
+                <button key={r.key} type="button" onClick={() => pick(r.key)} aria-pressed={r.key === OTHER ? undefined : focus === r.key}
+                        onMouseEnter={() => setHover(r.key)} onMouseLeave={() => setHover(null)}
+                        className={`w-full min-h-10 xl:min-h-9 flex items-center gap-2.5 px-2 rounded-lg text-left transition-[background-color,opacity] focus-visible:outline-2 focus-visible:outline-up ${focus === r.key ? "bg-panel2" : ""} ${dim(r.key) ? "opacity-60" : ""}`}>
+                  <span className="w-1 h-5 rounded-full shrink-0" style={{ background: r.color }} aria-hidden />
+                  <span className="text-[13px] font-semibold text-txt flex-1 truncate">{r.label}</span>
+                  <span className="text-[12px] tabular-nums text-dim">{whole(r.v)}</span>
+                  <span className="text-[13px] font-semibold tabular-nums text-txt w-[52px] text-right">{r.pct.toFixed(1)}%</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         {!byHolding && (
-          <p className="px-4 pb-3 -mt-1 text-[11px] text-faint">
+          <p className="px-4 pb-3 -mt-1 text-[11.5px] text-dim">
             {filter ? <button className="min-h-10 -my-3 font-bold text-up rounded focus-visible:outline-2 focus-visible:outline-up" onClick={() => onFilter(null)}>Showing {SECTION_LABEL[filter]} only · clear</button>
               : "Tap a slice to filter your accounts below."}
           </p>

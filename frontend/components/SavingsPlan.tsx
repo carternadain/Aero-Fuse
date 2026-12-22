@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { parseAmount } from "./AutoInvest";
 import { fmtUsd } from "./NetWorth";
+import Glide from "./Glide";
 
 interface Contribution {
   id: number;
@@ -134,11 +135,11 @@ function ContributionSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[85] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(ev) => { if (ev.target === ev.currentTarget && !busy) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="sp-sheet-h"
            className="bg-panel w-full sm:max-w-md max-h-[92dvh] rounded-t-2xl sm:rounded-2xl border border-edge overflow-y-auto overscroll-contain
-                      pb-[max(16px,env(safe-area-inset-bottom))] tab-enter">
+                      pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="sticky top-0 z-10 bg-panel/95 backdrop-blur flex items-center px-4 pt-3 pb-2">
           <h2 id="sp-sheet-h" className="flex-1 text-[17px] font-bold text-txt">{title}</h2>
           <button type="button" className="size-10 -mr-2 flex items-center justify-center rounded-full text-dim hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-cyan"
@@ -351,10 +352,11 @@ export default function SavingsPlan() {
           <div className="seg flex rounded-lg border border-edge2 text-[13px]" role="radiogroup" aria-label="Average yearly return">
             {[4, 7, 10].map((p) => (
               <button key={p} role="radio" aria-checked={ret === p} onClick={() => setRet(p)}
-                      className={`chip-tap px-3 py-1 font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${ret === p ? "bg-panel2 text-up" : "text-dim hover:text-txt"}`}>
+                      className={`chip-tap px-3 py-1 font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-cyan ${ret === p ? "text-up" : "text-dim hover:text-txt"}`}>
                 {p}%/yr
               </button>
             ))}
+            <Glide />
           </div>
         </div>
         <div className="grid grid-cols-4 gap-2">

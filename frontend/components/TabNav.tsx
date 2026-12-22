@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { usePrefs } from "@/lib/prefs";
+import Glide from "./Glide";
 
 export type TabKey = "home" | "trading" | "markets" | "news" | "wealth";
 export type MarketsSub = "check" | "mine" | "ideas" | "crypto";
@@ -63,8 +64,8 @@ export default function TabNav({
                 key={key}
                 onClick={() => pick(key)}
                 aria-current={on ? "page" : undefined}
-                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors ${
-                  on ? "text-up border-up" : "text-dim border-transparent hover:text-txt"
+                className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan ${
+                  on ? "text-up" : "text-dim hover:text-txt"
                 }`}
               >
                 <Icon size={13} strokeWidth={2.5} />
@@ -72,6 +73,7 @@ export default function TabNav({
               </button>
             );
           })}
+          <Glide className="border-b-2 border-up" />
         </div>
       </nav>
 
@@ -90,13 +92,14 @@ export default function TabNav({
                   on ? "text-up" : "text-faint active:text-dim"
                 }`}
               >
-                <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${on ? "bg-up/15" : ""}`}>
+                <span data-glide-mark className="nav-icon flex items-center justify-center w-12 h-7 rounded-full">
                   <Icon size={20} strokeWidth={on ? 2.4 : 1.9} />
                 </span>
                 {short}
               </button>
             );
           })}
+          <Glide className="nav-glow rounded-full bg-up/15" />
         </div>
       </nav>
     </>
@@ -111,11 +114,12 @@ export function SubTabs({ value, onChange }: { value: MarketsSub; onChange: (s: 
         {MARKET_SUBS.map(({ key, label, icon: Icon }) => (
           <button key={key} role="tab" aria-selected={value === key} onClick={() => { if (key !== value) haptic(); onChange(key); }}
                   className={`flex-1 min-w-0 min-h-10 flex items-center justify-center gap-1 sm:gap-1.5 px-1 rounded-lg text-[12px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-cyan ${
-                    value === key ? "bg-panel2 text-up shadow-sm" : "text-dim hover:text-txt"
+                    value === key ? "text-up" : "text-dim hover:text-txt"
                   }`}>
             <Icon size={14} className="shrink-0" /><span className="truncate">{label}</span>
           </button>
         ))}
+        <Glide className="rounded-lg bg-panel2 shadow-sm" />
       </div>
     </div>
   );

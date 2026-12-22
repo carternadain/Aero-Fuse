@@ -8,6 +8,7 @@ import { fmtUsd } from "./NetWorth";
 import AnimatedNumber from "./AnimatedNumber";
 import Skeleton from "./Skeleton";
 import PriceChart, { POLL_MS, RANGE_LABEL, fmtTime, type ChartData, type Range } from "./PriceChart";
+import Glide from "./Glide";
 
 interface Row {
   date: string;
@@ -247,7 +248,7 @@ export default function NetWorthHistory() {
   );
 
   return (
-    <section className="panel hero-card" data-trend={typeof chg === "number" && chg < 0 ? "down" : "up"}>
+    <section className="panel hero-card h-full" data-trend={typeof chg === "number" && chg < 0 ? "down" : "up"}>
       <div className="p-4">
         {loading ? (
           <div className="space-y-3">
@@ -286,9 +287,9 @@ export default function NetWorthHistory() {
               </div>
             </div>
 
-            <div className="mt-3 -mx-1 relative">
+            <div className="mt-3 -ml-1 mr-1.5 relative">
               <PriceChart data={liveMode ? live : chart} range={liveMode ? (eff as Range) : "1Y"} height={190} onScrub={setScrub}
-                          ghost={liveMode ? null : ghost?.line} label="Net worth over time" />
+                          ghost={liveMode ? null : ghost?.line} label="Net worth over time" tip />
               {estFrom && (
                 // estimated days sit left of this line
                 <div aria-hidden className="absolute top-2 bottom-0 border-l border-dashed border-faint/50 pointer-events-none"
@@ -332,11 +333,12 @@ export default function NetWorthHistory() {
               {visibleRanges.map((r) => (
                 <button key={r.key} onClick={() => pick(r.key)} aria-pressed={eff === r.key}
                         className={`min-h-10 min-w-10 px-1.5 sm:min-w-12 sm:px-3 rounded-full text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-up ${
-                          eff === r.key ? "bg-up/15 text-up" : "text-dim hover:text-txt"
+                          eff === r.key ? "text-up" : "text-dim hover:text-txt"
                         }`}>
                   {r.label}
                 </button>
               ))}
+              <Glide className="rounded-full bg-up/15" />
             </div>
 
             {inRange.length >= 2 && shownRow && (

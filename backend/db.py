@@ -833,6 +833,37 @@ def update_holding(h_id: int, fields: dict) -> dict | None:
         return row_to_dict(row) if row else None
 
 
+def import_holdings(label: str, rows: list[dict], remove: list[int]) -> dict:
+    """Update, add and remove holdings in one account, all or nothing. A row with an `id`
+    updates that holding; one without adds it. Raises LookupError if an id isn't in the
+    account any more, or a row to add is already there, and then nothing is changed."""
+    counts = {"updated": 0, "added": 0, "removed": 0}
+    with conn() as c:
+        for r in rows:
+            if r.get("id") is not None:
+                sets, params = ["qty=?", "updated_at=?"], [r["qty"], utcnow()]
+                if r.get("cost_basis") is not None:
+                    sets.append("cost_basis=?"); params.append(r["cost_basis"])
+                cur = c.execute(f"UPDATE holdings SET {', '.join(sets)} WHERE id=? AND coalesce(label,'')=?",
+                                (*params, r["id"], label))
+                if cur.rowcount != 1:
+                    raise LookupError(r["symbol"])
+                counts["updated"] += 1
+            else:
+                sym = r["symbol"].upper().strip()
+                if c.execute("SELECT 1 FROM holdings WHERE upper(symbol)=? AND kind=? AND coalesce(label,'')=?",
+                             (sym, r["kind"], label)).fetchone():
+                    raise LookupError(sym)
+                c.execute("INSERT INTO holdings (symbol, kind, qty, cost_basis, label, updated_at, note) VALUES (?,?,?,?,?,?,'')",
+                          (sym, r["kind"], r["qty"], r.get("cost_basis"), label, utcnow()))
+                counts["added"] += 1
+        for h_id in remove:
+            if c.execute("DELETE FROM holdings WHERE id=? AND coalesce(label,'')=?", (h_id, label)).rowcount != 1:
+                raise LookupError(str(h_id))
+            counts["removed"] += 1
+    return counts
+
+
 def delete_holding(h_id: int) -> bool:
     with conn() as c:
         return c.execute("DELETE FROM holdings WHERE id=?", (h_id,)).rowcount > 0

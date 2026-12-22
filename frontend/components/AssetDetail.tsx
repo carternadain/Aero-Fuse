@@ -87,7 +87,7 @@ export default function AssetDetail({
   );
 
   return (
-    <div className="fixed inset-0 z-[80] bg-black/60 flex items-end sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[80] bg-black/60 flex items-end sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-bg sm:bg-panel w-full sm:max-w-xl h-[100dvh] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border sm:border-edge overflow-y-auto
                       pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">

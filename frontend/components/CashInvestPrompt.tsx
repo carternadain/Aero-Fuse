@@ -46,7 +46,7 @@ export function CashInvestPrompt({ entry, onDone }: { entry: ToInvest; onDone: (
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 mt-3.5">
+      <div className="grid grid-cols-2 gap-2 mt-3.5 sm:max-w-sm">
         <button className="btn btn-primary !min-h-11 !text-[15px]" onClick={() => { haptic(); setSheet(true); }}>Yes, log it</button>
         <button className="btn !min-h-11 !text-[15px]" disabled={busy} onClick={snooze}>{busy ? "One moment…" : "Not yet"}</button>
       </div>

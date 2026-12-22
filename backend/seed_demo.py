@@ -90,7 +90,7 @@ def seed(today: date | None = None) -> None:
     rnd = random.Random(7)  # same demo every time
 
     for sym, kind, qty, cost in HOLDINGS:
-        db.create_holding({"symbol": sym, "kind": kind, "qty": qty, "cost_basis": cost, "label": "", "note": ""})
+        db.create_holding({"symbol": sym, "kind": kind, "qty": qty, "cost_basis": round(cost / qty, 4), "label": "", "note": ""})
     acc = {}
     for name, cat, kind, bal, rate in ACCOUNTS:
         acc[name] = db.create_account({"name": name, "category": cat, "kind": kind, "balance": bal, "rate": rate})["id"]

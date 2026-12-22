@@ -290,11 +290,11 @@ export default function Settings() {
   const sub = page !== "root";
 
   return (
-    <div className="fixed inset-0 z-[89] bg-black/60 flex items-stretch sm:items-center justify-center"
+    <div className="sheet-back fixed inset-0 z-[89] bg-black/60 flex items-stretch sm:items-center justify-center"
          onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="settings-title"
            onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}
-           className="w-full sm:max-w-md h-[100dvh] sm:h-[min(760px,88vh)] bg-bg sm:rounded-2xl sm:border border-edge2 shadow-2xl flex flex-col overflow-hidden tab-enter">
+           className="w-full sm:max-w-md h-[100dvh] sm:h-[min(760px,88vh)] bg-bg sm:rounded-2xl sm:border border-edge2 shadow-2xl flex flex-col overflow-hidden">
         <div className="safe-top shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-2 pb-2 border-b border-edge bg-panel">
           <div className="justify-self-start">
             {sub && (

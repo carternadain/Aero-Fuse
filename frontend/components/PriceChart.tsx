@@ -5,6 +5,7 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } fro
 import { CandlestickChart, LineChart } from "lucide-react";
 import { fmtPrice } from "@/lib/api";
 import Skeleton from "./Skeleton";
+import Glide from "./Glide";
 
 export type Range = "LIVE" | "1D" | "1W" | "1M" | "3M" | "1Y" | "5Y" | "ALL";
 export const ASSET_RANGES: Range[] = ["LIVE", "1D", "1W", "1M", "3M", "1Y", "5Y"];
@@ -54,7 +55,7 @@ type Pt = { t: number; p: number };
  * ranges, and keeps tracking a finger for the whole drag on phones.
  */
 export default function PriceChart({
-  data, range, height = 200, onScrub, mode = "line", ghost, label,
+  data, range, height = 200, onScrub, mode = "line", ghost, label, tip = false,
 }: {
   data: ChartData | null;
   range: Range;
@@ -66,6 +67,8 @@ export default function PriceChart({
   ghost?: (number | null)[] | null;
   /** what the chart shows, for screen readers */
   label?: string;
+  /** a glowing dot on the latest value; the parent leaves room for it on the right */
+  tip?: boolean;
 }) {
   const bars = mode === "candles" && (data?.candles?.length ?? 0) > 1 ? data!.candles! : null;
   // In candle mode the scrub points are the bars' closes, so the cursor and the hero number follow the bars.
@@ -108,7 +111,8 @@ export default function PriceChart({
         <AreaChart data={rows} margin={{ top: TOP, right: 0, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+              <stop offset="0%" stopColor={color} stopOpacity={0.34} />
+              <stop offset="55%" stopColor={color} stopOpacity={0.09} />
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
@@ -117,7 +121,7 @@ export default function PriceChart({
           {range === "1D" && data?.baseline != null && (
             <ReferenceLine y={data.baseline} stroke="var(--color-faint)" strokeDasharray="2 4" strokeOpacity={0.7} />
           )}
-          <Area type="linear" dataKey="p" stroke={color} strokeWidth={1.8} fill={`url(#${gid})`}
+          <Area type="monotone" dataKey="p" stroke={color} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" fill={`url(#${gid})`}
                 isAnimationActive={false} dot={false} activeDot={false} />
         </AreaChart>
       </ResponsiveContainer>
@@ -215,7 +219,10 @@ export default function PriceChart({
   return (
     <div ref={wrap} data-noswipe style={{ height }} className="relative select-none" role="img"
          aria-label={label ?? `${bars ? "Candlestick" : "Line"} chart, ${RANGE_LABEL[range].toLowerCase()}`}>
-      {chart}
+      {chart && <div key={range} className="chart-draw absolute inset-0">{chart}</div>}
+      {tip && !bars && idx == null && (
+        <span key={`tip-${range}`} aria-hidden className="chart-tip" style={{ top: yOf(pts[n - 1].p), background: color, color }} />
+      )}
       {candleSvg}
       {ghostPath && (
         <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
@@ -272,14 +279,15 @@ export function RangeTabs({ value, onChange, ranges = ASSET_RANGES }: {
   return (
     <div className="flex justify-between sm:justify-start sm:gap-1">
       {ranges.map((r) => (
-        <button key={r} onClick={() => onChange(r)}
+        <button key={r} aria-pressed={value === r} onClick={() => onChange(r)}
                 className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 ${
-                  value === r ? "bg-up/15 text-up" : "text-dim hover:text-txt"
+                  value === r ? "text-up" : "text-dim hover:text-txt"
                 }`}>
           {r === "LIVE" && <span className={`w-1.5 h-1.5 rounded-full bg-down ${value === r ? "live-dot" : ""}`} />}
           {r}
         </button>
       ))}
+      <Glide className="rounded-full bg-up/15" />
     </div>
   );
 }

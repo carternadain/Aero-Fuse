@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { EconEvent } from "@/lib/types";
 import { api } from "@/lib/api";
+import { SkeletonRows } from "./Skeleton";
 
 function fmtDate(d: string) {
   const dt = new Date(d + "T00:00:00");
@@ -45,7 +46,7 @@ export default function EconCalendar() {
       </div>
       <div className="divide-y divide-edge">
         {events.length === 0 && (
-          <p className="p-4 text-xs text-dim">{loading ? "Loading…" : "No high-impact events in the next 45 days."}</p>
+          loading ? <SkeletonRows /> : <p className="p-4 text-[13px] text-dim">No high-impact events in the next 45 days.</p>
         )}
         {events.map((e, i) => (
           <div key={`${e.date}-${i}`} className="flex items-center gap-3 px-3 py-2.5">

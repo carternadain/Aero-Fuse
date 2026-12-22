@@ -353,8 +353,8 @@ input, select, textarea {
 
 /* Segmented control: the end buttons carry the rounding, so the group needn't clip
    (clipping would also cut off the phone hit areas below) */
-.seg > :first-child { border-start-start-radius: inherit; border-end-start-radius: inherit; }
-.seg > :last-child { border-start-end-radius: inherit; border-end-end-radius: inherit; }
+.seg > button:first-of-type { border-start-start-radius: inherit; border-end-start-radius: inherit; }
+.seg > button:last-of-type { border-start-end-radius: inherit; border-end-end-radius: inherit; }
 
 /* Phones: every tap target gets at least a 40×40px hit area.
    Buttons keep their visual size; an invisible ::after grows the touch box around them.
@@ -464,7 +464,7 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 :root[data-palette="mono"] .hero-card .recharts-area-curve { filter: none; }
 
 /* Phone tab bar: the current tab glows a little */
-.bottom-nav [aria-current="page"] > span:first-child { box-shadow: 0 0 20px -4px color-mix(in srgb, var(--color-up) 70%, transparent); }
+.bottom-nav .nav-glow { box-shadow: 0 0 20px -4px color-mix(in srgb, var(--color-up) 70%, transparent); }
 
 /* Greeting: the last word picks up the accent, like the sign-in screen */
 .greet-accent {
@@ -504,9 +504,6 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 /* Brief glow when a live price ticks up / down */
 .flash-up { animation: flash-up 0.9s ease-out; }
 .flash-down { animation: flash-down 0.9s ease-out; }
-/* Sheets rise from the bottom edge on phones and settle in place on desktop */
-.sheet-rise { animation: sheet-rise 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
-@keyframes sheet-rise { from { opacity: 0; transform: translateY(18px); } }
 @keyframes flash-up { from { background-color: color-mix(in srgb, var(--color-up) 32%, transparent); } }
 @keyframes flash-down { from { background-color: color-mix(in srgb, var(--color-down) 32%, transparent); } }
 
@@ -518,9 +515,76 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 @media (min-width: 1024px) { .wp-push, .wp-pop { animation-name: tab-enter; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton, .tab-enter, .tab-enter > *, .flash-up, .flash-down, .wp-push, .wp-pop, .sheet-rise { animation: none !important; }
+  .skeleton, .tab-enter, .tab-enter > *, .flash-up, .flash-down, .wp-push, .wp-pop { animation: none !important; }
   body::after { animation: none !important; }
   .btn:active { transform: none; }
+}
+
+/* Pressing: everything you can tap gives a little, quickly in and softly out. Uses `scale`, so it
+   never fights a transform already on the element. */
+@layer base {
+  button:not(:disabled), [role="button"], summary { cursor: pointer; }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:not(.login-btn) {
+    transition: scale 0.28s cubic-bezier(0.2, 0.9, 0.25, 1), color 0.15s, background-color 0.15s, border-color 0.15s,
+      opacity 0.15s, box-shadow 0.2s;
+  }
+  button:active:not(:disabled, .login-btn) { scale: 0.95; transition-duration: 0.08s, 0.15s, 0.15s, 0.15s, 0.15s, 0.2s; }
+  button.w-full:active:not(:disabled), button.panel:active:not(:disabled), button.snap-start:active:not(:disabled) { scale: 0.985; }
+  .btn:active { transform: none; } /* covered by the rule above */
+  .star-on { animation: star-on 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .bottom-nav [aria-current="page"] .nav-icon > svg { animation: nav-pop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+}
+@keyframes star-on { from { scale: 0.5; rotate: -30deg; } }
+@keyframes nav-pop { from { scale: 0.8; } }
+
+/* The highlight that slides between choices (components/Glide.tsx) */
+[data-glide] { position: relative; }
+[data-glide] > button { position: relative; z-index: 1; }
+.glide {
+  position: absolute; top: 0; left: 0; z-index: 0;
+  opacity: 0; pointer-events: none;
+  transition: translate 0.34s cubic-bezier(0.25, 1, 0.4, 1), width 0.34s cubic-bezier(0.25, 1, 0.4, 1), opacity 0.15s;
+}
+
+/* A screen arrives from the side you moved toward */
+.tab-enter[data-dir="next"] { animation-name: tab-next; }
+.tab-enter[data-dir="prev"] { animation-name: tab-prev; }
+@keyframes tab-next { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes tab-prev { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+/* Panes stay mounted and are only hidden, so showing one restarts this */
+.pane { animation: pane-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes pane-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ── Sheets ── every pop-up's backdrop is .sheet-back. They open here; lib/sheets.ts plays .is-leaving
+   after React removes them, and handles dragging one down by its top edge on phones. */
+.sheet-back { animation: sheet-dim 0.22s ease-out backwards; }
+.sheet-back > :first-child { animation: sheet-pop 0.26s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+.toast-pill { animation: toast-in 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) backwards; }
+.is-leaving { pointer-events: none; animation: sheet-dim 0.24s ease-in reverse forwards; }
+.sheet-back.is-leaving > :first-child { animation: sheet-pop-out 0.2s cubic-bezier(0.4, 0, 0.8, 0.4) forwards; }
+.toast-pill.is-leaving { animation: toast-out 0.22s ease-in forwards; }
+@keyframes sheet-dim { from { background-color: transparent; } }
+@keyframes sheet-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes sheet-pop-out { to { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-130%) scale(0.9); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(-110%) scale(0.95); } }
+@media (max-width: 639px) {
+  .sheet-back:is(.items-end, .items-stretch) > :first-child { position: relative; animation: sheet-up 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) backwards; }
+  .sheet-back:is(.items-end, .items-stretch).is-leaving > :first-child { animation: sheet-down 0.24s cubic-bezier(0.4, 0, 0.9, 0.6) forwards; }
+  @keyframes sheet-up { from { transform: translateY(100%); } }
+  @keyframes sheet-down { to { transform: translateY(100%); } }
+  /* grab handle, on sheets that don't fill the screen */
+  .sheet-back.items-end > [class*="rounded-t-"]::before {
+    content: ""; position: absolute; z-index: 11; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 4px; background: var(--color-edge2); pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-back, .sheet-back > :first-child, .toast-pill, .pane { animation: none !important; }
+  .glide { transition: none !important; }
 }
 
 /* InfoTip: bottom sheet on phones, fade-in dialog on desktop */
@@ -589,221 +653,212 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
   .holiday-hairline, .holiday-card, .holiday-badge { animation: none !important; }
 }
 
-/* ── Sign-in screen (app/login/page.tsx) ────────────────── */
-/* Every color below is a theme token, so the palette picker and light mode carry through. */
+/* ── Sign-in screen (app/login/page.tsx, components/LoginScene.tsx) ── */
+/* Ridge colors, back to front, each a gradient from a to b. All mixed from theme tokens, so the
+   palette picker and light mode carry through. The front ridge (r5) sits behind the greeting and
+   stays dark enough for --login-ink in every palette. */
+.login {
+  --login-deep: color-mix(in oklab, var(--color-up) 24%, black);
+  --login-ink: var(--color-txt);
+  --login-sheet: var(--color-panel);
+  --login-orb: color-mix(in oklab, var(--color-up) 45%, white);
+  --login-r0a: color-mix(in oklab, var(--color-up) 16%, var(--color-bg));
+  --login-r0b: color-mix(in oklab, var(--color-up) 34%, var(--color-bg));
+  --login-r1a: color-mix(in oklab, var(--color-up) 36%, black);
+  --login-r1b: color-mix(in oklab, var(--color-up) 62%, black);
+  --login-r2a: color-mix(in oklab, var(--color-up) 66%, black);
+  --login-r2b: var(--color-up);
+  --login-r3a: var(--color-up);
+  --login-r3b: color-mix(in oklab, var(--color-cyan) 85%, white);
+  --login-r4a: var(--color-down);
+  --login-r4b: var(--color-amber);
+  --login-r5a: var(--login-deep);
+  --login-r5b: color-mix(in oklab, var(--color-up) 34%, black);
 
-/* Ambient color: three blurred fields that drift a few percent over ~20s. */
-.login-aurora { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.login-aurora span {
-  position: absolute;
-  width: 62vmax; height: 62vmax;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.22;
-  will-change: transform;
-}
-.login-aurora span:nth-child(1) { background: var(--color-up); top: -30vmax; left: -22vmax; animation: login-drift-a 22s ease-in-out infinite alternate; }
-.login-aurora span:nth-child(2) { background: var(--color-amber); bottom: -36vmax; right: -24vmax; opacity: 0.14; animation: login-drift-b 26s ease-in-out infinite alternate; }
-.login-aurora span:nth-child(3) { background: var(--color-cyan); top: 30%; left: 55%; width: 40vmax; height: 40vmax; opacity: 0.11; animation: login-drift-a 30s ease-in-out infinite alternate-reverse; }
-:root[data-theme="light"] .login-aurora span { opacity: 0.16; }
-:root[data-theme="light"] .login-aurora span:nth-child(2) { opacity: 0.12; }
-:root[data-theme="light"] .login-aurora span:nth-child(3) { opacity: 0.10; }
-@keyframes login-drift-a { to { transform: translate3d(6vmax, 4vmax, 0) scale(1.08); } }
-@keyframes login-drift-b { to { transform: translate3d(-5vmax, -6vmax, 0) scale(1.1); } }
-
-/* A dot grid that fades out toward the edges */
-.login-grid {
-  position: absolute; inset: 0; pointer-events: none;
-  background-image: radial-gradient(color-mix(in srgb, var(--color-txt) 14%, transparent) 1px, transparent 1.4px);
-  background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 10%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 10%, transparent 75%);
-  opacity: 0.6;
-}
-
-/* Rising lines (page bottom and the desktop preview), drawn once on load */
-.login-line { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 12vh; pointer-events: none; opacity: 0.4; }
-@media (min-width: 1024px) { .login-line { height: 22vh; opacity: 0.55; } }
-.login-stop-a { stop-color: var(--color-up); stop-opacity: 0.28; }
-.login-stop-b { stop-color: var(--color-up); stop-opacity: 0; }
-.login-area { opacity: 0; animation: login-fade 1.4s ease 0.9s forwards; }
-.login-stroke {
-  fill: none;
-  stroke: var(--color-up);
-  stroke-width: 2;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 2000;
-  stroke-dashoffset: 2000;
-  animation: login-draw 2.4s cubic-bezier(0.3, 0.6, 0.2, 1) 0.25s forwards;
-}
-.login-stroke-short { stroke-width: 2.5; animation-delay: 0.45s; }
-.login-dot { fill: var(--color-up); opacity: 0; animation: login-fade 0.3s ease 2s forwards, login-ping 2.4s ease-out 2.3s infinite; }
-@keyframes login-draw { to { stroke-dashoffset: 0; } }
-@keyframes login-fade { to { opacity: 1; } }
-@keyframes login-ping {
-  0% { filter: drop-shadow(0 0 0 var(--color-up)); }
-  50% { filter: drop-shadow(0 0 6px var(--color-up)); }
-  100% { filter: drop-shadow(0 0 0 var(--color-up)); }
-}
-
-/* Greeting: the text warms into the accent color toward the end */
-.login-hello {
-  background: linear-gradient(100deg, var(--color-txt) 35%, color-mix(in srgb, var(--color-up) 70%, var(--color-txt)) 100%);
-  -webkit-background-clip: text; background-clip: text;
-  color: transparent;
-  padding-bottom: 0.06em; /* keep descenders inside the clipped box */
-}
-.login-mark { box-shadow: 0 14px 40px var(--color-shade-float), 0 0 0 6px color-mix(in srgb, var(--color-up) 8%, transparent); }
-.login-live {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--color-up);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-up) 55%, transparent);
-  animation: login-live 2.4s ease-out infinite;
-}
-@keyframes login-live { 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-
-/* Desktop preview: two stacked glass cards with no data on them */
-.login-preview { position: relative; animation: login-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
-.login-preview-back {
-  position: absolute; inset: 18px -18px -18px 18px;
-  border-radius: 24px;
-  border: 1px solid color-mix(in srgb, var(--color-edge2) 50%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 40%, transparent);
-  transform: rotate(3deg);
-}
-.login-preview-card {
   position: relative;
-  border-radius: 24px;
-  padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--color-edge2) 70%, transparent);
-  background: color-mix(in srgb, var(--color-panel) 70%, transparent);
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 24px 60px var(--color-shade-float);
-  transform: rotate(-2deg);
-}
-.login-chip { background: color-mix(in srgb, var(--color-up) 22%, transparent); }
-
-/* Sign-in card: a slowly turning gradient edge, glass inside, light under the pointer */
-@property --login-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.login-card {
-  --mx: 50%; --my: 0%;
-  position: relative;
-  border-radius: 28px;
-  padding: 1px;
-  background: conic-gradient(from var(--login-angle),
-    color-mix(in srgb, var(--color-edge2) 70%, transparent),
-    color-mix(in srgb, var(--color-up) 75%, transparent) 12%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 30%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 55%,
-    color-mix(in srgb, var(--color-cyan) 60%, transparent) 67%,
-    color-mix(in srgb, var(--color-edge2) 70%, transparent) 80%);
-  box-shadow: 0 28px 70px var(--color-shade-float), 0 0 60px color-mix(in srgb, var(--color-up) 7%, transparent);
-  animation: login-spin 9s linear infinite;
-}
-.login-card.login-rise { animation: login-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards, login-spin 9s linear infinite; }
-.login-card.login-shake { animation: login-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97), login-spin 9s linear infinite; }
-.login-card.login-shake-b { animation: login-shake-b 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97), login-spin 9s linear infinite; }
-@keyframes login-spin { to { --login-angle: 360deg; } }
-.login-card-inner {
-  position: relative;
-  border-radius: 27px;
-  background: color-mix(in srgb, var(--color-panel) 88%, transparent);
-  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   overflow: hidden;
-}
-.login-card-inner::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(320px circle at var(--mx) var(--my), color-mix(in srgb, var(--color-up) 9%, transparent), transparent 70%);
-}
-.login-card-inner > * { position: relative; }
-
-/* Password field */
-.login-field {
-  border-radius: 16px;
-  border: 1px solid var(--color-edge2);
   background: var(--color-bg);
+}
+:root[data-theme="light"] .login {
+  --login-deep: color-mix(in oklab, var(--color-up) 62%, black);
+  --login-ink: white;
+  --login-orb: color-mix(in oklab, var(--color-panel) 80%, white);
+  --login-r0a: color-mix(in oklab, var(--color-up) 14%, var(--color-bg));
+  --login-r0b: color-mix(in oklab, var(--color-up) 28%, white);
+  --login-r1a: color-mix(in oklab, var(--color-up) 42%, white);
+  --login-r1b: color-mix(in oklab, var(--color-up) 62%, white);
+  --login-r2a: color-mix(in oklab, var(--color-up) 88%, black);
+  --login-r2b: color-mix(in oklab, var(--color-up) 82%, white);
+  --login-r3a: color-mix(in oklab, var(--color-up) 74%, white);
+  --login-r3b: color-mix(in oklab, var(--color-cyan) 38%, white);
+  --login-r4a: var(--color-cat-14);
+  --login-r4b: color-mix(in oklab, var(--color-cat-14) 55%, white);
+  --login-r5b: color-mix(in oklab, var(--color-up) 78%, black);
+}
+.login-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Logo. LoginScene's clock moves the whole lockup; these only assemble it. */
+.login-brand {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 22px);
+  left: 24px;
+  z-index: 2;
+  display: flex; align-items: center; gap: 10px;
+  color: var(--color-txt);
+}
+.login-brand svg { overflow: visible; }
+.login-leg { fill: none; stroke: currentColor; stroke-width: 48; stroke-linecap: round; }
+.login-bead { fill: var(--color-up); }
+.login-word { overflow: hidden; font-size: 22px; line-height: 1.3; }
+.login-word > span { display: block; }
+
+.login-hello { position: relative; z-index: 1; margin-top: auto; padding: 0 24px 58px; color: var(--login-ink); }
+.login-hello h1 { margin-top: 2px; font-size: 40px; line-height: 1.08; letter-spacing: -0.03em; }
+
+/* The sheet is painted by the scene; the form only sits on it. */
+.login-sheet { position: relative; z-index: 1; padding: 14px 24px calc(env(safe-area-inset-bottom) + 24px); }
+.login-form { width: 100%; max-width: 400px; margin: 0 auto; }
+.login-title { display: none; }
+.login[data-flat] .login-canvas { display: none; }
+.login[data-flat] { background: var(--login-deep); }
+.login[data-flat] .login-brand { color: var(--login-ink); }
+.login[data-flat] .login-sheet { background: var(--login-sheet); padding-top: 28px; }
+
+@media (max-height: 560px) and (max-width: 899px) {
+  .login-hello { padding-top: 190px; } /* phone on its side: scroll rather than squash */
+}
+
+/* Wide screens: the same sheet, turned to stand on the right */
+@media (min-width: 900px) {
+  .login { flex-direction: row; align-items: stretch; }
+  .login-brand { top: 36px; left: 44px; }
+  .login-hello { align-self: flex-end; flex: 1; padding: 0 44px 52px; }
+  .login-hello h1 { font-size: clamp(52px, 5vw, 76px); line-height: 1.02; }
+  .login-sheet { width: clamp(420px, 38vw, 580px); display: grid; align-items: center; padding: 40px 56px 40px 40px; }
+  .login-form { max-width: 360px; }
+  .login-title { display: block; margin-bottom: 22px; font-size: 28px; color: var(--color-txt); }
+}
+
+/* Password field: the label sits where a placeholder would, and moves up once there's text */
+.login-field { position: relative; }
+.login-field input {
+  width: 100%; height: 58px;
+  padding: 20px 54px 4px 17px;
+  border: 1px solid var(--color-edge2); border-radius: 16px;
+  background: var(--color-bg); color: var(--color-txt);
+  font-size: 17px; outline: none;
   transition: border-color 0.15s ease, box-shadow 0.2s ease;
 }
-.login-field:hover { border-color: color-mix(in srgb, var(--color-edge2) 50%, var(--color-dim)); }
-.login-field:focus-within {
-  border-color: var(--color-up);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-up) 22%, transparent);
+.login-field label {
+  position: absolute; left: 18px; top: 18px;
+  font-size: 16px; line-height: 22px; color: var(--color-dim);
+  transform-origin: 0 0; pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.login-field:has(input[aria-invalid="true"]) { border-color: var(--color-down); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-down) 18%, transparent); }
-.login-field input { background: transparent; border: 0; box-shadow: none; }
+.login-field input:not(:placeholder-shown) + label,
+.login-field input:-webkit-autofill + label { transform: translateY(-10px) scale(0.75); }
+.login-field input:placeholder-shown { padding-top: 4px; }
+.login-field input:focus { border-color: var(--color-up); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-up) 24%, transparent); }
+.login-field input[aria-invalid="true"] { border-color: var(--color-down); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-down) 20%, transparent); }
 .login-field input:-webkit-autofill { -webkit-text-fill-color: var(--color-txt); -webkit-box-shadow: 0 0 0 100px var(--color-bg) inset; caret-color: var(--color-txt); }
+.login-eye {
+  position: absolute; right: 7px; top: 7px;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border-radius: 12px; color: var(--color-dim);
+  transition: color 0.15s ease;
+}
+.login-eye:hover { color: var(--color-txt); }
+.login-eye:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: -3px; }
 
-/* Buttons */
 .login-btn {
-  position: relative; overflow: hidden;
-  width: 100%; min-height: 52px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 54px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
   border-radius: 16px;
-  font-size: 15px; font-weight: 600;
-  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+  font-size: 17px; font-weight: 600; letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .login-btn:focus-visible { outline: 2px solid var(--color-cyan); outline-offset: 3px; }
-.login-btn:active:not(:disabled) { transform: scale(0.98); }
+.login-btn:active:not(:disabled) { transform: scale(0.975); }
 .login-btn:disabled { cursor: default; }
-.login-btn-primary {
-  color: var(--color-on-up);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-up) 88%, var(--color-txt)), var(--color-up));
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--color-up) 30%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-txt) 30%, transparent);
+.login-btn-primary { color: var(--color-on-up); background: var(--color-up); }
+.login-btn-quiet { color: var(--color-txt); background: var(--color-panel2); }
+@media (hover: hover) {
+  .login-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-up) 88%, var(--color-txt)); }
+  .login-btn-quiet:hover:not(:disabled) { background: var(--color-edge); }
 }
-.login-btn-primary:hover:not(:disabled) { box-shadow: 0 14px 34px color-mix(in srgb, var(--color-up) 42%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-txt) 30%, transparent); }
-.login-btn-primary:disabled { opacity: 0.5; box-shadow: none; }
-/* a light sweep across the primary button on hover */
-.login-btn-primary::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--color-txt) 35%, transparent) 50%, transparent 70%);
-  transform: translateX(-120%);
-}
-@media (hover: hover) { .login-btn-primary:hover:not(:disabled)::after { transform: translateX(120%); transition: transform 0.7s ease; } }
-.login-btn-quiet { color: var(--color-txt); background: var(--color-panel2); border: 1px solid var(--color-edge2); }
-.login-btn-quiet:hover:not(:disabled) { border-color: var(--color-up); }
-.login-btn-quiet:disabled { opacity: 0.6; }
-.login-arrow { transition: transform 0.2s ease; }
-.login-btn:hover:not(:disabled) .login-arrow { transform: translateX(3px); }
 
-/* Staggered entrance; `backwards` so nothing keeps a transform afterwards */
-.login-rise { animation: login-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-@keyframes login-rise { from { opacity: 0; transform: translateY(12px); } }
-.login-mark { animation: login-mark 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
-@keyframes login-mark { from { opacity: 0; transform: scale(0.82); } }
+/* Splash. `boot` is the server's markup, before the browser takes over. */
+.login[data-phase="boot"] .login-brand { opacity: 0; }
+.login[data-phase="splash"] .login-leg-l { animation: login-leg-l 0.62s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.login[data-phase="splash"] .login-leg-r { animation: login-leg-r 0.62s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.login[data-phase="splash"] .login-bead { transform-box: fill-box; transform-origin: center; animation: login-bead 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.4s backwards; }
+.login[data-phase="splash"] .login-word > span { animation: login-word 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.5s backwards; }
+@keyframes login-leg-l { from { opacity: 0; transform: translate(-150px, 170px); } }
+@keyframes login-leg-r { from { opacity: 0; transform: translate(150px, -170px); } }
+@keyframes login-bead { from { opacity: 0; transform: scale(0); } }
+@keyframes login-word { from { opacity: 0; transform: translateX(-70%); } }
 
-/* Wrong password: a short side-to-side nudge of the card */
+/* Greeting: a soft wipe from the left once the ridges are in place */
+.login-hello > * { transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.login[data-phase="open"] .login-hello > * { transition-delay: 0.84s; }
+.login[data-phase="open"] .login-hello > h1 { transition-delay: 0.92s; }
+.login:not([data-phase="open"]) .login-hello > *,
+.login[data-done] .login-hello > * { opacity: 0; transform: translateY(14px); }
+.login[data-done] .login-hello > :is(p, h1), .login[data-done] .login-brand { transition: opacity 0.35s ease 0.2s; }
+.login[data-done] .login-brand { opacity: 0; }
+
+/* Wrong password: a short side-to-side nudge of the form */
 .login-shake { animation: login-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
-@keyframes login-shake {
-  20%, 60% { transform: translateX(-6px); }
-  40%, 80% { transform: translateX(6px); }
-}
 .login-shake-b { animation: login-shake-b 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
-@keyframes login-shake-b {
-  20%, 60% { transform: translateX(-6px); }
-  40%, 80% { transform: translateX(6px); }
-}
+@keyframes login-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes login-shake-b { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .login-pop { animation: login-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
 @keyframes login-pop { from { opacity: 0; transform: scale(0.4); } }
 
-/* Signed in: fade to the app background with the mark in the middle */
-.login-exit {
-  position: fixed; inset: 0; z-index: 50;
-  display: grid; place-items: center;
-  background: var(--color-bg);
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity 0.35s ease 0.2s, visibility 0s linear 0.55s;
-}
-.login-exit.is-on { opacity: 1; visibility: visible; transition: opacity 0.35s ease 0.2s, visibility 0s; }
-.login-exit-mark { transform: scale(0.85); opacity: 0; transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.25s, opacity 0.3s ease 0.25s; box-shadow: 0 14px 40px var(--color-shade-float); }
-.login-exit.is-on .login-exit-mark { transform: none; opacity: 1; }
-
 @media (prefers-reduced-motion: reduce) {
-  .login-aurora span, .login-rise, .login-mark, .login-shake, .login-shake-b, .login-pop,
-  .login-card, .login-card.login-rise, .login-card.login-shake, .login-card.login-shake-b,
-  .login-preview, .login-live, .login-dot, .login-area { animation: none !important; }
-  .login-stroke { animation: none; stroke-dashoffset: 0; }
-  .login-area, .login-dot { opacity: 1; }
-  .login-btn, .login-arrow, .login-exit, .login-exit-mark, .login-btn-primary::after { transition: none !important; }
+  .login *, .login-hello > * { animation: none !important; transition: none !important; }
+  .login .animate-spin { animation: spin 1s linear infinite !important; }
+}
+
+/* ── Charts: the ring (Ring.tsx) and the line's draw-in and live tip (PriceChart.tsx) ── */
+.orbit { position: relative; width: 100%; height: 100%; }
+.orbit::before { /* light spilling in from the biggest, or the picked, slice */
+  content: ""; position: absolute; inset: 7%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, transparent 38%, color-mix(in oklab, var(--glow, transparent) 20%, transparent) 100%);
+}
+.orbit-seg {
+  transform-origin: 50% 50%;
+  cursor: pointer;
+  transition: stroke-dasharray 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.4s ease, stroke-width 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.25s ease;
+}
+.orbit[data-focus] .orbit-seg { opacity: 0.32; }
+.orbit[data-focus] .orbit-seg[data-on] {
+  opacity: 1;
+  stroke-width: 18px;
+  filter: drop-shadow(0 0 9px color-mix(in oklab, var(--color-txt) 22%, transparent));
+}
+.chart-draw { animation: chart-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes chart-draw { from { clip-path: inset(-12px 100% -12px 0); } to { clip-path: inset(-12px -12px -12px 0); } }
+.chart-tip {
+  position: absolute; right: -4px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 999px;
+  box-shadow: 0 0 0 2.5px var(--color-panel);
+  pointer-events: none;
+  animation: tip-in 0.3s 0.6s ease-out both;
+}
+.chart-tip::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor;
+  animation: tip-pulse 2.4s 0.9s ease-out infinite both;
+}
+@keyframes tip-in { from { opacity: 0; scale: 0.3; } }
+@keyframes tip-pulse { from { opacity: 0.5; scale: 1; } 70%, to { opacity: 0; scale: 3.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .orbit-seg { transition: opacity 0.2s ease; }
+  .chart-draw, .chart-tip, .chart-tip::after { animation: none; }
+  .chart-tip::after { opacity: 0; }
 }
