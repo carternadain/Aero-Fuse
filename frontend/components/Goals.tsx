@@ -135,7 +135,9 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [accounts, setAccounts] = useState<AssetAcct[]>([]);
 
-  useEffect(() => { api.get<{ goals: Goal[] }>("/api/goals").then((r) => setGoals(r.goals)).catch(() => setGoals([])); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); api.get<{ goals: Goal[] }>("/api/goals").then((r) => setGoals(r.goals)).catch(() => setFailed(true)); };
+  useEffect(load, []);
   useEffect(() => {
     api.get<{ accounts: { id: number; name: string; kind: string }[] }>("/api/accounts") // compact (Home) still needs names for the row label
       .then((r) => setAccounts((r.accounts ?? []).filter((a) => a.kind === "asset").map((a) => ({ id: a.id, name: a.name }))))
@@ -159,7 +161,9 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
           <button className="btn btn-primary btn-icon" onClick={() => setEditing("new")} aria-label="Add a goal"><Plus size={16} /></button>
         )}
       </div>
-      {!goals ? (
+      {!goals && failed ? (
+        <Empty retry={load}>Couldn&apos;t load your goals.</Empty>
+      ) : !goals ? (
         <div className="p-3"><Skeleton className="h-16" /></div>
       ) : !goals.length ? (
         <Empty action={{ label: "Add a goal", onClick: () => compact ? navigate({ tab: "wealth", anchor: "sec-goals" }) : setEditing("new") }}>

@@ -54,6 +54,7 @@ import exits
 import brief
 import cashflow
 import market_data
+import monthly
 import news
 import passkeys
 import nw_history
@@ -2512,6 +2513,16 @@ def get_search_index():
     return {"tickers": list(tickers.values()), "accounts": labels + [a["name"] for a in db.list_accounts()]}
 
 
+def _recorded_days() -> list[dict]:
+    """The recorded days, with today as it is right now. The saved one can be an hour old, and the report
+    should end on the same net worth Home shows."""
+    vh, snaps = valued_holdings(), db.list_snapshots()
+    if not snaps or (vh["holdings"] and not vh["value"]):  # no prices at all would look like losing everything
+        return snaps
+    today = db.utcnow()[:10]
+    return [s for s in snaps if s["date"] < today] + [{"date": today, **db.networth_breakdown(vh["value"])}]
+
+
 # ── Monthly report ────────────────────────────────────────
 
 @app.get("/api/recap/month")
@@ -2532,16 +2543,8 @@ def get_month_recap(month: str | None = None):
         raise HTTPException(400, "That month hasn't started yet")
 
     pts = [(p["t"], p["p"]) for p in get_networth_chart("1Y")["points"]]
-    def at(t):
-        before = [p for tt, p in pts if tt <= t]
-        return before[-1] if before else (pts[0][1] if pts else None)
-    nw_start, nw_end = at(t0), at(t1)
-    # snapshot values are real history; prefer them where they exist
-    snaps = {s["date"]: s["net_worth"] for s in db.list_snapshots()}
-    real_start = snaps.get(start.strftime("%Y-%m-%d"))
-    real_end = snaps.get(datetime.fromtimestamp(t1 - 1, timezone.utc).strftime("%Y-%m-%d"))
-    nw_start = real_start if real_start is not None else nw_start
-    nw_end = real_end if real_end is not None else nw_end
+    worth = monthly.month_worth(_recorded_days(), pts, t0, t1)
+    nw_start, nw_end = worth["start"], worth["end"]
 
     days = [(tt, p) for tt, p in pts if t0 <= tt <= t1]
     diffs = [(days[i][0], days[i][1] - days[i - 1][1]) for i in range(1, len(days))]
@@ -2572,14 +2575,14 @@ def get_month_recap(month: str | None = None):
         "nw_end": round(nw_end, 2) if nw_end is not None else None,
         "change": round(nw_end - nw_start, 2) if nw_start is not None and nw_end is not None else None,
         "change_pct": round((nw_end / nw_start - 1) * 100, 2) if nw_start and nw_end is not None else None,
-        "estimated": real_start is None or real_end is None,
+        "estimated": worth["estimated"], "since": worth["since"],
         "best_day": {"t": int(best_day[0]), "usd": round(best_day[1], 2)} if best_day else None,
         "worst_day": {"t": int(worst_day[0]), "usd": round(worst_day[1], 2)} if worst_day else None,
         "top": ranked[:3], "bottom": [m for m in ranked[::-1][:3] if m["usd"] < 0],
         "planned_in": round(plan["monthly_you"] + plan["monthly_match"], 2),
         "match_in": round(plan["monthly_match"], 2),
         "spent": budget["expenses"] or None, "earned": budget["income"] or None,
-        "series": [{"t": int(tt), "p": round(p, 2)} for tt, p in days],
+        "series": [{"t": int(tt), "p": round(p, 2)} for tt, p in worth["series"]],
     }
 
 

@@ -16,6 +16,7 @@ import { askConfirm } from "./DialogHost";
 import StatTile, { StatRow } from "./StatTile";
 import Select from "./Select";
 import { Empty, MoreButton, Seg, Sheet, SheetActions } from "./ui";
+import Skeleton from "./Skeleton";
 
 interface Tx {
   id: number;
@@ -286,13 +287,14 @@ export default function BudgetTracker() {
   const [manage, setManage] = useState(false);
   const [moveTo, setMoveTo] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [failed, setFailed] = useState(false);
   const self = useRef(0); // budgetChanged events we sent ourselves (already refreshed)
   const monthRef = useRef(month);
   monthRef.current = month;
 
   const refresh = () =>
     api.get<BudgetSummary>(`/api/budget/summary?month=${monthRef.current}`)
-      .then((s) => { if (s.month === monthRef.current) setSum(s); }).catch(() => {});
+      .then((s) => { if (s.month === monthRef.current) { setSum(s); setFailed(false); } }).catch(() => setFailed(true));
   // Anything that changes transactions also tells the other budget panels.
   const changed = () => { self.current++; budgetChanged(); return refresh(); };
 
@@ -457,6 +459,9 @@ export default function BudgetTracker() {
           </button>
         )}
       </div>
+
+      {!sum && failed && <Empty retry={() => { setFailed(false); refresh(); }}>Couldn&apos;t load your spending.</Empty>}
+      {!sum && !failed && <div className="px-4 pb-4 space-y-3" role="status" aria-label="Loading transactions">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10" />)}</div>}
 
       {sum && txs.length === 0 && (
         <Empty action={{ label: "Add a transaction", onClick: () => setAdding(true) }}>
