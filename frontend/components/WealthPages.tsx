@@ -6,7 +6,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
-  CalendarClock, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
+  CalendarClock, CandlestickChart, ChartNoAxesCombined, ChevronLeft, ChevronRight, Coins, FlaskConical, Landmark, Receipt, Target, Wallet, WalletCards,
   type LucideIcon,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -21,6 +21,7 @@ import NetWorthCalendar from "./NetWorthCalendar";
 import Goals from "./Goals";
 import WealthChecks from "./WealthChecks";
 import TaxCenter from "./TaxCenter";
+import ToobitTrades from "./ToobitTrades";
 import BudgetTracker from "./BudgetTracker";
 import RecurringBills from "./RecurringBills";
 import MonthlyBudget from "./MonthlyBudget";
@@ -53,6 +54,7 @@ const META: Record<WealthPage, Meta> = {
   budget: { title: "Budget & spending", sub: "Import statements, set limits", icon: WalletCards, tint: "down" },
   bills: { title: "Bills", sub: "Subscriptions and what's due", icon: CalendarClock, tint: "warn" },
   dividends: { title: "Dividends", sub: "Payouts and yield", icon: Coins, tint: "up" },
+  toobit: { title: "Toobit trades", sub: "Futures P&L and tax file", icon: CandlestickChart, tint: "cyan" },
   taxes: { title: "Taxes", sub: "Gains, harvesting, wash sales", icon: Receipt, tint: "amber" },
   goals: { title: "Goals & plans", sub: "Targets, savings plan, free money", icon: Target, tint: "amber" },
   whatif: { title: "What if", sub: "Crash test, FIRE, time machine", icon: FlaskConical, tint: "cyan" },
@@ -60,7 +62,7 @@ const META: Record<WealthPage, Meta> = {
 
 const GROUPS: WealthPage[][] = [
   ["accounts", "cash"],
-  ["budget", "bills", "dividends", "taxes"],
+  ["budget", "bills", "dividends", "toobit", "taxes"],
   ["goals", "whatif"],
 ];
 
@@ -72,7 +74,7 @@ type Summaries = Partial<Record<WealthPage | "worth", string>>;
 
 async function loadSummaries(): Promise<Summaries> {
   const get = <T,>(u: string) => api.get<T>(u).catch(() => null);
-  const [acc, risk, plan, bills, inc, tax, goals, cash] = await Promise.all([
+  const [acc, risk, plan, bills, inc, tax, goals, cash, toob] = await Promise.all([
     get<{ accounts: unknown[]; totals: { net_worth: number } }>("/api/accounts"),
     get<{ label?: string }>("/api/networth/risk"),
     get<{ totals: { target: number; spent: number; left: number } }>("/api/budget/plan"),
@@ -81,6 +83,7 @@ async function loadSummaries(): Promise<Summaries> {
     get<{ summary: { est_tax: number }; harvest_total?: { est_saved: number } }>("/api/taxes"),
     get<{ goals: { name: string; pct: number }[] }>("/api/goals"),
     get<{ setup: { account_id: number | null }; cash: { balance: number } | null; to_invest: { balance: number; snoozed: boolean }[] }>("/api/cash"),
+    get<{ year: number; summary: { count: number; net: number } }>("/api/toobit?limit=1"),
   ]);
   const out: Summaries = {};
   if (acc?.accounts) {
@@ -110,6 +113,10 @@ async function loadSummaries(): Promise<Summaries> {
     const saved = tax.harvest_total?.est_saved ?? 0;
     out.taxes = saved > 0 ? `Harvesting losses could save ${usd(saved)}`
       : tax.summary.est_tax > 0 ? `About ${usd(tax.summary.est_tax)} owed on gains so far` : "No tax owed on gains so far";
+  }
+  if (toob?.summary) {
+    const t = toob.summary;
+    out.toobit = t.count ? `${usd(t.net)} in ${toob.year} · ${t.count.toLocaleString("en-US")} ${t.count === 1 ? "trade" : "trades"}` : "Import your history or add a key";
   }
   if (goals?.goals) {
     const g = goals.goals;
@@ -155,6 +162,7 @@ function PageBody({ page }: { page: WealthPage }) {
       );
     case "bills": return <div id="sec-bills" className="scroll-mt-28"><RecurringBills /></div>;
     case "dividends": return <div id="sec-income" className="scroll-mt-28"><IncomeTracker /></div>;
+    case "toobit": return <div id="sec-toobit" className="scroll-mt-28"><ToobitTrades /></div>;
     case "taxes": return <div id="sec-taxes" className="scroll-mt-28"><TaxCenter /></div>;
     case "goals":
       return (

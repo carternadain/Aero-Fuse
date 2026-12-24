@@ -10,8 +10,8 @@ import Glide from "./Glide";
 export type TabKey = "home" | "trading" | "markets" | "news" | "wealth";
 export type MarketsSub = "check" | "mine" | "ideas" | "crypto";
 /** Pages inside the Wealth tab, addressed as #wealth/<page>. */
-export type WealthPage = "accounts" | "cash" | "budget" | "bills" | "dividends" | "taxes" | "goals" | "whatif";
-export const WEALTH_PAGES: WealthPage[] = ["accounts", "cash", "budget", "bills", "dividends", "taxes", "goals", "whatif"];
+export type WealthPage = "accounts" | "cash" | "budget" | "bills" | "dividends" | "toobit" | "taxes" | "goals" | "whatif";
+export const WEALTH_PAGES: WealthPage[] = ["accounts", "cash", "budget", "bills", "dividends", "toobit", "taxes", "goals", "whatif"];
 /** Which Wealth page owns each in-page anchor (null = the net worth hero on the list itself). */
 export const WEALTH_ANCHOR: Record<string, WealthPage | null> = {
   "sec-nwhistory": null,
@@ -20,6 +20,7 @@ export const WEALTH_ANCHOR: Record<string, WealthPage | null> = {
   "sec-cashflow": "budget", "sec-spending": "budget", "sec-budget": "budget",
   "sec-bills": "bills",
   "sec-income": "dividends",
+  "sec-toobit": "toobit",
   "sec-taxes": "taxes",
   "sec-ontrack": "goals", "sec-goals": "goals", "sec-plan": "goals", "sec-health": "goals",
   "sec-whatif": "whatif", "sec-moneylab": "whatif", "sec-stress": "whatif", "sec-fire": "whatif",

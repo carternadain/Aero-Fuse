@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 import db
+import toobit
 
 router = APIRouter()
 
@@ -53,6 +54,7 @@ OCC = re.compile(r"^([A-Z]{1,6})\d{6}[CP]\d{8}$")
 
 
 def init():
+    toobit.init()  # its closes count in the realized list
     with db.conn() as c:
         c.executescript(
             """
@@ -155,10 +157,14 @@ def _totals(items: list[dict]) -> tuple[float, float, float, float]:
         g = i["gain"]
         if g is None:
             continue
-        if i["term"] == "long":
-            lg, ll = lg + max(g, 0), ll + max(-g, 0)
+        if i["source"] == "toobit":  # one line holding many closes: its gains and losses apart
+            up, down = i["proceeds"], i["cost"]
         else:
-            sg, sl = sg + max(g, 0), sl + max(-g, 0)
+            up, down = max(g, 0), max(-g, 0)
+        if i["term"] == "long":
+            lg, ll = lg + up, ll + down
+        else:
+            sg, sl = sg + up, sl + down
     return sg, sl, lg, ll
 
 
@@ -223,7 +229,25 @@ def _realized(year: int, crypto_symbols: set[str]) -> list[dict]:
                     "cost": _r2(s["cost"]), "proceeds": _r2(s["proceeds"]),
                     "gain": _r2(s["proceeds"] - s["cost"]), "term": _term(s["acquired"], s["sold"]),
                     "needs_cost": False, "wash": None})
+    out += _toobit_rows(year)
     out.sort(key=lambda r: (r["sold"], r["id"]), reverse=True)
+    return out
+
+
+def _toobit_rows(year: int) -> list[dict]:
+    """Toobit futures as one line per term (hundreds of closes would bury everything else).
+    The full list is in the Toobit page's tax file."""
+    t = toobit.tax_totals(year)
+    if not t:
+        return []
+    out = []
+    for term, g, l in (("short", t["st_gain"], t["st_loss"]), ("long", t["lt_gain"], t["lt_loss"])):
+        if not g and not l:
+            continue
+        out.append({"source": "toobit", "id": 0 if term == "short" else 1, "symbol": "Toobit futures",
+                    "kind": "crypto", "direction": None, "qty": t["count"], "acquired": t["first"],
+                    "sold": t["last"], "cost": _r2(l), "proceeds": _r2(g), "gain": _r2(g - l),
+                    "term": term, "needs_cost": False, "wash": None})
     return out
 
 
@@ -232,6 +256,7 @@ def _all_years() -> set[int]:
         ys = {int(r[0]) for r in c.execute(
             "SELECT DISTINCT substr(closed_at,1,4) FROM trades WHERE status='closed' AND closed_at IS NOT NULL")}
         ys |= {int(r[0]) for r in c.execute("SELECT DISTINCT substr(sold,1,4) FROM tax_sales")}
+    ys |= set(toobit.years())
     return ys
 
 

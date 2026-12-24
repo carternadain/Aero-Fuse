@@ -57,8 +57,10 @@ def _rebuild_db() -> None:
         if p.exists():
             p.unlink()
     import taxes
+    import toobit
     db.init_db()
     taxes.init()
+    toobit.init()
 
 
 def rebuild(today: date | None = None) -> None:
