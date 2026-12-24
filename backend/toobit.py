@@ -18,6 +18,7 @@ import csv
 import hashlib
 import hmac
 import io
+import json
 import os
 import threading
 import time
@@ -272,6 +273,31 @@ def report(year: int | None = None, limit: int = 60) -> dict:
     }
 
 
+def today() -> dict:
+    """Positions closed so far today (Phoenix), for the sizer's stop-for-the-day warning."""
+    a = int(datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    with db.conn() as c:
+        nets = [r[0] for r in c.execute("SELECT net FROM toobit_positions WHERE close_ts >= ?", (a,))]
+    return {"count": len(nets), "losses": sum(1 for n in nets if n < 0), "net": _r2(sum(nets))}
+
+
+# ── account size for the trade sizer ──────────────────────
+
+ACCOUNT_KEY = "toobit_account"
+
+
+def account() -> dict | None:
+    """What carter says is in the futures account, and the day they said it."""
+    raw = db.get_setting(ACCOUNT_KEY)
+    if not raw:
+        return None
+    try:
+        v = json.loads(raw)
+        return {"amount": float(v["amount"]), "set": str(v["set"])}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
 def _out(r: dict) -> dict:
     return {**{k: r[k] for k in ("id", "market", "symbol", "side", "leverage", "margin_type", "qty",
                                   "open_avg", "close_avg", "liquidated")},
@@ -488,6 +514,10 @@ class KeyIn(BaseModel):
     created: str | None = None  # YYYY-MM-DD the key was made; today if left out
 
 
+class AccountIn(BaseModel):
+    amount: float
+
+
 def _year_arg(year: int | None) -> int:
     if year is not None and not 2000 <= year <= 2100:
         raise HTTPException(400, "year looks wrong")
@@ -497,6 +527,21 @@ def _year_arg(year: int | None) -> int:
 @router.get("/api/toobit")
 def get_toobit(year: int | None = None, limit: int = 60):
     return report(_year_arg(year), max(1, min(limit, 2000)))
+
+
+@router.get("/api/toobit/sizer")
+def get_sizer():
+    """Everything the trade sizer needs, so it can sit on any page."""
+    return {"account": account(), "today": today(), "last_sync": (_key() or {}).get("last_sync")}
+
+
+@router.put("/api/toobit/account")
+def put_account(body: AccountIn):
+    if not 1 <= body.amount <= 10_000_000:
+        raise HTTPException(400, "Enter what's in your Toobit account, in dollars")
+    db.set_setting(ACCOUNT_KEY, json.dumps({"amount": round(body.amount, 2),
+                                             "set": datetime.now(TZ).date().isoformat()}))
+    return account()
 
 
 @router.post("/api/toobit/import")

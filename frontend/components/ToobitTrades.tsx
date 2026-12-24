@@ -13,6 +13,7 @@ import { isHidden, MASK } from "@/lib/privacy";
 import InfoTip from "./InfoTip";
 import Select from "./Select";
 import Skeleton from "./Skeleton";
+import TradeSizer from "./TradeSizer";
 import StatTile, { StatRow } from "./StatTile";
 import { askConfirm } from "./DialogHost";
 import { Empty, Seg, Sheet, SheetActions } from "./ui";
@@ -80,6 +81,7 @@ export default function ToobitTrades() {
 
   return (
     <div className="space-y-3">
+      <TradeSizer />
       {empty ? (
         <section className="panel">
           <Empty>No Toobit trades yet. Import your position history below, or connect a read-only key to bring them in.</Empty>
