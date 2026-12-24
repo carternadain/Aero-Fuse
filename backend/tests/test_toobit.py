@@ -70,14 +70,17 @@ def test_tax_csv_and_tax_center(client):
     assert len(lines) == 3
     btc = next(x for x in lines if "BTCUSDT" in x[0])
     assert btc[0] == "0.0739 BTC perpetual long 30x (BTCUSDT)"
-    assert btc[1:6] == ["2025-12-31", "2026-01-01", "25.87", "0.00", "25.87"]
+    # Parts are rounded to cents first (29.48 - 1.79 - 1.81), so lines always add up to the summary.
+    assert btc[1:6] == ["2025-12-31", "2026-01-01", "25.88", "0.00", "25.88"]
+    net = next(x for x in rows if x and x[0] == "Net gain or loss")[1]
+    assert float(net) == round(sum(float(x[5]) for x in lines), 2)
     eth = next(x for x in lines if "ETHUSDT" in x[0])
     assert eth[3:6] == ["0.00", "31.00", "-31.00"] and eth[10] == "yes"
 
     tax = client.get("/api/taxes", params={"year": 2026}).json()
     line = [x for x in tax["realized"] if x["source"] == "toobit"]
     assert len(line) == 1 and line[0]["term"] == "short" and line[0]["qty"] == 3
-    assert line[0]["gain"] == round(25.87 + 7.99 - 31, 2)
+    assert line[0]["gain"] == round(25.88 + 7.99 - 31, 2)
     assert tax["summary"]["st_loss"] == 31.0
     assert 2025 in tax["years"]
 

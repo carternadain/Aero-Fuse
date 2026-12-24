@@ -273,21 +273,23 @@ def tax_rows(year: int) -> list[dict]:
         held = (date.fromisoformat(sold) - date.fromisoformat(opened)).days
         qty = f"{r['qty']:g} " if r["qty"] else ""
         lev = f" {r['leverage']:g}x" if r["leverage"] else ""
-        net = _r2(r["net"])
+        # Each part rounded to cents first, so every line adds up and the lines add up to the summary.
+        gross, fees, funding = _r2(r["gross"]), _r2(r["open_fee"] + r["close_fee"]), _r2(r["funding"])
+        net = _r2(gross + fees + funding)
         out.append({
             "description": f"{qty}{coin_of(r['symbol'])} perpetual {r['side']}{lev} ({r['symbol']})",
             "acquired": opened, "sold": sold,
             "proceeds": net if net > 0 else 0.0, "cost": -net if net < 0 else 0.0,
             "gain": net, "term": "long" if held > 365 else "short",
-            "gross": _r2(r["gross"]), "fees": _r2(r["open_fee"] + r["close_fee"]),
-            "funding": _r2(r["funding"]), "liquidated": bool(r["liquidated"]), "market": r["market"],
+            "gross": gross, "fees": fees, "funding": funding,
+            "liquidated": bool(r["liquidated"]), "market": r["market"],
         })
     return out
 
 
 def tax_csv(year: int) -> str:
     rows = tax_rows(year)
-    s = summarize(_positions(year))
+    total = lambda key, keep=lambda r: True: _r2(sum(r[key] for r in rows if keep(r)))
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([f"Toobit futures, tax year {year}. Amounts in USD (USDT/USDC counted 1:1). "
@@ -296,13 +298,13 @@ def tax_csv(year: int) -> str:
                 "(short term) or Part II box F (long term), and ask your preparer to confirm."])
     w.writerow([])
     w.writerow(["Summary"])
-    for label, v in (("Closed positions", s["count"]), ("Total gains", _r2(sum(r["gain"] for r in rows if r["gain"] > 0))),
-                     ("Total losses", _r2(sum(r["gain"] for r in rows if r["gain"] < 0))),
-                     ("Net gain or loss", s["net"]), ("  of which trading result", s["gross"]),
-                     ("  of which trading fees", s["fees"]), ("  of which funding", s["funding"]),
-                     ("Short term net", _r2(sum(r["gain"] for r in rows if r["term"] == "short"))),
-                     ("Long term net", _r2(sum(r["gain"] for r in rows if r["term"] == "long"))),
-                     ("Liquidations (count)", s["liquidations"])):
+    for label, v in (("Closed positions", len(rows)), ("Total gains", total("gain", lambda r: r["gain"] > 0)),
+                     ("Total losses", total("gain", lambda r: r["gain"] < 0)),
+                     ("Net gain or loss", total("gain")), ("  of which trading result", total("gross")),
+                     ("  of which trading fees", total("fees")), ("  of which funding", total("funding")),
+                     ("Short term net", total("gain", lambda r: r["term"] == "short")),
+                     ("Long term net", total("gain", lambda r: r["term"] == "long")),
+                     ("Liquidations (count)", sum(1 for r in rows if r["liquidated"]))):
         w.writerow([label, v])
     w.writerow([])
     w.writerow(["(a) Description", "(b) Date acquired", "(c) Date sold", "(d) Proceeds", "(e) Cost basis",
