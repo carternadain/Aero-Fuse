@@ -83,6 +83,35 @@ def init():
             );
             """
         )
+        _fix_symbols(c)
+
+
+# ── symbols ───────────────────────────────────────────────
+
+def norm_symbol(s: str) -> str:
+    """The site says BTCUSDT; the API can say BTC-SWAP-USDT. Keep one spelling so the same
+    position from both isn't saved twice."""
+    return str(s).upper().replace("-SWAP-", "").replace("-", "")
+
+
+def _fix_symbols(c) -> None:
+    """Rows saved under the API's spelling: drop the ones already saved the site's way,
+    rename the rest."""
+    for r in c.execute("SELECT id, market, symbol, open_ts, close_ts FROM toobit_positions "
+                       "WHERE symbol LIKE '%-%'").fetchall():
+        sym = norm_symbol(r["symbol"])
+        if _twin(c, r["market"], sym, r["open_ts"], r["close_ts"]):
+            c.execute("DELETE FROM toobit_positions WHERE id=?", (r["id"],))
+        else:
+            c.execute("UPDATE toobit_positions SET symbol=? WHERE id=?", (sym, r["id"]))
+
+
+def _twin(c, market: str, symbol: str, open_ts: int, close_ts: int) -> bool:
+    """Already saved? Within a second either way: the site's history rounds milliseconds,
+    the API's is cut down."""
+    return c.execute("SELECT 1 FROM toobit_positions WHERE market=? AND symbol=? AND open_ts BETWEEN ? AND ? "
+                     "AND close_ts BETWEEN ? AND ? LIMIT 1",
+                     (market, symbol, open_ts - 1, open_ts + 1, close_ts - 1, close_ts + 1)).fetchone() is not None
 
 
 # ── time ──────────────────────────────────────────────────
@@ -115,6 +144,8 @@ def save(rows: list[dict], source: str) -> dict:
     added = 0
     with db.conn() as c:
         for r in rows:
+            if _twin(c, r["market"], r["symbol"], r["open_ts"], r["close_ts"]):
+                continue
             cur = c.execute(
                 f"INSERT OR IGNORE INTO toobit_positions ({', '.join(COLS)}, source) "
                 f"VALUES ({', '.join('?' * len(COLS))}, ?)",
@@ -154,7 +185,7 @@ def parse_csv(text: str) -> list[dict]:
         ofee, cfee, fund = _f(r.get("open_fee")), _f(r.get("close_fee")), _f(r.get("funding"))
         gross = _f(r.get("gross"), None)
         out.append({
-            "market": market, "symbol": r["symbol"].upper(),
+            "market": market, "symbol": norm_symbol(r["symbol"]),
             "side": "short" if side in ("S", "SHORT") else "long",
             "leverage": _f(r.get("leverage"), None),
             "margin_type": {"0": "cross", "1": "isolated"}.get(mt, mt.lower()),
@@ -379,7 +410,7 @@ def from_api(p: dict, market: str) -> dict:
     funding = _f(p.get("fundingFee"), None)
     if funding is None:  # not in the API's answer: whatever's left after fees is funding
         funding = round(net - gross - ofee - cfee, 8)
-    return {"market": market, "symbol": str(p["symbol"]).upper(),
+    return {"market": market, "symbol": norm_symbol(p["symbol"]),
             "side": "short" if str(p.get("side", "")).upper() == "SHORT" else "long",
             "leverage": _f(p.get("leverage"), None), "margin_type": str(p.get("marginType", "")).lower(),
             "open_ts": int(_f(p["openTime"])) // 1000, "close_ts": int(_f(p["closeTime"])) // 1000,
