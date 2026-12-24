@@ -36,6 +36,9 @@ interface TaxReport {
   missing_cost: number; days_left: number;
 }
 
+/** Sales can still count for this year, December 31 included. */
+const yearOpen = (d: TaxReport) => d.year >= new Date().getFullYear();
+
 type Pane = "harvest" | "realized" | "wash";
 const PANES: { key: Pane; label: string }[] = [
   { key: "harvest", label: "Losses" }, { key: "realized", label: "Realized" }, { key: "wash", label: "Wash sales" },
@@ -78,13 +81,19 @@ export default function TaxCenter() {
   const s = d.summary;
   const refresh = () => load(year);
 
+  const open = yearOpen(d);
+
   return (
     <div className="space-y-3">
       <section className="panel overflow-hidden">
         <div className="panel-head">
           <div className="min-w-0">
-            <h3 className="panel-title"><Landmark size={14} />So far in {d.year}</h3>
-            {d.days_left > 0 && <p className="text-note text-dim pl-[31px]">{d.days_left} day{d.days_left === 1 ? "" : "s"} left to sell a loss this year</p>}
+            <h3 className="panel-title"><Landmark size={14} />{open ? `So far in ${d.year}` : `All of ${d.year}`}</h3>
+            {open && d.days_left <= 90 && (
+              <p className="text-note text-dim pl-[31px]">
+                {d.days_left ? `${d.days_left} day${d.days_left === 1 ? "" : "s"} left to sell a loss this year` : "Last day to sell a loss this year"}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-1">
             {d.years.length > 1 && (
@@ -167,7 +176,7 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
   if (!d.harvest.length) {
     return (
       <div className="panel"><Empty>
-        {d.days_left > 0 ? "No holdings at a loss right now, so there is nothing to sell for a tax break." : `${d.year} is closed, so there's nothing left to sell at a loss.`}
+        {yearOpen(d) ? "No holdings at a loss right now, so there is nothing to sell for a tax break." : `${d.year} is closed, so there's nothing left to sell at a loss.`}
       </Empty></div>
     );
   }
@@ -234,7 +243,7 @@ function RealizedPane({ d, adding, setAdding, onChanged }: {
           {d.missing_cost} closed {d.missing_cost === 1 ? "trade needs" : "trades need"} a size to count toward your gains.
         </p>
       )}
-      {d.realized.length === 0 && <Empty action={{ label: "Add a sale", onClick: () => setAdding(true) }}>Nothing sold in {d.year} yet. Add a sale to see its effect on your tax.</Empty>}
+      {d.realized.length === 0 && <Empty action={{ label: "Add a sale", onClick: () => setAdding(true) }}>Nothing sold in {d.year}{yearOpen(d) && " yet"}. Add a sale to see its effect on your tax.</Empty>}
       {d.realized.map((r) => (
         <div key={`${r.source}-${r.id}`} className="px-4 py-3 border-t border-edge/50 first:border-t-0 text-note">
           <div className="flex items-center gap-3">

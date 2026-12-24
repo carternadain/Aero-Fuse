@@ -178,7 +178,7 @@ export default function RecurringBills() {
             <div className="list-head !border-t-0">
               <h2>Next 30 days</h2>
               {(t?.upcoming_count ?? 0) > 0 && (
-                <span className="font-normal tabular-nums">{t?.upcoming_count} bills · {fmtUsd(t?.upcoming_total ?? 0)}</span>
+                <span className="font-normal tabular-nums">{t?.upcoming_count} bill{t?.upcoming_count === 1 ? "" : "s"} · {fmtUsd(t?.upcoming_total ?? 0)}</span>
               )}
             </div>
             {soon.length === 0 ? (
