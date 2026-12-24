@@ -186,12 +186,12 @@ def display(symbol: str) -> str:
 
 
 def contracts(qty: float, price: float | None, value: float | None) -> float:
-    """Plaid says option quantity is "typically contracts x 100", but Robinhood sends contracts.
-    The reported value tells which: value = contracts x price x 100."""
-    if price and value and qty:
-        as_contracts = abs(value - qty * price * 100)
-        as_shares = abs(value - qty * price)
-        return qty if as_contracts <= as_shares else qty / 100
+    """How many contracts a Plaid option row is. Plaid's docs say quantity is "typically contracts
+    x 100" with a per-share price, but Robinhood sends contracts with a per-contract price (1 contract,
+    price 11550, value 11550). A value of qty x price x 100 means the quantity is contracts; otherwise
+    only a whole number of hundreds reads as shares."""
+    if price and value and qty and abs(value - qty * price * 100) < abs(value - qty * price):
+        return qty
     whole_hundreds = abs(qty) >= 100 and abs(qty / 100 - round(qty / 100)) < 1e-9
     return qty / 100 if whole_hundreds else qty
 
