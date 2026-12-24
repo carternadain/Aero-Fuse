@@ -115,6 +115,25 @@ def rule_monthly(rule: dict) -> float:
     return rule["amount"] * {"weekly": 52 / 12, "biweekly": 26 / 12}.get(rule.get("frequency"), 1.0)
 
 
+def typical_spending(today: date | None = None) -> dict:
+    """What a month usually costs, for every page that needs it: your own number when you set one, otherwise the
+    average of the last three full months you recorded. {"amount": None} when there's nothing to go on."""
+    est = db.get_setting("monthly_expenses")
+    if est and float(est) > 0:
+        return {"amount": float(est), "from": "you", "months": 0}
+    today = today or today_local()
+    by: dict[str, float] = {}
+    tx = [t for t in db.list_transactions_since(200) if t["kind"] == "expense"]
+    for t in tx:
+        by[t["date"][:7]] = by.get(t["date"][:7], 0) + t["amount"]
+    if tx and int(tx[0]["date"][8:10]) > 5:
+        by.pop(tx[0]["date"][:7], None)  # started partway through that month
+    full = [v for m, v in sorted(by.items()) if m < today.strftime("%Y-%m") and v > 0][-3:]
+    if not full:
+        return {"amount": None, "from": None, "months": 0}
+    return {"amount": _round(sum(full) / len(full)), "from": "recorded", "months": len(full)}
+
+
 def payoff(balance: float, rate: float | None, monthly_payment: float, today: date) -> dict | None:
     """Months until a loan/card is paid off at this payment (None = never / nothing to pay)."""
     if balance <= 0 or monthly_payment <= 0:

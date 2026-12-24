@@ -5,7 +5,7 @@ import { Bell, Lightbulb } from "lucide-react";
 import { openAlerts, openTicker } from "@/lib/bus";
 import StarButton from "./StarButton";
 import { SHEET_BTN, Sheet } from "./ui";
-import { api, fmtPrice } from "@/lib/api";
+import { api, fmtMove, fmtPrice } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import PriceChart, { ASSET_RANGES, ChartModeToggle, POLL_MS, PositionNote, RANGE_LABEL, RangeTabs, fmtTime, useChartMode, type ChartData, type Range } from "./PriceChart";
 
@@ -101,7 +101,7 @@ export default function AssetDetail({
           <div className="text-note h-4 tabular-nums">
             {chg != null ? (
               <span className={chg >= 0 ? "text-up" : "text-down"}>
-                {chg >= 0 ? "▲" : "▼"} ${Math.abs(chg) >= 1 ? Math.abs(chg).toFixed(2) : fmtPrice(Math.abs(chg))} ({Math.abs(pct ?? 0).toFixed(2)}%)
+                {chg >= 0 ? "▲" : "▼"} ${fmtMove(chg, shown)} ({Math.abs(pct ?? 0).toFixed(2)}%)
               </span>
             ) : holding.change_1d != null && (
               <span className={holding.change_1d >= 0 ? "text-up" : "text-down"}>
