@@ -11,7 +11,9 @@ import AssetDetail, { type LiveHolding } from "./AssetDetail";
 
 import { accountAnchor, sectionForAccount, sectionForLabel, useLive, type Account, type Section } from "@/lib/live";
 import { recall, remember } from "@/lib/remember";
-import { Disclosure } from "./ui";
+import { Disclosure, MoreButton } from "./ui";
+
+const FIRST = 5; // a long list shows its biggest holdings; the rest is one tap away
 
 const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: number }> = {
   investing: { title: "Investing", icon: Briefcase, order: 0 },
@@ -40,6 +42,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   const [ticks, setTicks] = useState<Record<number, "up" | "down">>({});
   const [sparks, setSparks] = useState<Record<string, number[]>>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [full, setFull] = useState<Record<string, boolean>>({});
   const [detail, setDetail] = useState<LiveHolding | null>(null);
 
   useEffect(() => {
@@ -174,12 +177,14 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
 
                     {isOpen && c.live.length > 0 && (
                       <div className="border-t border-edge">
-                        {c.live.map((h) => {
+                        {(full[c.key] ? c.live : c.live.slice(0, FIRST)).map((h) => {
                           const sp = sparks[String(h.id)];
                           const spark = sp && sp.length > 1; // options have no intraday history
                           const up = (h.change_1d ?? 0) >= 0;
                           // today's dollar move on this position, from its value and today's percent
                           const dayUsd = h.value != null && h.change_1d != null ? h.value - h.value / (1 + h.change_1d / 100) : null;
+                          // all-time gain against what you paid; null when there's no cost basis
+                          const gainPct = h.pnl != null && h.value != null && h.value - h.pnl > 0 ? (h.pnl / (h.value - h.pnl)) * 100 : null;
                           const unit = h.kind === "option" ? (h.qty === 1 ? "contract" : "contracts")
                             : h.kind === "stock" ? (h.qty === 1 ? "share" : "shares") : h.symbol;
                           return (
@@ -188,7 +193,16 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                               <div className="min-w-0 flex-1">
                                 <div className="text-head font-bold text-txt truncate">{h.display}</div>
                                 <div className="text-note text-dim truncate tabular-nums">
-                                  {h.note ? h.note : <>{fmtQty(h.qty, 4)} {unit}{h.price != null && <span className="hidden sm:inline"> · ${fmtPrice(h.price)}</span>}</>}
+                                  <span className={gainPct != null ? "hidden sm:inline" : undefined}>
+                                    {h.note ? h.note : <>{fmtQty(h.qty, 4)} {unit}<span className="hidden sm:inline">{h.price != null && ` · $${fmtPrice(h.price)}`}</span></>}
+                                  </span>
+                                  {gainPct != null && (
+                                    <span className={gainPct >= 0 ? "text-up" : "text-down"}>
+                                      <span className="hidden sm:inline text-dim"> · </span>
+                                      {!isHidden() && <span className="hidden sm:inline">{h.pnl! >= 0 ? "+" : "−"}{fmtCents(Math.abs(h.pnl!))} · </span>}
+                                      {fmtPct(gainPct, 1)} total
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                               {spark && <div className="shrink-0 hidden min-[360px]:block" aria-hidden><Sparkline data={sp} width={72} height={28} /></div>}
@@ -202,6 +216,10 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                             </button>
                           );
                         })}
+                        {c.live.length > FIRST + 1 && (
+                          <MoreButton open={!!full[c.key]} more={`Show all ${c.live.length} holdings`}
+                                      onClick={() => setFull({ ...full, [c.key]: !full[c.key] })} />
+                        )}
                       </div>
                     )}
                   </div>
