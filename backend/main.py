@@ -2208,11 +2208,19 @@ def _goal_values() -> dict[str, float]:
 
 def _goal_monthly(metric: str) -> float:
     plan = get_contributions()
+    cash = (plan["by_bucket"].get("cash", 0) + plan["by_bucket"].get("savings", 0)
+            or sum(cashflow.account_monthly(a["id"]) for a in db.list_accounts() if _is_cash(a)))
+    if metric == "cash":
+        return cash
     total = plan["monthly_you"] + plan["monthly_match"]
-    if metric == "net_worth":
-        return total
-    cash = plan["by_bucket"].get("cash", 0) + plan["by_bucket"].get("savings", 0)
-    return cash if metric == "cash" else max(0.0, total - cash)
+    if not total:  # no Savings plan: auto-invest, plus what's set aside as cash
+        invest = _putting_away()
+        return invest + cash if metric == "net_worth" else invest
+    return total if metric == "net_worth" else max(0.0, total - plan["by_bucket"].get("cash", 0) - plan["by_bucket"].get("savings", 0))
+
+
+def _is_cash(a: dict | None) -> bool:
+    return bool(a) and a["kind"] == "asset" and a["category"] == "cash"
 
 
 @app.get("/api/goals")
@@ -2223,12 +2231,14 @@ def get_goals():
     out = []
     for g in extras.goals():
         g = {**g, "account_id": g.get("account_id")}
+        metric = g.get("metric", "net_worth")
         if g["account_id"] is not None:
             a = accts.get(g["account_id"])
-            out.append(extras.goal_progress(g, a["balance"] if a else 0.0, cashflow.account_monthly(g["account_id"])))
+            current, monthly, in_cash = a["balance"] if a else 0.0, cashflow.account_monthly(g["account_id"]), _is_cash(a)
         else:
-            out.append(extras.goal_progress(g, vals.get(g.get("metric", "net_worth"), 0.0),
-                                            _goal_monthly(g.get("metric", "net_worth"))))
+            current, monthly, in_cash = vals.get(metric, 0.0), _goal_monthly(metric), metric == "cash"
+        # Cash doesn't grow like stocks, so only what's set aside counts.
+        out.append(extras.goal_progress(g, current, monthly, 0.0 if in_cash else 0.07))
     return {"goals": out}
 
 
