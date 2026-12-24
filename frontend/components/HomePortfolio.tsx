@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Pencil, Bitcoin, Briefcase, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
+import { Pencil, Bitcoin, Briefcase, Landmark, PiggyBank, Wallet, type LucideIcon } from "lucide-react";
 import { api, fmtPrice, fmtPct } from "@/lib/api";
 import { fmtCents, fmtQty, isHidden } from "@/lib/privacy";
 import Sparkline from "./Sparkline";
@@ -22,9 +22,6 @@ const SECTION_META: Record<Section, { title: string; icon: LucideIcon; order: nu
 };
 
 
-type PillMode = "price" | "change" | "equity";
-const PILL_KEY = "home-pill";
-
 interface Card {
   key: string;
   name: string;
@@ -43,11 +40,9 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
   const [ticks, setTicks] = useState<Record<number, "up" | "down">>({});
   const [sparks, setSparks] = useState<Record<string, number[]>>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [pill, setPill] = useState<PillMode>("price");
   const [detail, setDetail] = useState<LiveHolding | null>(null);
 
   useEffect(() => {
-    try { const p = localStorage.getItem(PILL_KEY) as PillMode | null; if (p) setPill(p); } catch { /* */ }
     const loadSparks = () => api.get<Record<string, number[]>>("/api/portfolio/sparks").then((s) => { setSparks(s); remember("sparks", s); }).catch(() => {});
     const old = recall<Record<string, number[]>>("sparks");
     if (old) setSparks(old);
@@ -59,7 +54,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
     return () => { clearInterval(b); window.removeEventListener("app:open-account", openAcct); };
   }, []);
 
-  // flash a price pill when its price changes between refreshes
+  // flash a row's value when its price changes between refreshes
   useEffect(() => {
     const t: Record<number, "up" | "down"> = {};
     for (const h of holdings) {
@@ -69,12 +64,6 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
     }
     setTicks(t);
   }, [holdings]);
-
-  const cyclePill = () => {
-    const next: PillMode = pill === "price" ? "change" : pill === "change" ? "equity" : "price";
-    setPill(next);
-    try { localStorage.setItem(PILL_KEY, next); } catch { /* */ }
-  };
 
   const { cards, liveTotal } = useMemo(() => {
     const byLabel = new Map<string, LiveHolding[]>();
@@ -101,12 +90,6 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
 
   const grandTotal = cards.reduce((t, c) => t + Math.max(0, c.total), 0);
   const sections = (Object.keys(SECTION_META) as Section[]).filter((s) => cards.some((c) => c.section === s) && (!only || s === only));
-
-  const pillText = (h: LiveHolding) => {
-    if (pill === "change") return h.change_1d != null ? fmtPct(h.change_1d, 2) : "—";
-    if (pill === "equity") return h.value != null ? fmtCents(h.value) : "—";
-    return h.price != null ? `$${fmtPrice(h.price)}` : "—";
-  };
 
   if (!loaded) {
     return (
@@ -143,9 +126,6 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
               <Pencil size={12} aria-hidden />Update
             </button>
           )}
-          <button onClick={cyclePill} title="Change what each row shows" aria-label={`Rows show ${pill === "price" ? "price" : pill === "change" ? "today's change" : "value"}. Tap to change`} className="btn">
-            <ArrowLeftRight size={13} aria-hidden />{pill === "price" ? "Price" : pill === "change" ? "Today %" : "Value"}
-          </button>
         </span>
       </div>
 
@@ -169,7 +149,7 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                     <button className="w-full flex items-center gap-3 px-4 py-3 text-left"
                             onClick={() => c.live.length && setOpen({ ...open, [c.key]: !isOpen })}>
                       <div className="min-w-0 flex-1">
-                        <div className="text-head font-bold text-txt truncate">{c.name}</div>
+                        <div className="text-head font-bold text-txt truncate">{c.name === "Other holdings" ? "Holdings" : c.name}</div>
                         <div className="text-note text-dim">
                           {c.unpriced > 0 ? (c.unpriced === c.live.length ? "Prices unavailable right now" : `${c.unpriced} of ${c.live.length} holdings have no price right now`)
                             : c.live.length ? `${c.live.length} holding${c.live.length === 1 ? "" : "s"} · live`
@@ -198,22 +178,27 @@ export default function HomePortfolio({ only = null, onClearFilter }: { only?: S
                           const sp = sparks[String(h.id)];
                           const spark = sp && sp.length > 1; // options have no intraday history
                           const up = (h.change_1d ?? 0) >= 0;
+                          // today's dollar move on this position, from its value and today's percent
+                          const dayUsd = h.value != null && h.change_1d != null ? h.value - h.value / (1 + h.change_1d / 100) : null;
+                          const unit = h.kind === "option" ? (h.qty === 1 ? "contract" : "contracts")
+                            : h.kind === "stock" ? (h.qty === 1 ? "share" : "shares") : h.symbol;
                           return (
                             <button key={h.id} onClick={() => setDetail(h)}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 border-t border-edge/50 first:border-t-0 hover:bg-panel2/60 text-left active:bg-panel2">
-                              <div className={`min-w-0 ${spark ? "w-[34%]" : "flex-1"}`}>
+                                    className="w-full flex items-center gap-3 px-4 min-h-[60px] py-2.5 border-t border-edge/50 first:border-t-0 hover:bg-panel2/60 text-left active:bg-panel2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+                              <div className="min-w-0 flex-1">
                                 <div className="text-head font-bold text-txt truncate">{h.display}</div>
-                                <div className="text-note text-dim truncate">
-                                  {h.note ? h.note : <>{fmtQty(h.qty, 4)} {h.kind === "option" ? (h.qty === 1 ? "contract" : "contracts")
-                                    : h.kind === "stock" ? (h.qty === 1 ? "share" : "shares") : h.symbol}</>}
+                                <div className="text-note text-dim truncate tabular-nums">
+                                  {h.note ? h.note : <>{fmtQty(h.qty, 4)} {unit}{h.price != null && <span className="hidden sm:inline"> · ${fmtPrice(h.price)}</span>}</>}
                                 </div>
                               </div>
-                              {spark && <div className="flex-1 flex justify-center min-w-0"><Sparkline data={sp} width={92} height={30} /></div>}
-                              <span key={`${h.id}:${h.price}`}
-                                    className={`shrink-0 min-w-[86px] text-center px-2 py-1.5 rounded-lg text-note font-bold tabular-nums border ${
-                                up ? "border-up/50 text-up" : "border-down/50 text-down"} ${ticks[h.id] === "up" ? "flash-up" : ticks[h.id] === "down" ? "flash-down" : ""}`}>
-                                {pillText(h)}
-                              </span>
+                              {spark && <div className="shrink-0 hidden min-[360px]:block" aria-hidden><Sparkline data={sp} width={72} height={28} /></div>}
+                              <div key={`${h.id}:${h.price}`}
+                                   className={`shrink-0 w-[112px] sm:w-[180px] -mr-1.5 px-1.5 py-0.5 rounded-md text-right ${ticks[h.id] === "up" ? "flash-up" : ticks[h.id] === "down" ? "flash-down" : ""}`}>
+                                <div className="text-head font-bold tabular-nums text-txt">{h.value != null ? fmtCents(h.value) : <span className="text-faint" aria-label="No price right now">—</span>}</div>
+                                <div className={`text-caption tabular-nums ${h.change_1d == null ? "text-faint" : up ? "text-up" : "text-down"}`}>
+                                  {h.change_1d == null ? "—" : <><span className="hidden sm:inline">{!isHidden() && dayUsd != null && `${dayUsd >= 0 ? "+" : "−"}${fmtCents(Math.abs(dayUsd))} · `}</span>{fmtPct(h.change_1d, 2)} today</>}
+                                </div>
+                              </div>
                             </button>
                           );
                         })}
