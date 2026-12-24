@@ -33,7 +33,7 @@ const CAT_ORDER = [3, 4, 1, 2, 6, 5, 7, 9];
 export default function AllocationDonut({ filter, onFilter }: { filter: Section | null; onFilter: (s: Section | null) => void }) {
   const { holdings, accounts, loaded } = useLive();
   const [hover, setHover] = useState<string | null>(null);
-  const [mode, setMode] = useState<"groups" | "holdings">("holdings");
+  const [mode, setMode] = useState<"groups" | "holdings">("groups") // holdings are listed once, under Your accounts;
   const [all, setAll] = useState(false);
 
   const slices = useMemo(() => {

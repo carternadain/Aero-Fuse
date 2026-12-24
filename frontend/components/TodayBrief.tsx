@@ -7,6 +7,9 @@ import { haptic, navigate, openTicker, type NavTarget, type TickerTarget } from 
 import { isHidden } from "@/lib/privacy";
 import { recall, remember } from "@/lib/remember";
 import Skeleton from "./Skeleton";
+import { MoreButton } from "./ui";
+
+const FIRST = 3; // Home stays short: the rest is one tap away
 
 interface Item {
   icon: string; tone: "up" | "down" | "amber" | "cyan" | "flat"; text: string; sub?: string; money?: boolean;
@@ -27,6 +30,7 @@ let cache: { items: Item[]; more: number } | null = null;
 export default function TodayBrief() {
   const [d, setD] = useState(cache);
   const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     const load = () => api.get<{ items: Item[]; more: number }>("/api/brief").then((r) => { cache = r; setD(r); remember("brief", r); }).catch(() => setFailed(true));
     if (!cache) setD(recall<NonNullable<typeof cache>>("brief"));
@@ -50,7 +54,7 @@ export default function TodayBrief() {
         <p className="px-4 py-4 text-note text-dim">Quiet day. Nothing stretched, expiring or alerting.</p>
       ) : (
         <div>
-          {d.items.map((it, i) => {
+          {(all ? d.items : d.items.slice(0, FIRST)).map((it, i) => {
             const Icon = it.icon === "move" ? (it.tone === "up" ? TrendingUp : TrendingDown) : ICON[it.icon] ?? Sparkles;
             const act = () => { haptic(); if (it.ticker) openTicker(it.ticker); else if (it.go) navigate(it.go); };
             return (
@@ -65,6 +69,9 @@ export default function TodayBrief() {
               </button>
             );
           })}
+          {d.items.length > FIRST && (
+            <MoreButton open={all} more={`Show ${d.items.length - FIRST} more`} onClick={() => setAll(!all)} />
+          )}
         </div>
       )}
     </section>

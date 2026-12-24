@@ -489,9 +489,12 @@ def stock_earnings(ticker: str) -> dict | None:
     if cached is not None:
         return cached  # type: ignore[return-value]
 
+    from risk import BROAD_FUNDS, LEVERAGED, MAJOR_CRYPTO
+    # Funds have no earnings report of their own; never show one for VOO, IVV, IBIT and the like.
+    is_fund = ticker.upper() in BROAD_FUNDS | LEVERAGED | MAJOR_CRYPTO
     yf = _yf()
     next_date = None
-    if yf is not None:
+    if yf is not None and not is_fund:
         try:
             from datetime import datetime, timezone
             today = datetime.now(timezone.utc).date()
