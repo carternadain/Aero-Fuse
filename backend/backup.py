@@ -44,6 +44,8 @@ def export_json() -> dict:
     try:
         tables = {}
         for t in _tables(c):
+            if t == "toobit_key":  # an exchange secret doesn't belong in a download
+                continue
             tables[t] = [dict(r) for r in c.execute(f'SELECT * FROM "{t}"')]
     finally:
         c.close()
