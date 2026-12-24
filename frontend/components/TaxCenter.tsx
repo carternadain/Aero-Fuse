@@ -15,7 +15,7 @@ import { Empty, Seg, Sheet, SheetActions } from "./ui";
 type Term = "short" | "long";
 interface Wash { status: "flagged" | "possible"; reason: string }
 interface Realized {
-  source: "trade" | "sale"; id: number; symbol: string; kind: string; direction: string | null; qty: number | null;
+  source: "trade" | "sale" | "toobit"; id: number; symbol: string; kind: string; direction: string | null; qty: number | null;
   acquired: string; sold: string; cost: number | null; proceeds: number | null; gain: number | null;
   term: Term; needs_cost: boolean; wash: Wash | null;
 }
@@ -241,7 +241,7 @@ function RealizedPane({ d, adding, setAdding, onChanged }: {
             <div className="min-w-0 flex-1">
               <div className="text-body font-bold text-txt">{r.symbol}
                 <span className="ml-1.5 text-note font-normal text-dim">
-                  sold {short(r.sold)}{r.source === "trade" ? " · journal" : ""}
+                  {r.source === "toobit" ? `${(r.qty ?? 0).toLocaleString("en-US")} trades · ${short(r.acquired)} to ${short(r.sold)}` : `sold ${short(r.sold)}`}{r.source === "trade" ? " · journal" : ""}
                 </span>
               </div>
               {r.wash && <div className="text-caption text-warn">Wash sale {r.wash.status}: {r.wash.reason}</div>}
