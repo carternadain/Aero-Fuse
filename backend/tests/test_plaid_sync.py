@@ -183,6 +183,12 @@ def test_two_linked_accounts_add_up_in_one_aero_account(client):
 
 def test_robinhood_sends_option_contracts_not_shares():
     import plaid_sync
+    # What Robinhood really sent for the BE 1/19/29 $165 call: price and value per contract.
+    holds = [{"account_id": "rh", "security_id": "s-opt", "quantity": 1, "institution_price": 11550,
+              "institution_value": 11550, "cost_basis": 9025}]
+    row = plaid_sync.positions(holds, SECS)["rh"]["rows"][0]
+    assert row["qty"] == 1 and row["cost_basis"] == 90.25
+    # Per-share price with contracts.
     holds = [{"account_id": "rh", "security_id": "s-opt", "quantity": 1, "institution_price": 51,
               "institution_value": 5100, "cost_basis": 4200}]
     row = plaid_sync.positions(holds, SECS)["rh"]["rows"][0]
@@ -234,3 +240,15 @@ def test_card_saved_onto_margin_debt_is_unhooked(client):
         c.execute("UPDATE plaid_accounts SET aero_account_id=? WHERE account_id='cc'", (debt["id"],))
     cc = [a for a in client.get("/api/plaid/status").json()["items"][0]["accounts"] if a["account_id"] == "cc"][0]
     assert cc["aero_account_id"] is None and cc["target"] == "balance"
+
+
+def test_first_sync_option_rows_are_repaired():
+    """The live rows after the first sync: 0.01 contracts with the whole contract cost."""
+    import plaid_sync
+    holds = [{"account_id": "rh", "security_id": "s-opt", "quantity": 1, "institution_price": 11550,
+              "institution_value": 11550, "cost_basis": 9025}]
+    rows = plaid_sync.positions(holds, SECS)["rh"]["rows"]
+    p = plaid_sync.plan(rows, [{"id": 53, "symbol": rows[0]["symbol"], "kind": "option", "qty": 0.01,
+                                "cost_basis": 9025.0, "note": ""}], False)
+    r = p["rows"][0]
+    assert r["status"] == "update" and r["qty"] == 1 and r["cost_basis"] == 90.25
