@@ -201,10 +201,11 @@ export default function Goals({ compact = false }: { compact?: boolean }) {
                 {!compact && g.pct < 100 && (
                   <p className="px-4 pb-4 -mt-1 text-note text-dim leading-relaxed tabular-nums">
                     {g.at_date_growth != null && g.date
-                      ? <>At this pace you&apos;d have about <b className="font-semibold text-txt">{isHidden() ? "•••" : whole(g.at_date_growth)}</b> by then, with {(g.assumed_growth * 100).toFixed(0)}% growth a year.</>
+                      ? <>At this pace you&apos;d have about <b className="font-semibold text-txt">{isHidden() ? "•••" : whole(g.at_date_growth)}</b> by then{g.assumed_growth > 0 && <>, with {(g.assumed_growth * 100).toFixed(0)}% growth a year</>}.</>
                       : g.eta_date && <>Your plan gets there around {monthYear(g.eta_date)}.</>}
+                    {!g.date && !g.eta_date && <>Nothing is set aside for this each month yet. Add it in Cash under Every month to see a date.</>}
                     {g.date && g.on_pace === false && g.eta_date && <> You&apos;d reach {whole(g.target)} around {monthYear(g.eta_date)}.</>}
-                    {g.on_pace === false && g.monthly_needed != null && <> Saving {isHidden() ? "•••" : whole(g.monthly_needed)} a month gets you there on time even with no growth.</>}
+                    {g.on_pace === false && g.monthly_needed != null && <> Saving {isHidden() ? "•••" : whole(g.monthly_needed)} a month gets you there on time{g.assumed_growth > 0 && <> even with no growth</>}.</>}
                   </p>
                 )}
               </Row>
