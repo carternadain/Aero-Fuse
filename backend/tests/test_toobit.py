@@ -127,3 +127,31 @@ def test_sync_error_is_kept(client, monkeypatch):
     assert r.status_code == 502
     st = client.get("/api/toobit").json()["sync"]
     assert st["last_error"] == "Toobit said: API key expired" and st["days_left"] < 0
+
+
+def test_api_spelling_and_rounding_do_not_double_count(client, monkeypatch):
+    """The API says BTC-SWAP-USDT and cuts milliseconds; the imported history says BTCUSDT and rounds them."""
+    import db
+    import toobit
+    client.post("/api/toobit/import", json={"csv": CSV})
+    # The CSV's first BTC position; cut down to whole seconds, the API's times land a second earlier.
+    page = [{"symbol": "BTC-SWAP-USDT", "side": "LONG", "leverage": "30", "marginType": "ISOLATED",
+             "realizedPnL": "25.8740121", "realizedPnlWithoutFee": "29.47871", "openFee": "-1.79497927",
+             "closeFee": "-1.80971862", "status": "CLOSED", "closeTotalQty": "0.0739",
+             "openTime": 1767243999600, "closeTime": 1767252599700, "id": "1"}]
+    monkeypatch.setattr(toobit, "signed_get", lambda path, params, k, s: page if params.get("category") != "USDC" else [])
+    with db.conn() as c:
+        c.execute("INSERT INTO toobit_key (id, api_key, secret, created) VALUES (1,'k','s','2026-12-24')")
+    assert client.post("/api/toobit/sync").json()["added"] == 0
+
+    # Rows an earlier version saved under the API's spelling get cleaned up on start.
+    with db.conn() as c:
+        c.execute("INSERT INTO toobit_positions (market, symbol, side, open_ts, close_ts, gross, net) "
+                  "VALUES ('USDT','BTC-SWAP-USDT','long',1767243999,1767252599,29.48,25.87)")
+        c.execute("INSERT INTO toobit_positions (market, symbol, side, open_ts, close_ts, gross, net) "
+                  "VALUES ('USDT','SOL-SWAP-USDT','short',1767300000,1767303600,10,9.5)")
+    toobit.init()
+    with db.conn() as c:
+        syms = [r[0] for r in c.execute("SELECT symbol FROM toobit_positions ORDER BY symbol")]
+    assert syms.count("BTCUSDT") == 1 and "SOLUSDT" in syms and not any("-" in x for x in syms)
+
