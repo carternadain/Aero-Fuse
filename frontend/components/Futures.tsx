@@ -220,7 +220,7 @@ function Levels({ levels }: { levels: Level[] }) {
       <div className="px-4 pt-3 flex items-center gap-1">
         <h4 className="text-note font-semibold text-txt">Liquidation levels to watch</h4>
         <InfoTip topic="Liquidation levels">
-          <p>Estimated prices where lots of leveraged traders would be forced out, from the heatmap below (high leverage, last 3 days). Shorts get squeezed above the price, longs get flushed below it.</p>
+          <p>Estimated prices where lots of leveraged traders would be forced out, from the heatmap below (high leverage, last 24 hours). Shorts get squeezed above the price, longs get flushed below it.</p>
           <p className="mt-2">They&apos;re estimates. Exchanges don&apos;t publish real liquidation prices.</p>
         </InfoTip>
       </div>

@@ -103,7 +103,7 @@ def hourly() -> list[tuple[int, float]]:
 
 def funding() -> float | None:
     """Funding per 8 hours, as a percent (0.01 = 0.01%)."""
-    d = _cached("fut:funding", 600, lambda: _okx("/public/funding-rate", {"instId": "BTC-USDT-SWAP"}))
+    d = _cached("fut:funding", 1800, lambda: _okx("/public/funding-rate", {"instId": "BTC-USDT-SWAP"}))
     try:
         return float(d[0]["fundingRate"]) * 100
     except Exception:
@@ -112,7 +112,7 @@ def funding() -> float | None:
 
 def crowd() -> float | None:
     """Accounts long per account short on OKX's BTC perpetual, last hour."""
-    d = _cached("fut:ls", 600, lambda: _okx("/rubik/stat/contracts/long-short-account-ratio", {"ccy": "BTC", "period": "1H"}))
+    d = _cached("fut:ls", 1800, lambda: _okx("/rubik/stat/contracts/long-short-account-ratio", {"ccy": "BTC", "period": "1H"}))
     try:
         return float(d[0][1])
     except Exception:
@@ -121,7 +121,7 @@ def crowd() -> float | None:
 
 def oi_change() -> float | None:
     """Open interest change over the last 24 hours, percent."""
-    d = _cached("fut:oi", 900, lambda: _okx("/rubik/stat/contracts/open-interest-volume", {"ccy": "BTC", "period": "1H"}))
+    d = _cached("fut:oi", 1800, lambda: _okx("/rubik/stat/contracts/open-interest-volume", {"ccy": "BTC", "period": "1H"}))
     try:
         now, then = float(d[0][1]), float(d[24][1])  # newest first, hourly
         return _pct(now, then)
@@ -136,7 +136,9 @@ def fear_greed() -> tuple[int | None, str | None]:
 
 def liq_levels() -> dict | None:
     try:
-        m = liqmap.heatmap("3d", 1)  # high leverage: the levels that matter for the next day or two
+        # High leverage, last 24h: the levels that matter for the next day. The 24h range shares its
+        # exchange data with the heatmap's default view, so this adds no calls to OKX, which rate-limits.
+        m = liqmap.heatmap("24h", 1)
     except Exception as e:
         print(f"[futures] liqmap error: {e}")
         return None
