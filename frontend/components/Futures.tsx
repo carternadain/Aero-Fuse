@@ -14,7 +14,7 @@ import InfoTip from "./InfoTip";
 import Skeleton from "./Skeleton";
 import StatTile, { StatRow } from "./StatTile";
 import TradeSizer from "./TradeSizer";
-import { Empty, RefreshButton } from "./ui";
+import { CardBoundary, Empty, RefreshButton } from "./ui";
 
 const LiqHeatmap = later(() => import("./LiqHeatmap"), "h-[420px]");
 
@@ -50,14 +50,14 @@ export default function Futures() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
       <div className="lg:col-span-7 space-y-3 min-w-0">
-        <div id="sec-direction" className="scroll-mt-28"><Direction r={read} /></div>
-        <div id="sec-sizer" className="scroll-mt-28"><TradeSizer /></div>
+        <div id="sec-direction" className="scroll-mt-28"><CardBoundary name="direction card"><Direction r={read} /></CardBoundary></div>
+        <div id="sec-sizer" className="scroll-mt-28"><CardBoundary name="size calculator"><TradeSizer /></CardBoundary></div>
       </div>
       <div className="lg:col-span-5 space-y-3 min-w-0">
-        <YourTrading />
-        <div id="sec-brief" className="scroll-mt-28"><Brief d={read.d} /></div>
+        <CardBoundary name="trading summary"><YourTrading /></CardBoundary>
+        <div id="sec-brief" className="scroll-mt-28"><CardBoundary name="brief"><Brief d={read.d} /></CardBoundary></div>
       </div>
-      <div id="sec-liqmap" className="lg:col-span-12 min-w-0 scroll-mt-28"><LiqHeatmap /></div>
+      <div id="sec-liqmap" className="lg:col-span-12 min-w-0 scroll-mt-28"><CardBoundary name="heatmap"><LiqHeatmap /></CardBoundary></div>
     </div>
   );
 }

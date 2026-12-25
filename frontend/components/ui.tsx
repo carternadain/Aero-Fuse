@@ -8,8 +8,9 @@
 //   MoreButton             "Show all 24" / "Show less" at the end of a long list
 //   Empty                  nothing here yet, or it failed to load
 //   Disclosure             the arrow on a row that opens in place (right = closed, down = open)
+//   CardBoundary           one card that crashes shows a note instead of taking the whole screen down
 
-import { useEffect, useId, useRef } from "react";
+import { Component, useEffect, useId, useRef, type ErrorInfo, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, X } from "lucide-react";
 import { haptic } from "@/lib/bus";
@@ -186,4 +187,19 @@ export function Disclosure({ open, className = "" }: { open: boolean; className?
 
 export function Spinner() {
   return <Loader2 size={15} className="animate-spin" aria-hidden />;
+}
+
+/** Catches a crash inside one card, so the rest of the screen keeps working. */
+export class CardBoundary extends Component<{ name: string; children: ReactNode }, { broke: boolean }> {
+  state = { broke: false };
+  static getDerivedStateFromError() { return { broke: true }; }
+  componentDidCatch(e: Error, info: ErrorInfo) { console.error(`[${this.props.name}]`, e, info.componentStack); }
+  render() {
+    if (!this.state.broke) return this.props.children;
+    return (
+      <div className="panel">
+        <Empty retry={() => this.setState({ broke: false })}>The {this.props.name} hit a problem. The rest of the page still works.</Empty>
+      </div>
+    );
+  }
 }
