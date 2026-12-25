@@ -248,7 +248,7 @@ def test_autoinvest_fill_charged_once_and_reversed(client):
 
 def test_autoinvest_api_sets_cash_from(client):
     a = plan_accounts()
-    t = date.today().isoformat()
+    t = autoinvest.today_utc().isoformat()
     r = client.post("/api/autoinvest", json={"symbol": "VOO", "amount": 100, "frequency": "monthly", "day": 1,
                                              "start_date": t, "add_past": False}).json()
     assert r["cash_account_id"] is None
@@ -339,10 +339,12 @@ def test_plan_template_is_fake_and_import_is_idempotent(client):
     assert client.get("/api/autoinvest").json()[0]["cash_account_id"] == out["cash"]["setup"]["account_id"]
     pre2 = client.post("/api/cash/import/preview", json={"plan": plan}).json()
     by = {r["key"]: r["status"] for r in pre2["rows"]}
-    # Cash moved on since the plan was written (today's paycheck, ...): its balance shows as an update
+    # Balances moved on since the plan was written (today's paycheck, savings transfer, ...): those show as updates
+    moved = {k for k, v in by.items() if v == "update"}
+    assert moved <= {"accounts:checking", "accounts:savings", "accounts:broker_cash", "accounts:card"}
     assert by["goals:rainy"] == "new"
-    assert all(s == "exists" for k, s in by.items() if k not in ("goals:rainy", "accounts:checking"))
-    again = client.post("/api/cash/import", json={"plan": plan, "skip": ["goals:rainy", "accounts:checking"]}).json()
+    assert all(s == "exists" for k, s in by.items() if k not in moved | {"goals:rainy"})
+    again = client.post("/api/cash/import", json={"plan": plan, "skip": ["goals:rainy", *moved]}).json()
     assert all(v == 0 for v in again["created"].values()) and all(v == 0 for v in again["updated"].values())
     assert len(db.list_accounts()) == 4 and len(client.get("/api/autoinvest").json()) == 1
 

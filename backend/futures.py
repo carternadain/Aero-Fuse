@@ -23,6 +23,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 import requests
 from fastapi import APIRouter
@@ -436,7 +437,7 @@ def research() -> dict:
                 print(f"[futures] research {label}: {e}")
         def ts(i):
             try:
-                return datetime.strptime(i["published"], "%a, %d %b %Y %H:%M:%S %Z").timestamp()
+                return parsedate_to_datetime(i["published"]).timestamp()
             except Exception:
                 return 0
         items.sort(key=ts, reverse=True)

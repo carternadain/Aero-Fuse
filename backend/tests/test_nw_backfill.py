@@ -1,6 +1,6 @@
 """Estimated net worth backfill: mocked prices only, no network."""
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -122,7 +122,7 @@ def test_build_caches_and_survives_fetch_errors():
 
 
 def test_build_without_snapshots_anchors_today():
-    today = date.today().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()  # saved days are UTC dates
     cur = {"net_worth": 900.0, "liabilities": 0.0, "cash": 0.0, "property": 0.0}
     rows = nw_backfill.build([BTC], [], cur, fetch=lambda k, s: days(today, 3, lambda i: 100))
     assert len(rows) == 2 and rows[-1]["net_worth"] == 900.0

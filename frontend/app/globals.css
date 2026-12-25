@@ -684,6 +684,7 @@ body:has(main.login)::after { display: none; } /* the sign-in screen brings its 
 :root[data-holiday="halloween"]   { --color-hol-1: #ff8a1f; --color-hol-2: #a77bff; --color-hol-3: #ece3cf; }
 :root[data-holiday="thanksgiving"]{ --color-hol-1: #ffb02e; --color-hol-2: #d4622a; --color-hol-3: #b8893a; }
 :root[data-holiday="christmas"]   { --color-hol-1: #ef4a4f; --color-hol-2: #3fbf6a; --color-hol-3: #f4f8fb; }
+:root[data-theme="light"][data-holiday="christmas"] { --color-hol-3: #9dbbe0; }
 :root[data-holiday="nye"]         { --color-hol-1: #f2c94c; --color-hol-2: #d5dbe3; --color-hol-3: #6fd6ee; }
 
 .holiday-hairline {
