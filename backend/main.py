@@ -1398,16 +1398,15 @@ def get_networth_risk():
     return risk.rate(valued_holdings()["holdings"], db.list_accounts(), expenses)
 
 
-def _putting_away() -> float:
-    """Dollars a month going into savings and investments: the Savings plan, or auto-invest when there isn't one."""
-    from datetime import date
+def _putting_in() -> dict[str, float]:
+    """Dollars a month going in, as {"invested", "cash"}. The Savings plan and Auto-invest often describe the same
+    money, so the larger one counts for investments, never both added up. Cash is the plan's, or what Cash sets aside."""
     plan = get_contributions()
-    total = plan["monthly_you"] + plan["monthly_match"]
-    if not total:
-        today = date.today().isoformat()
-        total = sum(cashflow.rule_monthly(r) for r in autoinvest.list_rules()
-                    if not r.get("paused") and not (r.get("end_date") and r["end_date"] < today))
-    return round(total, 2)
+    planned_cash = plan["by_bucket"].get("cash", 0) + plan["by_bucket"].get("savings", 0)
+    planned = plan["monthly_you"] + plan["monthly_match"] - planned_cash
+    auto = sum(autoinvest.monthly_ahead(r) for r in autoinvest.list_rules())
+    cash = planned_cash or sum(cashflow.account_monthly(a["id"]) for a in db.list_accounts() if _is_cash(a))
+    return {"invested": round(max(planned, auto, 0.0), 2), "cash": round(cash, 2)}
 
 
 @app.get("/api/settings")
@@ -1417,7 +1416,7 @@ def get_settings():
     by = int(db.get_setting("birth_year") or DEFAULT_BIRTH_YEAR)
     return {"monthly_expenses": float(est) if est else None,
             "spending": cashflow.typical_spending(),
-            "putting_away": _putting_away(),
+            "putting_away": round(sum(_putting_in().values()), 2),
             "birth_year": by, "age": date.today().year - by,
             "rebalance_targets": _rebalance_targets()}
 
@@ -2211,16 +2210,8 @@ def _goal_values() -> dict[str, float]:
 
 
 def _goal_monthly(metric: str) -> float:
-    plan = get_contributions()
-    cash = (plan["by_bucket"].get("cash", 0) + plan["by_bucket"].get("savings", 0)
-            or sum(cashflow.account_monthly(a["id"]) for a in db.list_accounts() if _is_cash(a)))
-    if metric == "cash":
-        return cash
-    total = plan["monthly_you"] + plan["monthly_match"]
-    if not total:  # no Savings plan: auto-invest, plus what's set aside as cash
-        invest = _putting_away()
-        return invest + cash if metric == "net_worth" else invest
-    return total if metric == "net_worth" else max(0.0, total - plan["by_bucket"].get("cash", 0) - plan["by_bucket"].get("savings", 0))
+    going_in = _putting_in()
+    return sum(going_in.values()) if metric == "net_worth" else going_in[metric]
 
 
 def _is_cash(a: dict | None) -> bool:

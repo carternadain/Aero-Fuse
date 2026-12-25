@@ -80,6 +80,16 @@ def next_date(rule: dict, after: date) -> date | None:
     return ds[0] if ds else None
 
 
+def monthly_ahead(rule: dict, today: date | None = None) -> float:
+    """What a rule puts in per month, averaged over the next year. Counting real dates means a one-time buy, or a
+    rule that starts or ends partway, isn't taken for a full monthly one."""
+    if rule.get("paused"):
+        return 0.0
+    today = today or today_utc()
+    ahead = [d for d in schedule_dates(rule, today + timedelta(days=365)) if d > today]
+    return rule["amount"] * len(ahead) / 12
+
+
 def trade_close(closes: dict[str, float], d: date) -> tuple[str, float] | None:
     """The close used for a buy scheduled on d: d itself, else the next day with a close
     (weekends/holidays for stocks), at most ROLL_DAYS out. None = not available yet."""
