@@ -5,12 +5,13 @@
 // liquidation map. The lean comes from backend/futures.py and is never a trade signal.
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, Compass, ExternalLink, Minus, Newspaper, UserRound, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, ChevronDown, Compass, ExternalLink, Minus, Newspaper, UserRound, X } from "lucide-react";
 import { api, fmtPct, timeAgo } from "@/lib/api";
 import { haptic, navigate } from "@/lib/bus";
 import { isHidden, MASK } from "@/lib/privacy";
 import { later } from "@/lib/later";
 import InfoTip from "./InfoTip";
+import Panes from "./Panes";
 import Skeleton from "./Skeleton";
 import StatTile, { StatRow } from "./StatTile";
 import TradeSizer from "./TradeSizer";
@@ -48,16 +49,17 @@ const LEAN_TEXT: Record<Lean, string> = { up: "text-up", down: "text-down", none
 export default function Futures() {
   const read = useRead(); // the direction card and the brief share one payload
   return (
+    // Phone: direction, calculator, then the rest behind a switcher. Desktop: the calculator sits on the right.
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-      <div className="lg:col-span-7 space-y-3 min-w-0">
-        <div id="sec-direction" className="scroll-mt-28"><CardBoundary name="direction card"><Direction r={read} /></CardBoundary></div>
-        <div id="sec-sizer" className="scroll-mt-28"><CardBoundary name="size calculator"><TradeSizer /></CardBoundary></div>
+      <div id="sec-direction" className="lg:col-span-7 lg:col-start-1 lg:row-start-1 min-w-0 scroll-mt-28"><CardBoundary name="direction card"><Direction r={read} /></CardBoundary></div>
+      <div id="sec-sizer" className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 min-w-0 scroll-mt-28"><CardBoundary name="size calculator"><TradeSizer /></CardBoundary></div>
+      <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2 min-w-0">
+        <Panes label="More for futures" items={[
+          { id: "fut-you", label: "My results", node: <CardBoundary name="trading summary"><YourTrading /></CardBoundary> },
+          { id: "fut-brief", label: "Daily brief", node: <CardBoundary name="brief"><Brief d={read.d} /></CardBoundary> },
+          { id: "fut-liq", label: "Heatmap", node: <CardBoundary name="heatmap"><LiqHeatmap /></CardBoundary> },
+        ]} />
       </div>
-      <div className="lg:col-span-5 space-y-3 min-w-0">
-        <CardBoundary name="trading summary"><YourTrading /></CardBoundary>
-        <div id="sec-brief" className="scroll-mt-28"><CardBoundary name="brief"><Brief d={read.d} /></CardBoundary></div>
-      </div>
-      <div id="sec-liqmap" className="lg:col-span-12 min-w-0 scroll-mt-28"><CardBoundary name="heatmap"><LiqHeatmap /></CardBoundary></div>
     </div>
   );
 }
@@ -81,6 +83,7 @@ function useRead() {
 
 function Direction({ r }: { r: ReturnType<typeof useRead> }) {
   const { d, err, busy, load } = r;
+  const [open, setOpen] = useState(false);
 
   return (
     <section className="panel overflow-hidden" aria-labelledby="dir-title">
@@ -102,34 +105,75 @@ function Direction({ r }: { r: ReturnType<typeof useRead> }) {
       {!d && err && <Empty retry={load}>Couldn&apos;t get the market data right now.</Empty>}
       {d && (
         <>
-          <div className="px-4 pt-3 pb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="px-4 pt-3 pb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="min-w-0">
-              <div className={`flex items-center gap-2 text-[34px] leading-none font-bold font-display ${LEAN_TEXT[d.lean]}`}>
-                {d.lean === "up" ? <ArrowUpRight size={30} strokeWidth={2.6} aria-hidden /> : d.lean === "down" ? <ArrowDownRight size={30} strokeWidth={2.6} aria-hidden /> : <Minus size={30} strokeWidth={2.6} aria-hidden />}
+              <div className={`flex items-center gap-2 text-[28px] sm:text-[32px] leading-none font-bold font-display ${LEAN_TEXT[d.lean]}`}>
+                {d.lean === "up" ? <ArrowUpRight size={26} strokeWidth={2.6} aria-hidden /> : d.lean === "down" ? <ArrowDownRight size={26} strokeWidth={2.6} aria-hidden /> : <Minus size={26} strokeWidth={2.6} aria-hidden />}
                 {d.headline}
               </div>
-              <p className="mt-2 text-body text-dim text-pretty max-w-md">{d.why}</p>
+              <p className="mt-2 text-body text-dim text-pretty">{d.why}</p>
             </div>
             {d.price != null && (
-              <div className="text-right tabular-nums">
-                <div className="text-title font-semibold text-txt">{usd0(d.price)}</div>
+              <div className="max-sm:order-first max-sm:w-full flex sm:flex-col items-baseline sm:items-end gap-x-2 tabular-nums shrink-0">
+                <div className="text-head font-semibold text-txt">{usd0(d.price)}</div>
                 {d.move_24h != null && <div className={`text-note ${d.move_24h >= 0 ? "text-up" : "text-down"}`}>{fmtPct(d.move_24h)} today</div>}
               </div>
             )}
           </div>
 
-          <ul className="border-t border-edge divide-y divide-edge">
-            {d.factors.map((f) => <FactorRow key={f.key} f={f} />)}
+          <ul className="px-4 pb-3 flex flex-wrap gap-1.5" aria-label="Signals">
+            {d.factors.map((f) => <Chip key={f.key} f={f} />)}
           </ul>
 
-          {d.levels.length > 0 && <Levels levels={d.levels} />}
+          {d.levels.length > 0 && <Watch levels={d.levels} />}
           <Record r={d.record} />
-          <p className="px-4 py-3 border-t border-edge text-note text-faint text-pretty">
-            A lean isn&apos;t a reason to trade. If you do take one, size it from your stop and stay under your daily loss limit.
-          </p>
+
+          <button type="button" aria-expanded={open} onClick={() => { haptic(); setOpen((o) => !o); }}
+                  className="w-full min-h-11 flex items-center justify-center gap-1.5 border-t border-edge text-body font-semibold text-up hover:bg-panel2/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cyan">
+            {open ? "Hide the reasons" : "Why it leans this way"}
+            <ChevronDown size={15} aria-hidden className={`motion-safe:transition-transform ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && (
+            <>
+              <ul className="border-t border-edge divide-y divide-edge">
+                {d.factors.map((f) => <FactorRow key={f.key} f={f} />)}
+              </ul>
+              {d.levels.length > 0 && <Levels levels={d.levels} />}
+              <p className="px-4 py-3 border-t border-edge text-note text-faint text-pretty">
+                A lean isn&apos;t a reason to trade. If you take one, size it from your stop and stay under your daily loss limit.
+              </p>
+            </>
+          )}
         </>
       )}
     </section>
+  );
+}
+
+/** One signal in a word: its name and which way it points. The reasons are behind "Why it leans this way". */
+function Chip({ f }: { f: Factor }) {
+  const side = f.score > 0.1 ? "up" : f.score < -0.1 ? "down" : "flat";
+  const Icon = side === "up" ? ArrowUpRight : side === "down" ? ArrowDownRight : Minus;
+  const tone = side === "up" ? "text-up border-up/35 bg-up/10" : side === "down" ? "text-down border-down/35 bg-down/10" : "text-dim border-edge bg-panel2";
+  return (
+    <li className={`inline-flex items-center gap-1 h-8 pl-2.5 pr-2 rounded-full border text-note font-semibold ${tone}`}>
+      {f.label}
+      <Icon size={14} strokeWidth={2.4} aria-hidden />
+      <span className="sr-only">{side === "up" ? "points up" : side === "down" ? "points down" : "neutral"}</span>
+    </li>
+  );
+}
+
+/** The nearest pile on each side, in one line. */
+function Watch({ levels }: { levels: Level[] }) {
+  const near = (side: Level["side"]) => levels.filter((l) => l.side === side).sort((a, b) => Math.abs(a.dist_pct) - Math.abs(b.dist_pct))[0];
+  const up = near("above"), dn = near("below");
+  return (
+    <div className="px-4 py-3 border-t border-edge flex flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+      <span className="text-note text-dim">Watch</span>
+      {up && <span className="text-body"><span className="font-semibold text-up">{usd0(up.price)}</span> <span className="text-note text-faint">above, {fmtPct(up.dist_pct)}</span></span>}
+      {dn && <span className="text-body"><span className="font-semibold text-down">{usd0(dn.price)}</span> <span className="text-note text-faint">below, {fmtPct(dn.dist_pct)}</span></span>}
+    </div>
   );
 }
 
@@ -176,7 +220,7 @@ function Levels({ levels }: { levels: Level[] }) {
       <div className="px-4 pt-3 flex items-center gap-1">
         <h4 className="text-note font-semibold text-txt">Liquidation levels to watch</h4>
         <InfoTip topic="Liquidation levels">
-          <p>Estimated prices where lots of leveraged traders would be forced out, from the heatmap below (high leverage, last 3 days). Shorts get squeezed above the price, longs get flushed below it.</p>
+          <p>Estimated prices where lots of leveraged traders would be forced out, from the heatmap below (high leverage, last 24 hours). Shorts get squeezed above the price, longs get flushed below it.</p>
           <p className="mt-2">They&apos;re estimates. Exchanges don&apos;t publish real liquidation prices.</p>
         </InfoTip>
       </div>
@@ -201,7 +245,7 @@ function Record({ r }: { r: Read["record"] }) {
         </span>
       </div>
       {days.length > 0 && (
-        <ol className="mt-2 flex flex-wrap gap-1.5" aria-label="Last reads, oldest first">
+        <ol className="mt-2 flex flex-wrap gap-1" aria-label="Last reads, oldest first">
           {days.map((x) => {
             const when = new Date(x.day + "T12:00:00Z").toLocaleDateString([], { month: "short", day: "numeric" });
             const lean = x.lean === "none" ? "No edge" : `Lean ${x.lean}`;
@@ -212,10 +256,10 @@ function Record({ r }: { r: Read["record"] }) {
               : "bg-panel2 text-faint border-edge";
             return (
               <li key={x.day} title={label} aria-label={label}
-                  className={`w-7 h-7 rounded-md border flex items-center justify-center ${cls}`}>
-                {x.result === "right" ? <Check size={14} strokeWidth={2.6} aria-hidden />
-                  : x.result === "wrong" ? <X size={14} strokeWidth={2.6} aria-hidden />
-                  : x.lean === "none" ? <Minus size={14} aria-hidden />
+                  className={`size-5 rounded border flex items-center justify-center ${cls}`}>
+                {x.result === "right" ? <Check size={12} strokeWidth={2.8} aria-hidden />
+                  : x.result === "wrong" ? <X size={12} strokeWidth={2.8} aria-hidden />
+                  : x.lean === "none" ? <Minus size={12} aria-hidden />
                   : <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden />}
               </li>
             );

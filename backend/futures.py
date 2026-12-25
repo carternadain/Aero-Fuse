@@ -103,7 +103,7 @@ def hourly() -> list[tuple[int, float]]:
 
 def funding() -> float | None:
     """Funding per 8 hours, as a percent (0.01 = 0.01%)."""
-    d = _cached("fut:funding", 600, lambda: _okx("/public/funding-rate", {"instId": "BTC-USDT-SWAP"}))
+    d = _cached("fut:funding", 1800, lambda: _okx("/public/funding-rate", {"instId": "BTC-USDT-SWAP"}))
     try:
         return float(d[0]["fundingRate"]) * 100
     except Exception:
@@ -112,7 +112,7 @@ def funding() -> float | None:
 
 def crowd() -> float | None:
     """Accounts long per account short on OKX's BTC perpetual, last hour."""
-    d = _cached("fut:ls", 600, lambda: _okx("/rubik/stat/contracts/long-short-account-ratio", {"ccy": "BTC", "period": "1H"}))
+    d = _cached("fut:ls", 1800, lambda: _okx("/rubik/stat/contracts/long-short-account-ratio", {"ccy": "BTC", "period": "1H"}))
     try:
         return float(d[0][1])
     except Exception:
@@ -121,7 +121,7 @@ def crowd() -> float | None:
 
 def oi_change() -> float | None:
     """Open interest change over the last 24 hours, percent."""
-    d = _cached("fut:oi", 900, lambda: _okx("/rubik/stat/contracts/open-interest-volume", {"ccy": "BTC", "period": "1H"}))
+    d = _cached("fut:oi", 1800, lambda: _okx("/rubik/stat/contracts/open-interest-volume", {"ccy": "BTC", "period": "1H"}))
     try:
         now, then = float(d[0][1]), float(d[24][1])  # newest first, hourly
         return _pct(now, then)
@@ -136,7 +136,9 @@ def fear_greed() -> tuple[int | None, str | None]:
 
 def liq_levels() -> dict | None:
     try:
-        m = liqmap.heatmap("3d", 1)  # high leverage: the levels that matter for the next day or two
+        # High leverage, last 24h: the levels that matter for the next day. The 24h range shares its
+        # exchange data with the heatmap's default view, so this adds no calls to OKX, which rate-limits.
+        m = liqmap.heatmap("24h", 1)
     except Exception as e:
         print(f"[futures] liqmap error: {e}")
         return None
@@ -261,21 +263,17 @@ def combine(factors: list[dict]) -> dict:
     strength = "clear" if abs(score) >= CLEAR_AT else "slight" if lean != "none" else None
     ups = sum(1 for f in used if f["score"] > 0.1)
     downs = sum(1 for f in used if f["score"] < -0.1)
-    flat = len(used) - ups - downs
-    def n(k: int, what: str) -> str:
-        return f"{k} {'signal points' if k == 1 else 'signals point'} {what}" if what != "neutral" else f"{k} neutral"
-    parts = sorted(((ups, "up"), (downs, "down")), key=lambda x: -x[0]) + [(flat, "neutral")]
-    tally = ", ".join(n(k, w) if i == 0 else n(k, w).replace(" signals", "").replace(" signal", "") for i, (k, w) in enumerate((p for p in parts if p[0])))
     top = max(used, key=lambda f: abs(f["score"]) * WEIGHTS[f["key"]], default=None)
     if lean == "none":
         headline = "No clear edge"
-        why = f"{tally[0].upper() + tally[1:]}. They cancel out, and days like this are the easiest to lose money on." if used else "Not enough data yet."
+        why = "The signals cancel out. Days like this are the easiest to lose money on, so sitting out is a fine call." if used else "Not enough data yet."
     else:
         word = "up" if lean == "up" else "down"
         headline = f"{'Leaning' if strength == 'clear' else 'Slight lean'} {word}"
-        why = tally[0].upper() + tally[1:] + "."
-        if top and (top["score"] > 0) == (lean == "up"):
-            why += f" {top['label']} counts most here."
+        against = downs if lean == "up" else ups
+        lead = top if top and (top["score"] > 0) == (lean == "up") else None
+        why = (f"{lead['label']} points {word} and counts most" if lead else f"{max(ups, downs)} signals point {word}")
+        why += f", while {against} {'points' if against == 1 else 'point'} the other way." if against else ", and nothing points the other way."
     for f in used:
         f["weight"] = WEIGHTS[f["key"]]
         f["score"] = round(f["score"], 2)
@@ -395,7 +393,7 @@ def track(days: int = 30) -> dict:
         "no_edge": sum(1 for r in rows if r["lean"] == "none"),
         "days": [{"day": r["day"], "lean": r["lean"], "price": r["price"], "later": r["later"],
                   "move": round(_pct(r["later"], r["price"]), 2) if r["later"] else None, "result": r["result"]}
-                 for r in rows[:14]],
+                 for r in rows[:10]],
     }
 
 
