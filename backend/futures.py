@@ -261,21 +261,17 @@ def combine(factors: list[dict]) -> dict:
     strength = "clear" if abs(score) >= CLEAR_AT else "slight" if lean != "none" else None
     ups = sum(1 for f in used if f["score"] > 0.1)
     downs = sum(1 for f in used if f["score"] < -0.1)
-    flat = len(used) - ups - downs
-    def n(k: int, what: str) -> str:
-        return f"{k} {'signal points' if k == 1 else 'signals point'} {what}" if what != "neutral" else f"{k} neutral"
-    parts = sorted(((ups, "up"), (downs, "down")), key=lambda x: -x[0]) + [(flat, "neutral")]
-    tally = ", ".join(n(k, w) if i == 0 else n(k, w).replace(" signals", "").replace(" signal", "") for i, (k, w) in enumerate((p for p in parts if p[0])))
     top = max(used, key=lambda f: abs(f["score"]) * WEIGHTS[f["key"]], default=None)
     if lean == "none":
         headline = "No clear edge"
-        why = f"{tally[0].upper() + tally[1:]}. They cancel out, and days like this are the easiest to lose money on." if used else "Not enough data yet."
+        why = "The signals cancel out. Days like this are the easiest to lose money on, so sitting out is a fine call." if used else "Not enough data yet."
     else:
         word = "up" if lean == "up" else "down"
         headline = f"{'Leaning' if strength == 'clear' else 'Slight lean'} {word}"
-        why = tally[0].upper() + tally[1:] + "."
-        if top and (top["score"] > 0) == (lean == "up"):
-            why += f" {top['label']} counts most here."
+        against = downs if lean == "up" else ups
+        lead = top if top and (top["score"] > 0) == (lean == "up") else None
+        why = (f"{lead['label']} points {word} and counts most" if lead else f"{max(ups, downs)} signals point {word}")
+        why += f", while {against} {'points' if against == 1 else 'point'} the other way." if against else ", and nothing points the other way."
     for f in used:
         f["weight"] = WEIGHTS[f["key"]]
         f["score"] = round(f["score"], 2)
@@ -395,7 +391,7 @@ def track(days: int = 30) -> dict:
         "no_edge": sum(1 for r in rows if r["lean"] == "none"),
         "days": [{"day": r["day"], "lean": r["lean"], "price": r["price"], "later": r["later"],
                   "move": round(_pct(r["later"], r["price"]), 2) if r["later"] else None, "result": r["result"]}
-                 for r in rows[:14]],
+                 for r in rows[:10]],
     }
 
 

@@ -57,7 +57,7 @@ def test_combine_says_no_edge_when_split():
                           {"key": "liq", "label": "", "score": 0.6, "text": ""},
                           {"key": "mood", "label": "", "score": -0.6, "text": ""}])
     assert up["lean"] == "up" and up["strength"] == "clear"
-    assert up["why"] == "2 signals point up, 1 points down. Trend counts most here."
+    assert up["why"] == "Trend points up and counts most, while 1 points the other way."
 
 
 def test_record_once_a_day_and_grade(fresh_db):
