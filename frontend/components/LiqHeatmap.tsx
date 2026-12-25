@@ -107,11 +107,14 @@ export default function LiqHeatmap() {
   }, []);
 
   const colors = useMemo(() => lut(MAPS[map]), [map]);
+  // only draw a map whose parts line up; an error or half-built payload shows a note instead
+  const drawn = !!d && !d.error && !!d.matrix?.length && d.candles?.length === d.matrix.length && d.times?.length === d.matrix.length;
+  useEffect(() => setHover(null), [d]); // a new map can have a different number of columns
 
   // draw the heat layer + candles + axes
   useEffect(() => {
     const c = cv.current;
-    if (!c || !d || !d.matrix.length || !size.w) return;
+    if (!c || !d || !drawn || !size.w) return;
     const dpr = window.devicePixelRatio || 1;
     c.width = size.w * dpr; c.height = size.h * dpr;
     const ctx = c.getContext("2d")!;
@@ -194,10 +197,10 @@ export default function LiqHeatmap() {
       const w = ctx.measureText(s).width;
       ctx.fillText(s, Math.min(W - w, Math.max(0, i * cw + cw / 2 - w / 2)), H + 5);
     }
-  }, [d, size, colors, thr, range, themeTick]);
+  }, [d, drawn, size, colors, thr, range, themeTick]);
 
   const onMove = (e: React.PointerEvent) => {
-    if (!d || !box.current) return;
+    if (!drawn || !d || !box.current) return;
     const r = box.current.getBoundingClientRect();
     const x = e.clientX - r.left, yy = e.clientY - r.top;
     const W = size.w - AXIS_W, H = size.h - TIME_H;
@@ -207,7 +210,7 @@ export default function LiqHeatmap() {
     setHover({ x, y: yy, col, bin });
   };
 
-  const hv = hover && d ? {
+  const hv = hover && drawn && d && d.matrix[hover.col] && d.candles[hover.col] ? {
     t: new Date(d.times[hover.col] * 1000),
     price: d.price_lo + ((hover.bin + 0.5) / d.bins) * (d.price_hi - d.price_lo),
     usd: (d.matrix[hover.col][hover.bin] / 1000) * d.peak_usd,
@@ -251,8 +254,8 @@ export default function LiqHeatmap() {
 
       <div ref={box} className="relative touch-pan-y select-none" data-noswipe style={{ height: size.h || 380 }}
            onPointerMove={onMove} onPointerDown={onMove} onPointerLeave={() => setHover(null)}>
-        {!d ? <Skeleton className="absolute inset-2" /> : d.error ? (
-          <p className="absolute inset-0 flex items-center justify-center text-note text-dim">{d.error}</p>
+        {!d ? <Skeleton className="absolute inset-2" /> : !drawn ? (
+          <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-note text-dim">{d.error || "No heatmap data right now. It retries every few minutes."}</p>
         ) : (
           <>
             <canvas ref={cv} className="absolute inset-0 w-full h-full" />
@@ -273,9 +276,9 @@ export default function LiqHeatmap() {
         )}
       </div>
 
-      {d && !d.error && (
+      {drawn && d && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 p-4 border-t border-edge">
-          {([["Biggest above (shorts)", d.above, "text-down"], ["Biggest below (longs)", d.below, "text-up"]] as const).map(([title, rows, tone]) => (
+          {([["Biggest above (shorts)", d.above ?? [], "text-down"], ["Biggest below (longs)", d.below ?? [], "text-up"]] as const).map(([title, rows, tone]) => (
             <div key={title}>
               <div className="text-note font-semibold text-dim mb-1">{title}</div>
               {rows.map((c) => (
