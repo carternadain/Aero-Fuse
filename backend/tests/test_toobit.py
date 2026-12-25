@@ -155,3 +155,26 @@ def test_api_spelling_and_rounding_do_not_double_count(client, monkeypatch):
         syms = [r[0] for r in c.execute("SELECT symbol FROM toobit_positions ORDER BY symbol")]
     assert syms.count("BTCUSDT") == 1 and "SOLUSDT" in syms and not any("-" in x for x in syms)
 
+
+
+def test_today_and_account_for_the_sizer(client, monkeypatch):
+    import time as _t
+    import toobit
+    now = int(_t.time())
+    rows = [
+        {"market": "USDT", "symbol": "BTCUSDT", "side": "long", "leverage": 10, "margin_type": "isolated",
+         "open_ts": now - 900 - 60 * i, "close_ts": now - 30 - 60 * i, "open_avg": 1, "close_avg": 1, "qty": 1,
+         "gross": n, "open_fee": 0, "close_fee": 0, "funding": 0, "net": n, "liquidated": 0}
+        for i, n in enumerate((-6.4, -6.1, 11.0))
+    ]
+    rows.append({**rows[0], "open_ts": now - 3 * 86400, "close_ts": now - 2 * 86400, "net": -50.0, "gross": -50.0})
+    toobit.save(rows, "api")
+    rep = client.get("/api/toobit/sizer").json()
+    assert rep["last_sync"] is None
+    assert rep["today"]["losses"] == 2 and rep["today"]["count"] == 3
+    assert rep["today"]["net"] == round(-6.4 - 6.1 + 11.0, 2)
+    assert rep["account"] is None
+    assert client.put("/api/toobit/account", json={"amount": 0}).status_code == 400
+    a = client.put("/api/toobit/account", json={"amount": 640}).json()
+    assert a["amount"] == 640 and len(a["set"]) == 10
+    assert client.get("/api/toobit/sizer").json()["account"]["amount"] == 640
