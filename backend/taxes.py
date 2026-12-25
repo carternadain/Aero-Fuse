@@ -5,7 +5,7 @@ main.py wires `holdings_provider = valued_holdings` to avoid a circular import.
 """
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from typing import Callable
 
 from fastapi import APIRouter, HTTPException
@@ -175,7 +175,7 @@ def _d(s: str) -> date:
 
 
 def _today() -> date:
-    return datetime.now(timezone.utc).date()
+    return date.today()
 
 
 def _root(symbol: str) -> str:

@@ -34,6 +34,11 @@ from pydantic import BaseModel, Field
 # Load the repo-root .env regardless of where uvicorn is launched from
 load_dotenv(Path(__file__).parent.parent / ".env")
 load_dotenv()  # also pick up a local backend/.env if present
+# "Today" is the owner's day, not the server's: on a UTC server, bills and paychecks due tomorrow
+# would count from 5 PM and the month would end early. TZ_NAME changes it; stored times stay UTC.
+os.environ["TZ"] = os.getenv("TZ_NAME") or "America/Phoenix"
+if hasattr(time, "tzset"):
+    time.tzset()
 
 import auth
 import autoinvest

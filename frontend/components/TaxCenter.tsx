@@ -3,6 +3,7 @@
 import InfoTip from "./InfoTip";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Landmark, Plus, Trash2 } from "lucide-react";
+import { localToday } from "@/lib/categories";
 import { api, sentence } from "@/lib/api";
 import { haptic } from "@/lib/bus";
 import { fmtUsd } from "./NetWorth";
@@ -45,7 +46,6 @@ const PANES: { key: Pane; label: string }[] = [
 ];
 const num = (s: string) => parseFloat(s.replace(/[$,%]/g, ""));
 const short = (d: string) => new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" });
-const today = () => new Date().toISOString().slice(0, 10);
 
 function Chip({ term }: { term: Term | null }) {
   return (
@@ -212,7 +212,7 @@ function HarvestPane({ d, onChanged }: { d: TaxReport; onChanged: () => void }) 
           {!h.acquired && h.holding_id in dates && (
             <div className="flex gap-2 mt-2 items-center">
               <span className="text-caption text-faint shrink-0">Bought on</span>
-              <input className="field min-h-10" type="date" max={today()} value={dates[h.holding_id] ?? ""}
+              <input className="field min-h-10" type="date" max={localToday()} value={dates[h.holding_id] ?? ""}
                      onChange={(e) => setDates({ ...dates, [h.holding_id]: e.target.value })} />
               <button className="btn" onClick={() => saveDate(h.holding_id)}>Save</button>
             </div>
@@ -278,7 +278,7 @@ function RealizedPane({ d, adding, setAdding, onChanged }: {
 
 function SaleForm({ onDone }: { onDone: (changed: boolean) => void }) {
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ symbol: "", kind: "stock", acquired: "", sold: today(), proceeds: "", cost: "" });
+  const [f, setF] = useState({ symbol: "", kind: "stock", acquired: "", sold: localToday(), proceeds: "", cost: "" });
   const save = async () => {
     const proceeds = num(f.proceeds), cost = num(f.cost);
     if (!f.symbol.trim() || !f.acquired || !f.sold || isNaN(proceeds) || !(cost >= 0)) { setErr("Fill in the symbol, both dates, what you sold it for and what you paid."); return; }
@@ -300,9 +300,9 @@ function SaleForm({ onDone }: { onDone: (changed: boolean) => void }) {
               <option value="stock">Stock / ETF</option><option value="crypto">Crypto</option><option value="option">Option</option>
             </Select></label>
           <label className="field-wrap"><span className="field-label">Bought</span>
-            <input className="field tabular-nums" type="date" max={today()} value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} /></label>
+            <input className="field tabular-nums" type="date" max={localToday()} value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} /></label>
           <label className="field-wrap"><span className="field-label">Sold</span>
-            <input className="field tabular-nums" type="date" max={today()} value={f.sold} onChange={(e) => setF({ ...f, sold: e.target.value })} /></label>
+            <input className="field tabular-nums" type="date" max={localToday()} value={f.sold} onChange={(e) => setF({ ...f, sold: e.target.value })} /></label>
           <label className="field-wrap"><span className="field-label">Sold for</span>
             <input className="field tabular-nums" inputMode="decimal" placeholder="$0" autoComplete="off" value={f.proceeds} onChange={(e) => setF({ ...f, proceeds: e.target.value })} /></label>
           <label className="field-wrap"><span className="field-label">Paid</span>

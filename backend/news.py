@@ -210,12 +210,13 @@ def get_news_queries(queries: dict[str, str], per_symbol: int = 4) -> list[dict]
 
 def published_ts(published: str) -> float:
     """RSS pubDate / ISO string -> unix seconds (0 if unparseable), for sorting newest first."""
-    from datetime import datetime
+    from datetime import datetime, timezone
     from email.utils import parsedate_to_datetime
     try:
         return parsedate_to_datetime(published).timestamp()
     except Exception:
         try:
-            return datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+            d = datetime.fromisoformat(published.replace("Z", "+00:00"))
+            return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
         except Exception:
             return 0.0
