@@ -1,13 +1,13 @@
 "use client";
 
 import {
-  Bitcoin, Bot, BriefcaseBusiness, House, Lightbulb, LineChart, Newspaper, Search, Wallet, type LucideIcon,
+  Bitcoin, Bot, BriefcaseBusiness, CandlestickChart, House, Lightbulb, LineChart, Newspaper, Search, Wallet, type LucideIcon,
 } from "lucide-react";
 import { haptic } from "@/lib/bus";
 import { usePrefs } from "@/lib/prefs";
 import Glide from "./Glide";
 
-export type TabKey = "home" | "trading" | "markets" | "news" | "wealth";
+export type TabKey = "home" | "trading" | "markets" | "futures" | "news" | "wealth";
 export type MarketsSub = "check" | "mine" | "ideas" | "crypto";
 /** Pages inside the Wealth tab, addressed as #wealth/<page>. */
 export type WealthPage = "accounts" | "cash" | "budget" | "bills" | "dividends" | "toobit" | "taxes" | "goals" | "whatif";
@@ -32,6 +32,7 @@ const WEALTH_ALIAS: Record<string, WealthPage> = { spending: "budget", plan: "go
 export const TABS: { key: TabKey; label: string; short: string; icon: LucideIcon }[] = [
   { key: "home", label: "Home", short: "Home", icon: House },
   { key: "markets", label: "Invest", short: "Invest", icon: LineChart },
+  { key: "futures", label: "Futures", short: "Futures", icon: CandlestickChart },
   { key: "news", label: "News", short: "News", icon: Newspaper },
   { key: "wealth", label: "Wealth", short: "Wealth", icon: Wallet },
   { key: "trading", label: "Bot", short: "Bot", icon: Bot }, // only shown when the "trading bot tools" pref is on

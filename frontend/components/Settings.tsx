@@ -25,7 +25,6 @@ import { Seg } from "./ui";
 
 /** Invest/News panels you can switch on or off. `pro` = hidden by default in Simple view. */
 const PANELS: { id: string; label: string; pro: boolean; group: string }[] = [
-  { id: "sec-liqmap", label: "BTC liquidation heatmap", pro: false, group: "Invest · Crypto" },
   { id: "sec-narratives", label: "Crypto narratives", pro: true, group: "Invest · Crypto" },
   { id: "sec-earnings", label: "Earnings calendar", pro: false, group: "News" },
   { id: "sec-econ", label: "Macro calendar", pro: true, group: "News" },
