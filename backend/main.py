@@ -46,6 +46,7 @@ import db
 import demo
 import econ_calendar
 import extras
+import futures
 import importer
 import recurring
 import leaps
@@ -485,6 +486,7 @@ async def lifespan(app: FastAPI):
     db.init_db()
     taxes.init()
     toobit.init()
+    futures.init()
     passkeys.init()
     if not auth.enabled():
         print("[auth] " + "!" * 60)
@@ -503,6 +505,7 @@ async def lifespan(app: FastAPI):
     threading.Thread(target=spend_alert_loop, daemon=True).start()
     threading.Thread(target=price_save_loop, daemon=True).start()
     threading.Thread(target=toobit.sync_loop, daemon=True).start()
+    futures.start()
     for label, every, factor, jobs in WARM_TIERS:
         threading.Thread(target=cache_warmer_loop, args=(label, every, factor, jobs), daemon=True).start()
     if TELEGRAM_BOT_TOKEN:
@@ -1090,6 +1093,7 @@ taxes.holdings_provider = valued_holdings
 app.include_router(taxes.router)
 app.include_router(plaid_sync.router)
 app.include_router(toobit.router)
+app.include_router(futures.router)
 
 
 CHART_RANGES = tuple(charts.RANGES)

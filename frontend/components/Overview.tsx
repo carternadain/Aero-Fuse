@@ -47,6 +47,7 @@ export function cardOn(id: string, mode: Mode, custom: Record<string, boolean>) 
 // Plain-language "what's in here" for every tab, so it's obvious where to go.
 const GUIDE: Record<Exclude<TabKey, "home">, { what: string; when: string }> = {
   markets: { what: "Check any stock or crypto for a buy/wait verdict, see your holdings' risk and sell plans, find ideas, crypto.", when: "Before you buy or sell something" },
+  futures: { what: "Which way Bitcoin leans today and why, a trade size calculator, your Toobit results, a daily brief and the liquidation map.", when: "Before you open a futures trade" },
   news: { what: "Headlines for what you own, upcoming earnings and the macro calendar.", when: "Before earnings or a big move" },
   wealth: { what: "Goals, net worth by account, risk, savings plan, dividends, stress test, FIRE and budget.", when: "Weekly check-in on the big picture" },
   trading: { what: "Trade log, signals and paper bot.", when: "When you're running trades" },

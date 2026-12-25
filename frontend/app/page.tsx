@@ -24,7 +24,7 @@ import { ToastHost } from "@/components/AlertsCenter";
 import MonthlyReportHost from "@/components/MonthlyReport";
 import Panes from "@/components/Panes";
 import Reach from "@/components/Reach";
-import Section, { Gated, ProHint } from "@/components/Section";
+import Section, { ProHint } from "@/components/Section";
 import Settings from "@/components/Settings";
 import { getBotTools, reveal, usePrefs } from "@/lib/prefs";
 import Skeleton from "@/components/Skeleton";
@@ -45,7 +45,7 @@ const OptionsPlan = later(() => import("@/components/OptionsPlan"));
 const IdeasPage = later(() => import("@/components/IdeasPage"));
 const CryptoContext = later(() => import("@/components/CryptoContext"));
 const CryptoScreener = later(() => import("@/components/CryptoScreener"));
-const LiqHeatmap = later(() => import("@/components/LiqHeatmap"));
+const Futures = later(() => import("@/components/Futures"), "h-[60vh]");
 const Narratives = later(() => import("@/components/Narratives"));
 const NewsFeed = later(() => import("@/components/NewsFeed"));
 const EarningsCalendar = later(() => import("@/components/EarningsCalendar"));
@@ -77,7 +77,7 @@ const PARENT: Record<string, string> = {
 // Swipe order on phones: Invest's sub-tabs sit together; the Bot tab is last and only when switched on.
 const SEQ: { tab: TabKey; sub?: MarketsSub }[] = [
   { tab: "home" }, { tab: "markets", sub: "check" }, { tab: "markets", sub: "mine" }, { tab: "markets", sub: "ideas" },
-  { tab: "markets", sub: "crypto" }, { tab: "news" }, { tab: "wealth" },
+  { tab: "markets", sub: "crypto" }, { tab: "futures" }, { tab: "news" }, { tab: "wealth" },
 ];
 
 /** Inside something that scrolls sideways (a chip row, a card strip) or a chart? Then the swipe belongs to it. */
@@ -350,12 +350,14 @@ export default function Dashboard() {
                     { id: "sec-narratives", label: "Themes", pro: true, span: "lg:col-span-4", node: <Narratives /> },
                   ]} />
                 </div>
-                <Gated id="sec-liqmap"><LiqHeatmap /></Gated>
                 <ProHint what="crypto themes" ids={["sec-narratives"]} />
               </>
             )}
           </>
         )}
+
+        {/* ── Futures ── */}
+        {tab === "futures" && <Futures />}
 
         {/* ── News ── */}
         {tab === "news" && (
